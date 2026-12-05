@@ -95,6 +95,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.PlayerProgress
 import com.example.lxmusic.R
+import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -241,9 +242,11 @@ fun MiniPlayerBar(
     val glassActive = liquidGlass && backdrop != null
     // 毛玻璃降级（原生主题）：只模糊背板，不做透镜折射
     val frostedActive = !glassActive && frostedGlass && backdrop != null
-    // 玻璃容器色：半透明材质并注入当前主题/专辑微光 tint
-    val glassContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(
-        alpha = (0.24f * barOpacity).coerceIn(0.08f, 1f)
+    // 玻璃容器色：与悬浮底栏/胶囊同一套表面洗色（0.4 档）；0.24 太薄，边光一提亮就发灰
+    val glassContainerColor = LiquidGlassTokens.surfaceColor(
+        base = MaterialTheme.colorScheme.surfaceContainer,
+        isDark = isDarkTheme,
+        opacity = barOpacity
     )
 
     // 适配后的底部间距：直接使用调用方传入的实测值（已在 MainActivity 统一处理缩放）
@@ -284,28 +287,37 @@ fun MiniPlayerBar(
                 }
                 .then(
                     if (glassActive) {
-                        // NPatch 同款液态玻璃背景：鲜明度 + 4dp 柔和模糊 + 24dp 凸透镜晶莹折射 + 边缘高光
+                        // 液态玻璃：鲜明度 + 2dp 轻模糊 + 边缘折射（带色散）+ 细边光 + 内侧暗边
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { barShape },
                             effects = {
                                 vibrancy()
-                                blur(4.dp.toPx())
-                                lens(24.dp.toPx(), 24.dp.toPx())
+                                blur(LiquidGlassTokens.SurfaceBlur.toPx())
+                                lens(
+                                    LiquidGlassTokens.ShellLensHeight.toPx(),
+                                    LiquidGlassTokens.ShellLensAmount.toPx()
+                                )
                             },
                             highlight = {
                                 Highlight.Default.copy(
-                                    alpha = if (isDarkTheme) 0.12f else 0.22f
+                                    width = LiquidGlassTokens.HighlightWidth,
+                                    alpha = LiquidGlassTokens.highlightAlpha(isDarkTheme)
                                 )
                             },
                             shadow = {
-                                Shadow.Default.copy(
-                                    color = Color.Black.copy(if (isDarkTheme) 0.12f else 0.06f)
+                                Shadow.Default.copy(color = LiquidGlassTokens.shadowColor(isDarkTheme))
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = LiquidGlassTokens.InnerShadowRadius,
+                                    alpha = LiquidGlassTokens.innerShadowAlpha(isDarkTheme),
+                                    color = Color.Black
                                 )
                             },
                             onDrawSurface = {
                                 drawRect(glassContainerColor)
-                                drawRect(primaryColor.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
+                                drawRect(LiquidGlassTokens.tintWash(primaryColor, isDarkTheme))
                             }
                         )
                     } else if (frostedActive) {

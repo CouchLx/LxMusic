@@ -1,4 +1,4 @@
-package com.example.lxmusic.data
+﻿package com.example.lxmusic.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -14,6 +14,23 @@ import androidx.compose.runtime.setValue
  */
 class SettingsRepository(context: Context) {
 
+    companion object {
+        /**
+         * 进程内单例。
+         *
+         * 以前每个调用点都 `SettingsRepository(context)` 新建一个实例：设置页写 A 实例的
+         * Compose 状态，主题层读 B 实例的状态——于是"改了颜色不生效""切回原生还留着现代化的样式"。
+         * 主题/颜色这类跨页状态必须只有一份，统一从这里取。
+         */
+        @Volatile
+        private var shared: SettingsRepository? = null
+
+        fun get(context: Context): SettingsRepository =
+            shared ?: synchronized(this) {
+                shared ?: SettingsRepository(context.applicationContext).also { shared = it }
+            }
+    }
+
     private val prefs: SharedPreferences =
         context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     // 液态玻璃的开关有独立存储（运行时的 liquidGlass 状态读的是这个文件，不是 settings），
@@ -23,6 +40,7 @@ class SettingsRepository(context: Context) {
 
     object Keys {
         const val THEME_MODE = "theme_mode"
+        const val THEME_PACK_ID = "theme_pack_id"
         const val DYNAMIC_COLOR = "dynamic_color"
         const val THEME_COLOR = "theme_color"
         const val FLOATING_BOTTOM_BAR = "floating_bottom_bar"
@@ -148,6 +166,18 @@ class SettingsRepository(context: Context) {
         // 2026-11-19 起默认「现代化主题」（老用户由 SETTINGS_DEFAULT_V7 迁移覆盖一次）
         prefs.getString(Keys.THEME_MODE, "modern") ?: "modern"
     )
+
+    /**
+     * 当前启用的主题包 id；null = 跟随「配色」里的自定义种子色。
+     * 主题包与自定义配色互斥：选包会清掉自定义种子色的生效，选手动配色会清掉包。
+     */
+    var themePackId: String?
+        get() = _themePackId
+        set(value) {
+            _themePackId = value
+            prefs.edit().putString(Keys.THEME_PACK_ID, value).apply()
+        }
+    private var _themePackId: String? by mutableStateOf(prefs.getString(Keys.THEME_PACK_ID, null))
 
     var dynamicColor: Boolean
         get() = _dynamicColor
@@ -996,7 +1026,9 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.PREFER_HIGH_REFRESH_RATE, value).apply()
         }
     private var _preferHighRefreshRate: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PREFER_HIGH_REFRESH_RATE, false)
+        // 默认开启：实测（2026-11-28）默认 false 时应用被锁在 60Hz 模式（mActiveModeId=2），
+        // 120Hz 屏上液态玻璃/指示器动画会明显"不丝滑"。设置里仍可关闭以省电。
+        prefs.getBoolean(Keys.PREFER_HIGH_REFRESH_RATE, true)
     )
 
     // 收藏到酷狗官方列表：开启后「喜欢/收藏」写入酷狗账号的喜欢歌单，关闭恢复本地收藏

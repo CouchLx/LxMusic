@@ -128,17 +128,12 @@ object AmllLyricFetcher {
                     }
 
                     // 若 AMLL TTML 库未收录，则拉取首选歌曲的网易云原生高品质逐字 YRC 兜底
+                    // （必须走 /lyric/new，/lyric 根本不返回 yrc）
                     if (fallbackYrcOrLrc == null) {
                         val bestId = validCandidates.first().id
                         try {
-                            val lyricResp = NeteaseApi.service.getLyric(bestId)
-                            val yrc = lyricResp.yrc?.lyric
-                            if (!yrc.isNullOrBlank()) {
-                                fallbackYrcOrLrc = yrc
-                            } else {
-                                val lrc = lyricResp.lrc?.lyric
-                                if (!lrc.isNullOrBlank()) fallbackYrcOrLrc = lrc
-                            }
+                            val bundle = NeteaseLyricSource.fetch(bestId)
+                            bundle.lyric?.takeIf { it.isNotBlank() }?.let { fallbackYrcOrLrc = it }
                         } catch (_: Exception) {}
                     }
                 }
@@ -147,13 +142,15 @@ object AmllLyricFetcher {
             }
         }
 
-        if (fallbackYrcOrLrc == null || !com.example.lxmusic.ui.lyrics.isNeteaseYrc(fallbackYrcOrLrc)) {
+        // fallbackYrcOrLrc 在闭包里被赋值 → 无法智能转换，先扇到局部 val
+        val fallback = fallbackYrcOrLrc
+        if (fallback == null || !com.example.lxmusic.ui.lyrics.isNeteaseYrc(fallback)) {
             val qqQrc = com.example.lxmusic.data.qq.QQMusicApi.searchAndFetchBestQrc(title, artist, durationMs)
             if (!qqQrc.isNullOrBlank()) {
                 Log.d(TAG, "Fallback to QQ Music QRC for '$title' ($artist)")
                 return@withContext qqQrc
             }
         }
-        fallbackYrcOrLrc
+        fallback
     }
 }

@@ -1,4 +1,6 @@
-package com.example.lxmusic.ui.components.bottombar
+﻿package com.example.lxmusic.ui.components.bottombar
+
+import com.example.lxmusic.ui.design.LxChrome
 
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
@@ -58,12 +60,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.lxmusic.PlayerProgress
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,11 +106,12 @@ fun FloatingGlassPlayerCapsule(
     } else 0f
 
     val isDarkTheme = isSystemInDarkTheme()
-    val containerColor = if (isDarkTheme) {
-        Color(0xFF1E1E1E).copy(alpha = 0.40f * navBarOpacity.coerceIn(0.1f, 1f))
-    } else {
-        Color.White.copy(alpha = 0.35f * navBarOpacity.coerceIn(0.1f, 1f))
-    }
+    // 与底栏/迷你播放条同一套表面洗色（LiquidGlassTokens），不再各写一份 0.35/0.40
+    val containerColor = LiquidGlassTokens.surfaceColor(
+        base = MaterialTheme.colorScheme.surfaceContainer,
+        isDark = isDarkTheme,
+        opacity = navBarOpacity
+    )
     val primaryColor = MaterialTheme.colorScheme.primary
     val fallbackColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = (0.94f * navBarOpacity).coerceIn(0.1f, 1f))
 
@@ -151,20 +156,31 @@ fun FloatingGlassPlayerCapsule(
             shape = { CircleShape },
             effects = {
                 vibrancy()
-                blur(4.dp.toPx())
-                lens(24.dp.toPx(), 24.dp.toPx())
+                blur(LiquidGlassTokens.SurfaceBlur.toPx())
+                lens(
+                    LiquidGlassTokens.ShellLensHeight.toPx(),
+                    LiquidGlassTokens.ShellLensAmount.toPx()
+                )
             },
             highlight = {
-                Highlight.Default.copy(alpha = 1f)
+                Highlight.Default.copy(
+                    width = LiquidGlassTokens.HighlightWidth,
+                    alpha = LiquidGlassTokens.highlightAlpha(isDarkTheme)
+                )
             },
             shadow = {
-                Shadow.Default.copy(
-                    color = Color.Black.copy(if (isDarkTheme) 0.12f else 0.06f)
+                Shadow.Default.copy(color = LiquidGlassTokens.shadowColor(isDarkTheme))
+            },
+            innerShadow = {
+                InnerShadow(
+                    radius = LiquidGlassTokens.InnerShadowRadius,
+                    alpha = LiquidGlassTokens.innerShadowAlpha(isDarkTheme),
+                    color = Color.Black
                 )
             },
             onDrawSurface = {
                 drawRect(containerColor)
-                drawRect(primaryColor.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
+                drawRect(LiquidGlassTokens.tintWash(primaryColor, isDarkTheme))
             }
         )
     } else {
@@ -173,7 +189,7 @@ fun FloatingGlassPlayerCapsule(
 
     Box(
         modifier = modifier
-            .height(64.dp)
+            .height(LxChrome.barHeight)
             .onGloballyPositioned { coordinates ->
                 if (coordinates.isAttached) {
                     coverFlightState?.reportMiniPlayerContainer(coordinates.boundsInWindow())
@@ -214,7 +230,7 @@ fun FloatingGlassPlayerCapsule(
         ) {
             // 专辑封面 + 环形进度圈
             Box(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(LxChrome.progressRing),
                 contentAlignment = Alignment.Center
             ) {
                 // 环形播放进度条
@@ -223,14 +239,14 @@ fun FloatingGlassPlayerCapsule(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                    strokeWidth = 2.dp,
+                    strokeWidth = LxChrome.ringStroke,
                     strokeCap = StrokeCap.Round
                 )
 
                 // 旋转圆形封面
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(LxChrome.playerCover)
                         .clip(CircleShape)
                         .onGloballyPositioned { coordinates ->
                             onCoverBounds(
@@ -266,7 +282,7 @@ fun FloatingGlassPlayerCapsule(
             // 播放/暂停 快捷按钮
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(LxChrome.playerButton)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -278,7 +294,7 @@ fun FloatingGlassPlayerCapsule(
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) "暂停" else "播放",
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(LxChrome.capsuleIcon),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }

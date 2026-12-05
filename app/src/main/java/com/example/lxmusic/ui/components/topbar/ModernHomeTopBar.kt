@@ -1,4 +1,6 @@
-package com.example.lxmusic.ui.components.topbar
+﻿package com.example.lxmusic.ui.components.topbar
+
+import com.example.lxmusic.ui.design.LxChrome
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.lxmusic.R
+import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -117,7 +120,7 @@ fun ModernHomeTopBar(
 
     // 几何分段：状态栏及其下方 8dp 区域为遮蔽基座，之后向下 46dp 为渐进消融过渡区
     val solidHeight = statusBarTop + 8.dp
-    val fadeHeight = 46.dp
+    val fadeHeight = LxChrome.fadeHeight
     val topBarHeight = solidHeight + fadeHeight
     val solidRatio = (solidHeight / topBarHeight).coerceIn(0.1f, 0.85f)
     val bgColor = MaterialTheme.colorScheme.background
@@ -252,7 +255,7 @@ fun ModernHomeTopBar(
                         shape = CircleShape,
                         color = if (isSelected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(LxChrome.playerCover)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -261,7 +264,7 @@ fun ModernHomeTopBar(
                             Icon(
                                 icon,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(LxChrome.capsuleIcon),
                                 tint = if (isSelected) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -287,7 +290,7 @@ fun ModernHomeTopBar(
                             Icons.Default.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(LxChrome.capsuleIcon)
                         )
                     }
                 }
@@ -315,7 +318,7 @@ fun ModernMineTopBar(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val solidHeight = statusBarTop + 8.dp
-    val fadeHeight = 46.dp
+    val fadeHeight = LxChrome.fadeHeight
     val topBarHeight = solidHeight + fadeHeight
     val solidRatio = (solidHeight / topBarHeight).coerceIn(0.1f, 0.85f)
     val bgColor = MaterialTheme.colorScheme.background
@@ -374,7 +377,7 @@ fun ModernMineTopBar(
 
             // 右侧：单个圆形设置按键（比原来的胶囊内图标更大）
             ModernCapsuleContainer(
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(LxChrome.capsuleHeight),
                 backdrop = backdrop,
                 liquidGlass = liquidGlass,
                 hasCustomWallpaper = hasCustomWallpaper
@@ -392,7 +395,7 @@ fun ModernMineTopBar(
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = stringResource(R.string.title_settings),
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(LxChrome.capsuleIcon),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                     )
                 }
@@ -450,7 +453,7 @@ private fun ModernPlayModeCapsule(
     ModernCapsuleContainer(
         modifier = modifier
             .alpha(if (hasSongs) 1f else 0.45f)
-            .height(42.dp),
+            .height(LxChrome.capsuleHeight),
         backdrop = backdrop,
         liquidGlass = liquidGlass,
         hasCustomWallpaper = hasCustomWallpaper
@@ -545,7 +548,7 @@ private fun ModernSearchCapsule(
     modifier: Modifier = Modifier
 ) {
     ModernCapsuleContainer(
-        modifier = modifier.size(42.dp),
+        modifier = modifier.size(LxChrome.capsuleHeight),
         backdrop = backdrop,
         liquidGlass = liquidGlass,
         hasCustomWallpaper = hasCustomWallpaper
@@ -563,7 +566,7 @@ private fun ModernSearchCapsule(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = stringResource(R.string.title_search),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(LxChrome.capsuleIcon),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
             )
         }
@@ -708,7 +711,10 @@ internal fun ModernCapsuleContainer(
     val glassBackdrop = backdrop
     val glassEnabled = liquidGlass && glassBackdrop != null
     // 玻璃表面色在组合期取出（draw lambda 里不能读 MaterialTheme）
-    val glassSurface = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.18f)
+    val glassSurface = LiquidGlassTokens.surfaceColor(
+        base = MaterialTheme.colorScheme.surfaceContainer,
+        isDark = isDark
+    )
 
     if (glassEnabled) {
         Box(
@@ -717,15 +723,27 @@ internal fun ModernCapsuleContainer(
                 shape = { CircleShape },
                 effects = {
                     vibrancy()
-                    blur(4.dp.toPx())
-                    lens(22.dp.toPx(), 22.dp.toPx())
+                    blur(LiquidGlassTokens.ControlBlur.toPx())
+                    // 42dp 圆钮的角半径只有 21dp：lens height 超过它会在圆边四个象限出现接缝
+                    lens(
+                        LiquidGlassTokens.ControlLensHeight.toPx(),
+                        LiquidGlassTokens.ControlLensAmount.toPx()
+                    )
                 },
                 highlight = {
-                    Highlight.Default.copy(alpha = 1f)
+                    Highlight.Default.copy(
+                        width = LiquidGlassTokens.HighlightWidth,
+                        alpha = LiquidGlassTokens.highlightAlpha(isDark)
+                    )
                 },
                 shadow = {
-                    Shadow.Default.copy(
-                        color = Color.Black.copy(if (isDark) 0.14f else 0.06f)
+                    Shadow.Default.copy(color = LiquidGlassTokens.shadowColor(isDark))
+                },
+                innerShadow = {
+                    com.kyant.backdrop.shadow.InnerShadow(
+                        radius = LiquidGlassTokens.InnerShadowRadius,
+                        alpha = LiquidGlassTokens.innerShadowAlpha(isDark),
+                        color = Color.Black
                     )
                 },
                 onDrawSurface = {

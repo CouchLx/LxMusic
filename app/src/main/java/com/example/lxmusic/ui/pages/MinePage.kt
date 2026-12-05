@@ -78,6 +78,8 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.lxmusic.ui.components.AccountPlatformSwitcher
 import com.example.lxmusic.ui.components.IOLoadingIndicator
+import com.example.lxmusic.ui.design.LocalLxModernChrome
+import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.R
 import androidx.compose.ui.res.stringResource
 import com.example.lxmusic.KuGouApi
@@ -502,11 +504,12 @@ fun MinePage(
         Spacer(modifier = Modifier.height(16.dp))
 
         // 功能按钮
+        val quickCardShape = if (LocalLxModernChrome.current) LxTheme.shapes.card else RoundedCornerShape(16.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(100.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = quickCardShape,
             color = Color.Transparent
         ) {
             Row(
@@ -940,9 +943,11 @@ fun FunctionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val modern = LocalLxModernChrome.current
+    val shape = if (modern) LxTheme.shapes.item else RoundedCornerShape(12.dp)
     Surface(
         modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surface,
         onClick = onClick
     ) {
@@ -987,11 +992,14 @@ private fun AccountCard(
     // 卡片右侧的附加控件（目前放平台切换：账号身份的一部分，比顶栏更自然）
     trailing: @Composable (() -> Unit)? = null
 ) {
+    val modernChrome = LocalLxModernChrome.current
+    val accountCardShape = if (modernChrome) LxTheme.shapes.card else RoundedCornerShape(16.dp)
+    val avatarShape = if (modernChrome) LxTheme.shapes.item else RoundedCornerShape(12.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(120.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = accountCardShape,
         color = Color.Transparent
     ) {
         Row(
@@ -1003,9 +1011,9 @@ private fun AccountCard(
             Surface(
                 modifier = Modifier
                     .size(80.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(avatarShape)
                     .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-                shape = RoundedCornerShape(12.dp),
+                shape = avatarShape,
                 color = containerColor
             ) {
                 if (loggedIn && !avatarUrl.isNullOrBlank()) {

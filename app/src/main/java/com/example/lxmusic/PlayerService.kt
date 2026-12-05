@@ -60,6 +60,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -259,8 +260,15 @@ class PlayerService : MediaSessionService() {
                 applyComponentStateForAttachHandling(prefs)
             }
         }
+        // Android 13+（targetSdk>=33）注册非系统广播必须声明 exported flag，否则抛
+        // SecurityException——此前被 runCatching 吞掉，接收器从未注册成功：
+        // 设置页的 USB 独占开关/焦点策略/淡入淡出变更对运行中的服务全部失效。
         runCatching {
-            registerReceiver(settingsChangeReceiver, settingsFilter)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(settingsChangeReceiver, settingsFilter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(settingsChangeReceiver, settingsFilter)
+            }
         }
 
         // USB 设备拔插监听：拔出熔断 + 插入解除熔断
@@ -1357,6 +1365,11 @@ class PlayerService : MediaSessionService() {
         idleHandler = null
         volumeFadeJob?.cancel()
         volumeFadeJob = null
+        // 播放期间启动的 3s 路由轮询 Job 与整个 serviceScope：
+        // 销毁后最多再跑一轮，对已销毁服务继续调 prefs/USB 路由/锚点
+        routingRefreshJob?.cancel()
+        routingRefreshJob = null
+        serviceScope.cancel()
         abandonAudioFocus()
         audioFocusRequest = null
         runCatching {

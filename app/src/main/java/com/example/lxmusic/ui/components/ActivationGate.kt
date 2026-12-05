@@ -1,4 +1,4 @@
-package com.example.lxmusic.ui.components
+﻿package com.example.lxmusic.ui.components
 
 import android.content.Context
 import android.widget.Toast
@@ -84,7 +84,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
                 TextButton(onClick = {
                     showLoginPrompt = false
                     visible = false
-                    SettingsRepository(context).requestHomeRefresh()
+                    SettingsRepository.get(context).requestHomeRefresh()
                 }) { Text("稍后") }
             }
         )
@@ -133,7 +133,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
                             val loggedIn = !authPrefs.getString("token", "").isNullOrBlank() &&
                                 authPrefs.getLong("userid", 0L) != 0L
                             if (loggedIn) {
-                                SettingsRepository(context).requestHomeRefresh()
+                                SettingsRepository.get(context).requestHomeRefresh()
                                 Toast.makeText(context, "激活成功，正在刷新首页", Toast.LENGTH_SHORT).show()
                                 visible = false
                             } else {

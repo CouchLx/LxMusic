@@ -1,4 +1,4 @@
-@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+﻿@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package com.example.lxmusic
 
@@ -328,9 +328,13 @@ import kotlin.math.roundToInt
 /**
  * 底部 tab 切换动画的时长（ms）。取 transitionSpec 里最长的那个动画：
  * 顶层 tab 横移 280ms / 普通页面整页滑动 300ms。
- * 页面入场后的首次数据加载要等这段动画跑完，两者必须一起改。
+ *
+ * 页面入场后的首次数据加载原本要等这段动画完全跑完（300ms），实测这段时间里
+ * 「发现」页是空态/骨架，观感像“切过去了但没内容”。现在改为 180ms 放行：
+ * 请求发出到返回通常 >100ms，列表更新会落在 280ms 动画结束之后，仍不会顶掉入场帧，
+ * 但首次内容提前约 120ms 出现。
  */
-private const val TAB_SWITCH_ANIM_MS = 300L
+private const val TAB_SWITCH_ANIM_MS = 180L
 
 /** 播放器展开态：舞台共享背景 + 单页面卡片翻页（0=封面卡 1=歌词卡） */
 
@@ -347,7 +351,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = true
         }
         // 应用高刷新率偏好
-        val activitySettings = SettingsRepository(this)
+        val activitySettings = SettingsRepository.get(this)
         applyPreferredHighRefreshRate(activitySettings.preferHighRefreshRate)
         // USB 独占：前后台切换时调整原生缓冲（前台 250ms / 后台 1500ms）
         lifecycle.addObserver(object : androidx.lifecycle.LifecycleEventObserver {
@@ -410,7 +414,7 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalImageLoader provides imageLoader) {
                 val ctx = LocalContext.current
-                val settingsRepository = remember { SettingsRepository(ctx) }
+                val settingsRepository = remember { SettingsRepository.get(ctx) }
 
                 // 原先这里有一段「首次启动强制原生主题 + 关悬浮底栏」的初始化，
                 // 与 2026-11-19 的新默认（现代化主题 / 悬浮底栏 / 液态玻璃）冲突：
@@ -483,24 +487,51 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val isModernThemeActive = settingsRepository.themeMode == "modern"
+                // 主题包优先：启用包时用包里的种子色与圆角系数，否则用「配色」里的自定义值
+                com.example.lxmusic.ui.design.ThemePackStore.revision // 安装/卸载后让主题重新取包
+                val activeThemePack = com.example.lxmusic.ui.design.ThemePackStore.find(ctx, settingsRepository.themePackId)
+                // 主题包决定材质档位（玻璃 / 纸面 / 纯平）：这里统一下发给 LiquidGlassTokens
+                androidx.compose.runtime.LaunchedEffect(activeThemePack?.material, isModernThemeActive) {
+                    com.example.lxmusic.ui.effect.LiquidGlassTokens.applyPreset(
+                        if (isModernThemeActive) {
+                            activeThemePack?.material ?: com.example.lxmusic.ui.design.PackMaterial.Glass
+                        } else {
+                            com.example.lxmusic.ui.design.PackMaterial.Glass
+                        }
+                    )
+                }
                 LxMusicTheme(
                     darkTheme = resolvedDarkTheme,
                     dynamicColor = dynamicColor,
                     albumSeedColorHex = albumSeedColorHex,
                     customPrimaryColor = null,
-                    seedColorHex = themeSeedColor,
+                    seedColorHex = if (isModernThemeActive && activeThemePack != null) activeThemePack.seedHex else themeSeedColor,
                     paletteStyle = themePaletteStyle,
+                    modernPalette = isModernThemeActive,
+                    cornerScale = if (isModernThemeActive) activeThemePack?.cornerScale ?: 1f else 1f,
+                    components = if (isModernThemeActive) {
+                        com.example.lxmusic.ui.design.LxComponents(
+                            coverStyle = activeThemePack?.coverStyle ?: com.example.lxmusic.ui.design.LxCoverStyle.Default,
+                            tagStyle = activeThemePack?.tagStyle ?: com.example.lxmusic.ui.design.LxTagStyle.Default,
+                        )
+                    } else {
+                        com.example.lxmusic.ui.design.LxComponents()
+                    },
                     colorAnimation = themeColorAnimation,
                     uiDensityScale = uiDensityScale
                 ) {
                     CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground
+                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                        com.example.lxmusic.ui.design.LocalLxModernChrome provides isModernThemeActive,
                     ) {
                         HapticsProvider(enabled = hapticEnabled) {
                             AppScaffold(
                                 onDynamicColorChange = { enabled ->
                                     dynamicColor = enabled
                                     settingsRepository.dynamicColor = enabled
+                                    // 跟随封面与主题包互斥
+                                    if (enabled) settingsRepository.themePackId = null
                                 },
                                 onThemeColorChange = { hex ->
                                     themeColorHex = hex
@@ -510,6 +541,8 @@ class MainActivity : ComponentActivity() {
                                 onThemeSeedColorChange = { value ->
                                     themeSeedColor = value
                                     settingsRepository.themeSeedColor = value
+                                    // 手动配色与主题包互斥：改色即退出当前主题包
+                                    settingsRepository.themePackId = null
                                 },
                                 themePaletteStyle = themePaletteStyle,
                                 onThemePaletteStyleChange = { value ->
@@ -784,7 +817,7 @@ fun AppScaffold(
     // 上拉展开、下拉收起、返回键收起全部走这一个状态机。
     // 现代悬浮胶囊（右下角圆形胶囊）：封面**完整缩放**（直线插值保证不飞出卡片），
     // 卡面直接用深色纸面（胶囊的玻璃色会让卡片先灰一下）。原生主题保持原有表现不变。
-    val settingsRepository = remember { SettingsRepository(context) }
+    val settingsRepository = remember { SettingsRepository.get(context) }
     val capsuleMorphEntry = settingsRepository.floatingBottomBar
     // 歌词页收起时封面页在翻页器左边、并不在屏幕上，
     // 共享封面的落点会跑到屏幕外（就是「专辑图飞在卡片外面」）——胶囊模式下这一程不飞。
@@ -861,7 +894,7 @@ fun AppScaffold(
     LaunchedEffect(Unit) {
         if (isGuest) {
             when (selectedTab) {
-                0, 13, 18, in 4..7 -> selectedTab = 11
+                0, 13, 18, 19, in 4..7 -> selectedTab = 11
                 in 8..10 -> selectedTab = 2
             }
         } else {
@@ -869,6 +902,7 @@ fun AppScaffold(
                 in 4..7 -> selectedTab = 0
                 13 -> selectedTab = 0
                 18 -> selectedTab = 0
+                19 -> selectedTab = 0
                 in 8..10 -> selectedTab = 2
             }
         }
@@ -892,10 +926,11 @@ fun AppScaffold(
     // 播放队列的 CD 唱片墙（从播放列表面板顶栏进入）
     var showQueueShelf by remember { mutableStateOf(false) }
     // 在线歌词（播放页与全屏歌词页共享）
-    // 关键优化：使用 remember(currentSong?.filePath) 同步命中内存与磁盘缓存（0ms 响应，首帧即有歌词，彻底告别“正在加载”卡顿）
+    // 首帧只读内存缓存（0ms）；磁盘命中挪到 LaunchedEffect 的 IO 里回填——
+    // 原实现组合期同步 readText，每次切歌都在主线程做文件 IO（冷盘拖慢首帧）
     val initialCachedLyric = remember(currentSong?.filePath) {
         currentSong?.let { song ->
-            com.example.lxmusic.data.LyricRepository.getCachedLyric(context, song)
+            com.example.lxmusic.data.LyricRepository.getMemoryCachedLyric(song)
                 ?: song.lyrics?.takeIf { it.isNotBlank() }
         }
     }
@@ -909,6 +944,22 @@ fun AppScaffold(
     LaunchedEffect(currentSong?.filePath) {
         val song = currentSong ?: return@LaunchedEffect
 
+        // 0. 内存未命中时从磁盘缓存回填（IO）：补回原先组合期同步读盘的能力，
+        //    且发生在下方"最高精度已缓存可跳过网络"判定之前，行为与原实现一致
+        if (onlineLyrics == null) {
+            val disk = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.example.lxmusic.data.LyricRepository.getCachedLyric(context, song)
+                }.getOrNull()
+            }
+            if (!disk.isNullOrBlank() &&
+                currentSong?.filePath == song.filePath &&
+                onlineLyrics == null
+            ) {
+                onlineLyrics = disk
+            }
+        }
+
         // 1. 立即在后台静默预加载后续曲目与前一首曲目，确保连续切歌 0ms 秒开
         val next1 = currentSongList.getOrNull(currentSongIndex + 1)
         val next2 = currentSongList.getOrNull(currentSongIndex + 2)
@@ -921,13 +972,12 @@ fun AppScaffold(
 
         // 2. 若已有最高精度逐字歌词（TTML、YRC 或 QRC），无需重复发起网络拉取；
         //    但翻译仍要补拉（翻译不落盘，重启后内存为空）
-        val currentHasVerbatim = !onlineLyrics.isNullOrBlank() && (
-            com.example.lxmusic.ui.lyrics.isTtmlLyrics(onlineLyrics!!) ||
-            com.example.lxmusic.ui.lyrics.isNeteaseYrc(onlineLyrics!!) ||
-            com.example.lxmusic.ui.lyrics.isQrcLyrics(onlineLyrics!!) ||
-            com.example.lxmusic.ui.lyrics.isKrcLyrics(onlineLyrics!!)
-        )
-        if (currentHasVerbatim) {
+        val currentHasVerbatim = com.example.lxmusic.data.LyricRepository.isVerbatimLyric(onlineLyrics)
+        // 本进程内已确认这首歌拿不到逐字（既无 AMLL 也无 YRC，多为老歌）：
+        // 已有整行歌词就不再重复打 AMLL 双镜像 + /lyric/new（一次播放可省 4-6 个请求）
+        val verbatimGaveUp = !currentHasVerbatim && !onlineLyrics.isNullOrBlank() &&
+            com.example.lxmusic.data.LyricRepository.isVerbatimUnavailable(song)
+        if (currentHasVerbatim || verbatimGaveUp) {
             if (onlineTranslationText == null) {
                 launch(Dispatchers.IO) {
                     val t = runCatching {
@@ -984,6 +1034,31 @@ fun AppScaffold(
                 } catch (_: Exception) {}
             }
         }
+
+        // 通路 C：跨源逐字兜底（官方 YRC 无 + AMLL 未收录 → 借酷狗 KRC，时长±2s + 文本重合率双校验）
+        // 必须在 A/B 都结束后才跑：它是最后一档，前两档已有逐字就不浪费请求
+        val textBeforeCross = onlineLyrics
+        if (!com.example.lxmusic.data.LyricRepository.isVerbatimLyric(textBeforeCross) &&
+            !textBeforeCross.isNullOrBlank() &&
+            currentSong?.filePath == song.filePath
+        ) {
+            val cross = kotlin.runCatching {
+                com.example.lxmusic.data.LyricRepository.fetchCrossSourceVerbatim(song, textBeforeCross)
+            }.getOrNull()
+            if (!cross.isNullOrBlank()) {
+                onlineLyrics = cross
+                com.example.lxmusic.data.LyricRepository.putCachedLyric(context, song, cross)
+            }
+        }
+
+        // 三条通道都结束：若最终只有整行歌词拿不到逐字（AMLL 未收录 + /lyric/new 无 yrc + 跨源未命中），
+        // 本次进程内结案——否则老歌每次播放都会重打 AMLL 双镜像 + /lyric/new。
+        if (!onlineLyrics.isNullOrBlank() &&
+            !com.example.lxmusic.data.LyricRepository.isVerbatimLyric(onlineLyrics) &&
+            currentSong?.filePath == song.filePath
+        ) {
+            com.example.lxmusic.data.LyricRepository.markVerbatimUnavailable(song)
+        }
     }
     val currentSongLyrics = currentSong?.lyrics
     val currentLyricsText = when {
@@ -1028,6 +1103,7 @@ fun AppScaffold(
     var vipSongsForList by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
     var millionSongsForList by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
     var networkSongsForList by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
+    var customSongsForList by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
     var historySongsForList by remember { mutableStateOf<List<DailyRecommendSong>>(emptyList()) }
     var styleSongsForList by remember { mutableStateOf<List<DailyRecommendSong>>(emptyList()) }
     var selectedPlaylist by remember { mutableStateOf<UserPlaylistItem?>(null) }
@@ -1399,7 +1475,8 @@ fun AppScaffold(
         selectedTab == 3 || selectedTab in 4..7 || selectedTab in 8..10 ||
         (selectedTab == 11 && !isGuest) ||
         selectedTab == 12 || selectedTab == 13 || selectedTab == 14 ||
-        selectedTab == 15 || selectedTab == 16 || selectedTab == 17 || selectedTab == 18
+        selectedTab == 15 || selectedTab == 16 || selectedTab == 17 || selectedTab == 18 ||
+        selectedTab == 19
     // 展开/收起只切状态：动画由 morph 自己跑（spring / 250ms）
     suspend fun expandPlayer(@Suppress("UNUSED_PARAMETER") fromY: Float? = null) {
         playerMorph.keepOpen = true
@@ -1437,6 +1514,7 @@ fun AppScaffold(
             selectedTab in 4..7 -> selectedTab = 0
             selectedTab == 13 -> selectedTab = 0
             selectedTab == 18 -> selectedTab = 0
+            selectedTab == 19 -> selectedTab = 0
             selectedTab in 8..10 -> selectedTab = 2
             selectedTab == 11 -> {
                 selectedTab = previousTab
@@ -1702,6 +1780,21 @@ fun AppScaffold(
                     } else if (currentTab == 18) {
                         TopAppBar(
                             title = { Text("热歌推荐") },
+                            navigationIcon = {
+                                IconButton(onClick = { selectedTab = 0 }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
+                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                        )
+                    } else if (currentTab == 19) {
+                        TopAppBar(
+                            title = { Text("定制专区") },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -2234,8 +2327,9 @@ fun AppScaffold(
             ) {
 
                 // 切 tab 的动画是否已经跑完：动画期间目标页只画骨架，不读缓存/不发请求。
-                // 时长与下面 transitionSpec 里最长的那个动画（300ms）对齐；动画本身只是位移+淡入，
-                // 主线程空出来后就能稳定跑满帧，内容在动画结束后立刻补上（内存缓存同步铺，不会闪空）。
+                // 180ms 后放行首屏数据加载：比入场动画（280/300ms）早，让「发现」页少空一拍；
+                // 请求往返通常 >100ms，列表更新仍会落在动画结束之后，不会顶掉入场帧
+                // （内存缓存命中的内容本来就会同步先铺一层，不会闪空）。
                 var tabSwitchSettled by remember { mutableStateOf(true) }
                 LaunchedEffect(selectedTab) {
                     tabSwitchSettled = false
@@ -2365,6 +2459,10 @@ fun AppScaffold(
                                 onNetworkClick = { songs ->
                                     networkSongsForList = songs
                                     selectedTab = 18
+                                },
+                                onCustomClick = { songs ->
+                                    customSongsForList = songs
+                                    selectedTab = 19
                                 },
                                 onHistoryClick = { songs ->
                                     historySongsForList = songs
@@ -2628,6 +2726,16 @@ fun AppScaffold(
                             onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
+                        )
+                        19 -> SongListPage(
+                            title = "定制专区",
+                            songs = customSongsForList,
+                            onBack = { selectedTab = 0 },
+                            onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                            currentPlayingPath = currentSong?.filePath,
+                            isPlaying = isPlaying,
+                            onLocateReady = { playlistLocateAction = it },
+                            onAddToQueueNext = { song -> addToQueueNext(song) },
                         )
                         8, 9, 10 -> {                            val playlist = when (tab) {
                                 8 -> selectedPlaylist
@@ -3504,7 +3612,9 @@ fun AppScaffold(
                         playerCoverBlurDarken = playerCoverBlurDarken,
                         playerBgOpacity = playerBgOpacity,
                         playerBlur = playerBlur,
-                        rotationAngle = rotationAngle.value,
+                        // 传读取提供器而不是 .value：组合期读取会让 60fps 旋转动画
+                        // 重组整个舞台层（PlayerBackdrop + 2000 行 PlayerStage 每帧重执行）
+                        rotationAngle = { rotationAngle.value },
                         playing = isPlaying,
                         bgPainter = bgPainter,
                         albumPainter = albumPainter,
@@ -3623,10 +3733,22 @@ fun AppScaffold(
                                 }
                             }
                         },
-                        rotationAngle = rotationAngle.value,
-                        isRoundAlbum = playerRoundAlbum,
+                        // 传读取提供器：PlayerStage 内只在 graphicsLayer 里调用，
+                        // 旋转动画不再以 60fps 重组整页
+                        rotationAngle = { rotationAngle.value },
+                        isRoundAlbum = when (com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle) {
+                            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
+                            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
+                            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
+                            else -> playerRoundAlbum
+                        },
                         isRotating = playerRotate,
-                        isVinylStyle = playerVinylStyle && playerRoundAlbum,
+                        isVinylStyle = when (com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle) {
+                            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
+                            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
+                            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
+                            else -> playerVinylStyle && playerRoundAlbum
+                        },
                         isVinylPointer = playerVinylPointer && playerRoundAlbum,
                         isVinylBase = playerVinylBase && playerRoundAlbum,
                         songIndex = currentSongIndex,
@@ -3651,11 +3773,15 @@ fun AppScaffold(
                         lyricFontSize = playerLyricFontSize,
                         onLyricFontSizeChange = { value ->
                             playerLyricFontSize = value
+                        },
+                        onLyricFontSizePersist = { value ->
                             settingsRepository.playerLyricFontSize = value
                         },
                         lyricFontWeight = playerLyricFontWeight,
                         onLyricFontWeightChange = { value ->
                             playerLyricFontWeight = value
+                        },
+                        onLyricFontWeightPersist = { value ->
                             settingsRepository.playerLyricFontWeight = value
                         },
                         lyricAlignment = playerLyricAlignment,
@@ -3666,11 +3792,15 @@ fun AppScaffold(
                         coverLyricFontSize = playerCoverLyricFontSize,
                         onCoverLyricFontSizeChange = { value ->
                             playerCoverLyricFontSize = value
+                        },
+                        onCoverLyricFontSizePersist = { value ->
                             settingsRepository.playerCoverLyricFontSize = value
                         },
                         coverLyricFontWeight = playerCoverLyricFontWeight,
                         onCoverLyricFontWeightChange = { value ->
                             playerCoverLyricFontWeight = value
+                        },
+                        onCoverLyricFontWeightPersist = { value ->
                             settingsRepository.playerCoverLyricFontWeight = value
                         },
                         coverLyricAlignment = playerCoverLyricAlignment,

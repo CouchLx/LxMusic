@@ -1,4 +1,4 @@
-package com.example.lxmusic.ui.pages
+﻿package com.example.lxmusic.ui.pages
 
 import android.content.Context
 import android.content.Intent
@@ -117,6 +117,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -155,6 +156,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import com.example.lxmusic.ui.settings.ModernAppearanceSections
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -207,9 +209,16 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val modernChrome = com.example.lxmusic.ui.design.LocalLxModernChrome.current
+    val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(if (modernChrome) 24.dp else 20.dp),
+        color = when {
+            !modernChrome -> scheme.surfaceContainerHigh
+            scheme.background.luminance() < 0.5f -> scheme.surfaceContainerLow
+            else -> Color.White
+        },
+        shadowElevation = if (modernChrome) 2.dp else 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -1233,6 +1242,37 @@ internal fun SettingsAppearanceContent(
             }
         }
 
+        // ==================== 2/3. 外观与配色 ====================
+        // 现代化主题：走 dsh-Go 同款外观页（预览 + 明暗三卡 + 配色选盘）。
+        // 原生主题：完全走原来的实现，一行不动。
+        if (themeMode == "modern") {
+            ModernAppearanceSections(
+                darkMode = themeDarkMode,
+                onDarkModeChange = { mode ->
+                    settingsPrefs.edit().putString("theme_dark_mode", mode).apply()
+                    onThemeDarkModeChange(mode)
+                },
+                seedHex = themeSeedColor,
+                onSeedChange = { hex ->
+                    dynamicColorLocal = false
+                    settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
+                    onDynamicColorChange(false)
+                    onThemeSeedColorChange(hex)
+                },
+                followCover = dynamicColorLocal,
+                onFollowCoverChange = { enabled ->
+                    dynamicColorLocal = enabled
+                    settingsPrefs.edit().putBoolean("dynamic_color", enabled).apply()
+                    onDynamicColorChange(enabled)
+                },
+                onCustomClick = { showSeedDialog = true },
+                animateColors = themeColorAnimation,
+                onAnimateColorsChange = { enabled ->
+                    settingsPrefs.edit().putBoolean("theme_color_animation", enabled).apply()
+                    onThemeColorAnimationChange(enabled)
+                },
+            )
+        } else {
         // ==================== 2. 外观模式（深色 / 浅色 / 跟随系统） ====================
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -1531,6 +1571,8 @@ internal fun SettingsAppearanceContent(
             }
         }
 
+        }
+
         // ==================== 4. 悬浮底栏与质感折射 ====================
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -1575,7 +1617,7 @@ internal fun SettingsAppearanceContent(
                             )
                         }
                         Text(
-                            text = "底栏启用 Shader 流体折射与高级毛玻璃模糊，需 GPU 支持",
+                            text = "底栏 / 播放条 / 顶栏启用实时背景折射与模糊（Android 12+ 模糊，13+ 才有折射）",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

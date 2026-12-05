@@ -294,7 +294,10 @@ ui/theme/
 ├── Color.kt               # 基础颜色定义
 ├── Theme.kt               # Material3主题配置
 ├── Type.kt                # 字体排版
-└── LiquidGlassTheme.kt   # 液态玻璃主题
+└── ContinuousRoundedCornerShape.kt  # 连续曲率圆角
+
+ui/effect/
+└── LiquidGlassTokens.kt   # 液态玻璃材质参数（表面 alpha / 模糊 / lens / 高光）
 
 ui/components/
 ├── CommonComponents.kt    # 统一组件库

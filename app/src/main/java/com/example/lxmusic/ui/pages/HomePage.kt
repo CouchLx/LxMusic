@@ -163,7 +163,17 @@ private fun getSongRecommendationTag(title: String, artist: String): String? {
  * 顺序存在 settings prefs（home_top_order / home_section_order，逗号分隔 id）；
  * 解析时过滤非法 id 并补齐新增项，保证向前兼容。
  */
-val HOME_TOP_IDS = listOf("daily", "vip", "million", "network", "style", "history")
+val HOME_TOP_IDS = listOf("daily", "vip", "million", "network", "style", "history", "custom")
+
+/**
+ * 「定制专区」直连模式（未配置 BFF）下的专区池：与后端 HomeService.CUSTOM_ZONE_IDS 保持一致。
+ * 每个专区上游只开放前 1000 首，19 个专区 ≈ 1.8 万首。
+ */
+val HOME_CUSTOM_ZONES = listOf(
+    87641L, 88226L, 87963L, 87747L, 87899L, 87780L,
+    87715L, 98934L, 88208L, 87473L, 87744L, 87746L,
+    88254L, 88257L, 87782L, 88093L, 88089L, 88103L, 88213L
+)
 val HOME_SECTION_IDS = listOf("personal", "collect", "surge", "hotpick", "new", "niche", "concept", "trend")
 
 val HOME_TOP_TITLES = mapOf(
@@ -172,7 +182,8 @@ val HOME_TOP_TITLES = mapOf(
     "million" to "百万收藏",
     "network" to "热歌推荐",
     "style" to "风格推荐",
-    "history" to "历史推荐"
+    "history" to "历史推荐",
+    "custom" to "定制专区"
 )
 
 val HOME_SECTION_TITLES = mapOf(
@@ -212,6 +223,8 @@ data class HomeFeedState(
     val personalSongs: List<SongInfo> = emptyList(),
     val conceptSongs: List<SongInfo> = emptyList(),
     val trendSongs: List<SongInfo> = emptyList(),
+    // 「定制专区」：服务端从多个音乐专区里随机挑一个 + 随机页（约 1.8 万首池子）
+    val customSongs: List<SongInfo> = emptyList(),
 )
 
 /** 首页区块的局部更新函数：每个请求成功产出一个，刷新收齐后统一应用（一次性替换 feed） */
@@ -221,6 +234,10 @@ private typealias FeedUpdate = (HomeFeedState) -> HomeFeedState
 private const val REFRESH_BUDGET_MS = 6_000L
 // 单次请求超时，预算内自动重试
 private const val REFRESH_ATTEMPT_MS = 3_000L
+// 手动刷新的去抖窗口：一次下拉手势偶发会连续触发两次 onRefresh，窗口内的第二次直接丢弃。
+// 实测两次回调间隔 1.7~3.2s（第二次总在第一次刷新结束后紧接着来），所以窗口取 3.5s，
+// 比"刷新进行中"的互斥锁更宽，才能盖住这种"结束后又被触发一次"的情况。
+private const val MANUAL_REFRESH_DEBOUNCE_MS = 3_500L
 
 /**
  * 预算时间内持续重试的接口请求：网络抖动/超时自动重试直到成功或预算耗尽。
@@ -262,6 +279,7 @@ fun HomePage(
     onNetworkClick: (List<SongInfo>) -> Unit = {},
     onHistoryClick: (List<DailyRecommendSong>) -> Unit = {},
     onStyleClick: (List<DailyRecommendSong>) -> Unit = {},
+    onCustomClick: (List<SongInfo>) -> Unit = {},
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onAllSongsReady: ((List<SongInfo>) -> Unit)? = null,
@@ -324,6 +342,12 @@ fun HomePage(
     var isRefreshEnabled by remember { mutableStateOf(true) }
     val isLoggedIn = authPrefs.getString("token", null) != null
 
+    // 手动刷新去抖：实测一次下拉手势会连续触发两次 onRefresh（两次 force 请求间隔 1.7~3.2s，
+    // 第二次总在第一次结束后紧接着触发），服务端游标因此一次走两页，等于把轮转池子砍半。
+    // 去抖窗口内的第二次「手动」刷新直接忽略；自动刷新（登录/标记触发）不受影响。
+    // 用 AtomicLong 而不是 MutableState：这是纯副作用的时间戳，不该触发重组。
+    val lastManualRefreshAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+
     // 刷新世代号：刷新时 +1，作为歌曲区块分页器的 key —— 强制 Pager 重建，
     // 从（已被清空的）homePagerStates 读 initialPage=0，实现"刷新后翻页进度重置"。
     // 切到其他页面再回来时世代号不变，Pager 重建后从 map 恢复上次进度。
@@ -336,7 +360,7 @@ fun HomePage(
             feed.collectSongs.isNotEmpty() || feed.nicheSongs.isNotEmpty() || feed.personalSongs.isNotEmpty() ||
             feed.conceptSongs.isNotEmpty() || feed.trendSongs.isNotEmpty() ||
             feed.dailySongs.isNotEmpty() || feed.vipSongs.isNotEmpty() || feed.millionSongs.isNotEmpty() ||
-            feed.networkSongs.isNotEmpty()
+            feed.networkSongs.isNotEmpty() || feed.customSongs.isNotEmpty()
         }
     }
 
@@ -616,19 +640,7 @@ fun HomePage(
                                                 }
                                                 if (!tag.isNullOrBlank()) {
                                                     Spacer(modifier = Modifier.width(6.dp))
-                                                    Surface(
-                                                        shape = RoundedCornerShape(4.dp),
-                                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                                                    ) {
-                                                        Text(
-                                                            text = tag,
-                                                            color = MaterialTheme.colorScheme.primary,
-                                                            fontSize = 10.5.sp,
-                                                            fontWeight = FontWeight.Normal,
-                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
-                                                            maxLines = 1
-                                                        )
-                                                    }
+                                                    com.example.lxmusic.ui.design.LxSongTag(text = tag)
                                                 }
                                             }
 
@@ -943,7 +955,8 @@ fun HomePage(
                         nicheSongs = bffSongs(dto.niche).ifEmpty { old.nicheSongs },
                         personalSongs = bffSongs(dto.personal).ifEmpty { old.personalSongs },
                         conceptSongs = bffSongs(dto.concept).ifEmpty { old.conceptSongs },
-                        trendSongs = bffSongs(dto.trend).ifEmpty { old.trendSongs }
+                        trendSongs = bffSongs(dto.trend).ifEmpty { old.trendSongs },
+                        customSongs = bffSongs(dto.custom).ifEmpty { old.customSongs }
                     )
                     feed = next
                     // 与原有链路相同的缓存 payload，保证切页/冷启动恢复一致
@@ -963,6 +976,7 @@ fun HomePage(
                             put("home_personal", gson.toJson(next.personalSongs))
                             put("home_concept", gson.toJson(next.conceptSongs))
                             put("home_trend", gson.toJson(next.trendSongs))
+                            put("custom_songs_json", gson.toJson(next.customSongs))
                         }
                         homePrefs.edit().apply {
                             payload.forEach { (key, value) -> putString(key, value) }
@@ -991,6 +1005,13 @@ fun HomePage(
     // 全部收齐（或到总预算）后一次性替换 feed 并结束转圈：
     // 加载动画覆盖整个过程，结束后内容即最终态，不会再有区块陆续冒出来。
     fun performRefresh(isAuto: Boolean = false, isClick: Boolean = false) {
+        // 手动刷新去抖：一次下拉手势会连触发两次 onRefresh（间隔约 2s，两条 force 请求），
+        // 服务端游标一次走两页。窗口内的第二次直接丢弃，避免白白消耗轮转位。
+        if (!isAuto) {
+            val now = System.currentTimeMillis()
+            if (now - lastManualRefreshAt.get() < MANUAL_REFRESH_DEBOUNCE_MS) return
+            lastManualRefreshAt.set(now)
+        }
         if (!isLoggedIn) {
             if (!isAuto) {
                 Toast.makeText(context, "请先登录后刷新", Toast.LENGTH_SHORT).show()
@@ -1074,6 +1095,22 @@ fun HomePage(
                         if (result != null && result.first.isNotEmpty()) {
                             val mapped = result.first
                             submit { s -> s.copy(networkSongs = mapped) }
+                        }
+                    },
+                    // 定制专区：直连模式下从专区池里随机挑一个专区 + 随机页（池子约 1.8 万首）
+                    async {
+                        val result = runCatching {
+                            withTimeoutOrNull(REFRESH_BUDGET_MS) {
+                                fetchIpZoneBatch(
+                                    HOME_CUSTOM_ZONES.random(), 1, 50, 50,
+                                    getCursor = { (1..20).random() },
+                                    setCursor = { }
+                                )
+                            }
+                        }.getOrNull()
+                        if (result != null && result.first.isNotEmpty()) {
+                            val mapped = result.first
+                            submit { s -> s.copy(customSongs = mapped) }
                         }
                     },
                     async {
@@ -1181,6 +1218,7 @@ fun HomePage(
                         put("home_personal", gson.toJson(finalFeed.personalSongs))
                         put("home_concept", gson.toJson(finalFeed.conceptSongs))
                         put("home_trend", gson.toJson(finalFeed.trendSongs))
+                        put("custom_songs_json", gson.toJson(finalFeed.customSongs))
                     }
                     if (refreshGeneration == myGeneration) {
                         homePrefs.edit().apply {
@@ -1203,7 +1241,7 @@ fun HomePage(
     LaunchedEffect(feed) {
         val all = (feed.personalSongs + feed.collectSongs + feed.surgeSongs + feed.hotPickSongs +
             feed.newSongs + feed.nicheSongs + feed.conceptSongs + feed.trendSongs + feed.millionSongs +
-            feed.networkSongs)
+            feed.networkSongs + feed.customSongs)
             .distinctBy { it.filePath }
         if (all.isNotEmpty()) onAllSongsReady?.invoke(all)
     }
@@ -1228,6 +1266,7 @@ fun HomePage(
             val cachedPersonal = homePrefs.getString("home_personal", null)
             val cachedConcept = homePrefs.getString("home_concept", null)
             val cachedTrend = homePrefs.getString("home_trend", null)
+            val cachedCustom = homePrefs.getString("custom_songs_json", null)
 
             val typeDaily = object : TypeToken<List<DailyRecommendSong>>() {}.type
             val typeSongInfo = object : TypeToken<List<SongInfo>>() {}.type
@@ -1246,7 +1285,8 @@ fun HomePage(
                 nicheSongs = cachedNiche?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
                 personalSongs = cachedPersonal?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
                 conceptSongs = cachedConcept?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                trendSongs = cachedTrend?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList()
+                trendSongs = cachedTrend?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
+                customSongs = cachedCustom?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList()
             )
         }
         feed = cachedFeed
@@ -1262,7 +1302,7 @@ fun HomePage(
         // 自愈：老版本残留或上游临时失败会在缓存里留下空的「百万收藏」「热歌推荐」，
         // 而首页平时不自动刷新 → 会一直停在空卡片。检测到缺块就补拉一次（每次启动最多一次）。
         if (onlineReady && isLoggedIn &&
-            (feed.millionSongs.isEmpty() || feed.networkSongs.isEmpty())
+            (feed.millionSongs.isEmpty() || feed.networkSongs.isEmpty() || feed.customSongs.isEmpty())
         ) {
             performRefresh(isAuto = true)
         }
@@ -1427,6 +1467,23 @@ fun HomePage(
             songs = historySongInfos,
             onClick = { if (feed.historySongs.isNotEmpty()) onHistoryClick(feed.historySongs) },
             onPlay = { if (historySongInfos.isNotEmpty()) onPlaySong(historySongInfos, 0) }
+        ),
+        // 定制专区：服务端从 19 个音乐专区里随机挑一个 + 随机页，池子约 1.8 万首
+        RecommendCardData(
+            id = "custom",
+            enTitle = "Zone\nMix",
+            zhTag = "定制专区",
+            subtitle = if (feed.customSongs.isNotEmpty()) {
+                val first = feed.customSongs.first()
+                "${first.title} - ${first.artist}"
+            } else {
+                "加载中..."
+            },
+            coverUrl = feed.customSongs.firstOrNull()?.albumArtUri ?: "",
+            gradientColors = listOf(Color(0xFF7ED6A5), Color(0xFF4FB183)),
+            songs = feed.customSongs,
+            onClick = { if (feed.customSongs.isNotEmpty()) onCustomClick(feed.customSongs) },
+            onPlay = { if (feed.customSongs.isNotEmpty()) onPlaySong(feed.customSongs, 0) }
         )
     )
 
@@ -1517,12 +1574,18 @@ fun HomePage(
                     ) { index ->
                         val card = orderedCards[index]
                         val isThisCardPlaying = isPlaying && card.songs.any { it.filePath == currentPlayingPath }
+                        // 现代化主题：圆角跟随主题包的 cornerScale；原生主题保持 22dp 不变
+                        val gradientCardShape = if (com.example.lxmusic.ui.design.LocalLxModernChrome.current) {
+                            com.example.lxmusic.ui.design.LxTheme.shapes.container
+                        } else {
+                            RoundedCornerShape(22.dp)
+                        }
 
                         Box(
                             modifier = Modifier
                                 .width(168.dp)
                                 .height(168.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(gradientCardShape)
                                 .background(Brush.linearGradient(card.gradientColors))
                                 .clickable { card.onClick() }
                                 .padding(14.dp)

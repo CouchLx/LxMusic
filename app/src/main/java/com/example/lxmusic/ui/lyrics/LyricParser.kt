@@ -36,6 +36,12 @@ private val LegacyLrcTimestampRegex = Regex("""\[(\d{1,2}):(\d{2}):(\d{2,3})]"""
 // 否则会先当歌词显示、等 AMLL/QQ 通道找到真歌词后又被顶掉（先显示后变歌词）
 private val InstrumentalPlaceholderRegex = Regex("""^(纯音乐|此歌曲为[^。]*纯音乐)\s*[,，]?\s*请?欣赏?[。.]?$""")
 
+/**
+ * 是否为"作词/作曲/编曲…"这类制作职员行。
+ * 跨源歌词比对时必须剔除（各平台的职员行数量、写法、时间戳都不一样，会把相似度拉低）。
+ */
+fun isLrcCreditLine(text: String): Boolean = LrcCreditLineRegex.containsMatchIn(text.trim())
+
 fun isInstrumentalPlaceholderLine(text: String): Boolean {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return false

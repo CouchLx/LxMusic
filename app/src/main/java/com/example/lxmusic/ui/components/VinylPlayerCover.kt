@@ -73,7 +73,9 @@ fun VinylPlayerCover(
     cardWidth: Dp = 340.dp,
     song: SongInfo?,
     isPlaying: Boolean,
-    rotationAngle: Float,
+    // 延迟读取提供器：只在 VinylDisc 的 graphicsLayer 里调用，
+    // 避免 60fps 旋转动画触发整棵组合树重组
+    rotationAngle: () -> Float,
     isNextSong: Boolean = true,
     showDisc: Boolean = true,
     showPointer: Boolean = true,
@@ -249,7 +251,7 @@ fun VinylBaseCard(
 fun VinylDisc(
     modifier: Modifier = Modifier,
     albumPainter: Painter?,
-    rotationAngle: Float,
+    rotationAngle: () -> Float,
     showDiscTexture: Boolean = true
 ) {
     val coverFraction = if (showDiscTexture) 0.64f else 1.0f
@@ -290,7 +292,7 @@ fun VinylDisc(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = rotationAngle },
+                .graphicsLayer { rotationZ = rotationAngle() },
             contentAlignment = Alignment.Center
         ) {
         if (showDiscTexture) {

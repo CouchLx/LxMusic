@@ -1,4 +1,8 @@
-package com.example.lxmusic.ui.components.bottombar
+﻿package com.example.lxmusic.ui.components.bottombar
+
+
+import com.example.lxmusic.ui.design.LxChrome
+import com.example.lxmusic.ui.design.LxTheme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
@@ -63,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -144,8 +149,12 @@ fun FloatingGlassBottomBar(
 
     val isInLightTheme = !isSystemInDarkTheme()
     val accentColor = MaterialTheme.colorScheme.primary
-    val containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(
-        alpha = (0.18f * navBarOpacity).coerceIn(0.05f, 1f)
+    // 表面洗色统一走 LiquidGlassTokens（0.4 档）。
+    // 原来的 0.18 太透：vibrancy + lens 的效果被背景直接穿透，玻璃看起来就是一块半透明色块。
+    val containerColor = LiquidGlassTokens.surfaceColor(
+        base = MaterialTheme.colorScheme.surfaceContainer,
+        isDark = !isInLightTheme,
+        opacity = navBarOpacity
     )
 
     val tabsBackdrop = rememberLayerBackdrop()
@@ -259,16 +268,31 @@ fun FloatingGlassBottomBar(
                     effects = {
                         if (isBlurEnabled) {
                             vibrancy()
-                            blur(4.dp.toPx())
-                            lens(24.dp.toPx(), 24.dp.toPx())
+                            blur(LiquidGlassTokens.SurfaceBlur.toPx())
+                            // 不要色散：米白/暖色壁纸下彩边会显得脏，改成纯折射 + 白色边光
+                            lens(
+                                LiquidGlassTokens.ShellLensHeight.toPx(),
+                                LiquidGlassTokens.ShellLensAmount.toPx()
+                            )
                         }
                     },
                     highlight = {
-                        Highlight.Default.copy(alpha = if (isBlurEnabled) 1f else 0f)
+                        Highlight.Default.copy(
+                            width = LiquidGlassTokens.HighlightWidth,
+                            alpha = if (isBlurEnabled) LiquidGlassTokens.highlightAlpha(!isInLightTheme) else 0f
+                        )
                     },
                     shadow = {
                         Shadow.Default.copy(
-                            color = Color.Black.copy(if (isInLightTheme) 0.06f else 0.12f),
+                            color = LiquidGlassTokens.shadowColor(!isInLightTheme)
+                        )
+                    },
+                    // 内侧暗边：玻璃的“厚度”，缺了整块就像贴纸
+                    innerShadow = {
+                        InnerShadow(
+                            radius = LiquidGlassTokens.InnerShadowRadius,
+                            alpha = if (isBlurEnabled) LiquidGlassTokens.innerShadowAlpha(!isInLightTheme) else 0f,
+                            color = Color.Black
                         )
                     },
                     layerBlock = {
@@ -282,7 +306,7 @@ fun FloatingGlassBottomBar(
                     onDrawSurface = { drawRect(containerColor) }
                 )
                 .then(if (isBlurEnabled) interactiveHighlight.modifier else Modifier)
-                .height(64.dp)
+                .height(LxChrome.barHeight)
                 .padding(horizontal = FloatingBottomBarHorizontalPadding, vertical = FloatingBottomBarVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
             content = content
@@ -308,8 +332,11 @@ fun FloatingGlassBottomBar(
                             if (isBlurEnabled) {
                                 val progress = dampedDragAnimation.pressProgress
                                 vibrancy()
-                                blur(4.dp.toPx())
-                                lens(24.dp.toPx() * progress, 24.dp.toPx() * progress)
+                                blur(LiquidGlassTokens.SurfaceBlur.toPx())
+                                lens(
+                                    LiquidGlassTokens.ShellLensHeight.toPx() * progress,
+                                    LiquidGlassTokens.ShellLensAmount.toPx() * progress
+                                )
                             }
                         },
                         highlight = {
@@ -350,7 +377,13 @@ fun FloatingGlassBottomBar(
                         effects = {
                             if (isBlurEnabled) {
                                 val progress = dampedDragAnimation.pressProgress
-                                lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, true)
+                                // 官方 Demo 的指示器是「色散」而不是第 3 个位置参数 depthEffect：
+                                // 少了那圈彩边，按压时只有鼓起、没有液体感。
+                                lens(
+                                    LiquidGlassTokens.IndicatorLensHeight.toPx() * progress,
+                                    LiquidGlassTokens.IndicatorLensAmount.toPx() * progress,
+                                    chromaticAberration = true
+                                )
                             }
                         },
                         highlight = {
@@ -431,7 +464,7 @@ private fun FloatingGlassBottomBarFallback(
                 .then(shadowModifier)
                 .clip(CircleShape)
                 .background(barColor)
-                .height(64.dp)
+                .height(LxChrome.barHeight)
                 .padding(
                     horizontal = FloatingBottomBarHorizontalPadding,
                     vertical = FloatingBottomBarVerticalPadding
@@ -449,7 +482,7 @@ fun FloatingGlassBottomBarIcon(
     unselectedIcon: ImageVector,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     // 图标视觉尺寸：图形自带留白（Material Symbols 约占视口 67%），24dp 会显得比文字小一圈
-    size: Dp = 26.dp
+    size: Dp = LxChrome.barIcon
 ) {
     Icon(
         imageVector = if (selected) selectedIcon else unselectedIcon,
@@ -466,9 +499,8 @@ fun FloatingGlassBottomBarLabel(
 ) {
     Text(
         text = label,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        lineHeight = 14.sp,
+        // 字号/行高来自设计系统的 label 档（11.5sp），字重保持 Medium，避免底栏文字过重
+        style = LxTheme.type.label.copy(fontWeight = FontWeight.Medium),
         color = color,
         maxLines = 1,
         softWrap = false,

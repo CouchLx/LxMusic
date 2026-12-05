@@ -34,17 +34,27 @@ object PluginStore {
 
     private fun indexFile(context: Context): File = File(dir(context), INDEX_FILE)
 
+    // 索引内存缓存：load() 原先每次调用都 readText + Gson 解析整个索引文件，
+    // 而它在每次取流/切歌（PluginSourceProvider.resolve*）、甚至组合路径都会被调；
+    // 写操作一律经 save() 刷新缓存，读路径拿防御性副本，语义与原先一致
+    @Volatile
+    private var cachedIndex: List<PluginInfo>? = null
+
     private fun load(context: Context): MutableList<PluginInfo> {
-        return runCatching {
+        cachedIndex?.let { return it.toMutableList() }
+        val list: MutableList<PluginInfo> = runCatching {
             val text = indexFile(context).takeIf { it.exists() }?.readText().orEmpty()
             if (text.isBlank()) mutableListOf()
             else gson.fromJson<List<PluginInfo>>(text, object : TypeToken<List<PluginInfo>>() {}.type)
                 .toMutableList()
         }.getOrElse { mutableListOf() }
+        cachedIndex = list.toList()
+        return list
     }
 
     private fun save(context: Context, list: List<PluginInfo>) {
         runCatching { indexFile(context).writeText(gson.toJson(list)) }
+        cachedIndex = list.toList()
     }
 
     fun list(context: Context): List<PluginInfo> = load(context)

@@ -52,6 +52,32 @@ object LyricRepository {
         return "meta_${song.title.trim()}_${song.artist.trim()}"
     }
 
+    // 本次进程内已确认"拿不到逐字"的歌曲（既无 AMLL TTML 也无 yrc）：
+    // 这些歌（多为老歌）天生只有整行 LRC，每次播放/预加载都重打 AMLL 双镜像 + /lyric/new
+    // 纯属浪费（一次播放 4-6 个请求）。标记后本次进程内直接走整行歌词，重启后再试一次。
+    private val verbatimUnavailableKeys = java.util.Collections.newSetFromMap(
+        java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    )
+
+    /** 是否已是最高精度逐字歌词（AMLL TTML / 网易云 YRC / QQ QRC / 酷狗 KRC） */
+    fun isVerbatimLyric(content: String?): Boolean {
+        if (content.isNullOrBlank()) return false
+        return isTtmlLyrics(content) ||
+            isNeteaseYrc(content) ||
+            com.example.lxmusic.ui.lyrics.isQrcLyrics(content) ||
+            com.example.lxmusic.ui.lyrics.isKrcLyrics(content)
+    }
+
+    /** 本次进程内是否已确认这首歌没有逐字歌词（避免重复网络请求） */
+    fun isVerbatimUnavailable(song: SongInfo): Boolean = verbatimUnavailableKeys.contains(getCacheKey(song))
+
+    /** 标记：这首歌本次进程内已尝试过逐字升级但失败 */
+    fun markVerbatimUnavailable(song: SongInfo) {
+        if (verbatimUnavailableKeys.add(getCacheKey(song))) {
+            Log.d(TAG, "逐字歌词不可用，本次进程内降级为整行歌词：${song.title} - ${song.artist}")
+        }
+    }
+
     /**
      * 同步读取内存缓存（0ms 极速响应，专供 Compose 首帧无闪烁渲染）
      */
@@ -221,13 +247,11 @@ object LyricRepository {
         try {
             if (NeteaseApi.isNeteasePath(song.filePath)) {
                 val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: return@withContext null
-                val lyricResp = NeteaseApi.service.getLyric(id)
-                // 顺带缓存网易云翻译（tlyric），翻译通路 0 额外请求
-                lyricResp.tlyric?.lyric?.takeIf { it.isNotBlank() }?.let { putTranslationMemory(song, it) }
-                val yrc = lyricResp.yrc?.lyric
-                if (!yrc.isNullOrBlank()) return@withContext yrc
-                val lrc = lyricResp.lrc?.lyric
-                if (!lrc.isNullOrBlank()) return@withContext lrc
+                // 走 /lyric/new 拿逐字 YRC（/lyric 永远没有 yrc），缺失时回退标准 LRC
+                val bundle = NeteaseLyricSource.fetch(id)
+                // 顺带缓存网易云翻译（tlyric/ytlrc），翻译通路 0 额外请求
+                bundle.translation?.let { putTranslationMemory(song, it) }
+                bundle.lyric?.takeIf { it.isNotBlank() }?.let { return@withContext it }
             } else if (!song.filePath.startsWith("/")) {
                 val hash = song.filePath.split("|").firstOrNull()?.takeIf { it.isNotBlank() }
                 if (!hash.isNullOrBlank()) {
@@ -278,14 +302,10 @@ object LyricRepository {
             when {
                 NeteaseApi.isNeteasePath(song.filePath) -> {
                     val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: return@withContext null
-                    // 1. AMLL TTML（按网易云 id 精确匹配）
-                    val amll = AmllLyricFetcher.fetchAMLLByNeteaseId(id)
-                    if (!amll.isNullOrBlank()) return@withContext amll
-                    // 2. 网易云原生逐字 YRC
-                    val lyricResp = NeteaseApi.service.getLyric(id)
-                    lyricResp.tlyric?.lyric?.takeIf { it.isNotBlank() }?.let { putTranslationMemory(song, it) }
-                    lyricResp.yrc?.lyric?.takeIf { it.isNotBlank() }?.let { return@withContext it }
-                    null
+                    // 只做 AMLL TTML（按网易云 id 精确匹配）。
+                    // 注意：这里不再拉 /lyric/new 的 YRC —— Native 通道（fetchNativeLyric）
+                    // 已经拿同一份 YRC，两条通道各拉一遍是纯重复请求（一次播放多 2 个往返）。
+                    AmllLyricFetcher.fetchAMLLByNeteaseId(id)
                 }
                 song.filePath.startsWith("/") -> {
                     val result = AmllLyricFetcher.searchAndFetchAMLL(
@@ -314,8 +334,7 @@ object LyricRepository {
         try {
             if (NeteaseApi.isNeteasePath(song.filePath)) {
                 val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: return@withContext null
-                val lyricResp = NeteaseApi.service.getLyric(id)
-                val t = lyricResp.tlyric?.lyric
+                val t = NeteaseLyricSource.fetch(id).translation
                 if (!t.isNullOrBlank()) {
                     putTranslationMemory(song, t)
                     return@withContext t
@@ -339,37 +358,61 @@ object LyricRepository {
     }
 
     /**
+     * 跨源逐字兜底适用的平台：目前仅网易云。
+     * 酷狗原生就是 KRC、QQ/酷我/插件各自已有通路，再跨源只会重复请求。
+     */
+    fun supportsCrossSourceVerbatim(song: SongInfo): Boolean = NeteaseApi.isNeteasePath(song.filePath)
+
+    /**
+     * 跨源逐字兜底：按歌名+歌手去酷狗找 KRC，时长 ±2s + 文本重合率双校验才采用。
+     * 仅当官方 YRC 和 AMLL TTML 都拿不到时调用（内部已做平台判断）。
+     *
+     * @param referenceLyric 该歌已有的整行歌词，用作文本校验基准（为空则直接放弃）
+     */
+    suspend fun fetchCrossSourceVerbatim(song: SongInfo, referenceLyric: String?): String? {
+        if (!supportsCrossSourceVerbatim(song)) return null
+        return CrossSourceLyric.fetchKugouVerbatim(song, referenceLyric)
+    }
+
+    /**
      * 后台静默预加载指定歌曲（预加载下一首或当前列表曲目）
      */
     suspend fun preload(context: Context, song: SongInfo?) = withContext(Dispatchers.IO) {
         if (song == null) return@withContext
         val existing = getCachedLyric(context, song)
-        if (!existing.isNullOrBlank() && (
-                isTtmlLyrics(existing) ||
-                    isNeteaseYrc(existing) ||
-                    com.example.lxmusic.ui.lyrics.isQrcLyrics(existing) ||
-                    com.example.lxmusic.ui.lyrics.isKrcLyrics(existing)
-                )
-        ) {
+        if (isVerbatimLyric(existing)) {
             return@withContext // 已经是最高精度逐字歌词，无需预加载
+        }
+        // 本进程已确认这首歌没有逐字歌词：已有整行歌词就不要再打网络了
+        if (!existing.isNullOrBlank() && isVerbatimUnavailable(song)) {
+            return@withContext
         }
         // 1. 极速先预加载 Native 确保保底命中（~150ms）；酷狗这里会拿到逐字 KRC，
         //    旧 LRC 缓存也顺带升级
         val native = fetchNativeLyric(song)
         if (!native.isNullOrBlank()) {
-            val nativeIsBetter = existing.isNullOrBlank() ||
-                isTtmlLyrics(native) ||
-                isNeteaseYrc(native) ||
-                com.example.lxmusic.ui.lyrics.isQrcLyrics(native) ||
-                com.example.lxmusic.ui.lyrics.isKrcLyrics(native)
-            if (nativeIsBetter) {
+            if (existing.isNullOrBlank() || isVerbatimLyric(native)) {
                 putCachedLyric(context, song, native)
             }
         }
-        // 2. 后台获取高精度逐字歌词（网易云 AMLL/YRC；本地文件 AMLL 匹配）
+        // 2. 后台获取高精度逐字歌词（网易云 AMLL；本地文件 AMLL 匹配）
         val advanced = fetchAmllLyric(song)
         if (!advanced.isNullOrBlank()) {
             putCachedLyric(context, song, advanced)
+            return@withContext
+        }
+        // 3. 跨源逐字兜底：官方无 YRC + AMLL 未收录 → 借酷狗 KRC（时长/文本双校验）
+        if (!isVerbatimLyric(native)) {
+            val reference = native?.takeIf { it.isNotBlank() } ?: existing
+            val cross = fetchCrossSourceVerbatim(song, reference)
+            if (!cross.isNullOrBlank()) {
+                putCachedLyric(context, song, cross)
+                return@withContext
+            }
+        }
+        // 4. 全部通道都没拿到逐字 → 本进程内结案，避免每次预加载都重试
+        if (!native.isNullOrBlank() && !isVerbatimLyric(native)) {
+            markVerbatimUnavailable(song)
         }
     }
 }

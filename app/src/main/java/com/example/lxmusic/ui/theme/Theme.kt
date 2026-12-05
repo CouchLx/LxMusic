@@ -1,4 +1,4 @@
-package com.example.lxmusic.ui.theme
+﻿package com.example.lxmusic.ui.theme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -15,6 +15,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.materialkolor.PaletteStyle
+import com.example.lxmusic.ui.design.lxColors
+import com.example.lxmusic.ui.design.toMaterialTypography
+import com.example.lxmusic.ui.design.LocalLxType
+import com.example.lxmusic.ui.design.LocalLxShapes
+import com.example.lxmusic.ui.design.LocalLxColors
+import com.example.lxmusic.ui.design.LxShapes
+import com.example.lxmusic.ui.design.LocalLxComponents
+import com.example.lxmusic.ui.design.LxComponents
+import com.example.lxmusic.ui.design.LxDefaultType
+import com.example.lxmusic.ui.design.LxPalette
 import com.materialkolor.rememberDynamicColorScheme
 import androidx.core.graphics.toColorInt
 import java.util.Locale
@@ -70,6 +80,15 @@ fun LxMusicTheme(
     customPrimaryColor: androidx.compose.ui.graphics.Color? = null,
     seedColorHex: String = DEFAULT_SEED_COLOR_HEX,
     paletteStyle: String = "TonalSpot",
+    /**
+     * 现代化主题：用 OKLCH 自行推导整套配色（一个色相 = 一整套），
+     * 不走 materialkolor 的 tonalSpot，避免"选黑却发紫 / 只改一个主色"。
+     */
+    modernPalette: Boolean = false,
+    /** 主题包的圆角系数：1.0 = 设计默认 */
+    cornerScale: Float = 1f,
+    /** 主题包下发的组件形态（封面形状 / 标签样式） */
+    components: LxComponents = LxComponents(),
     colorAnimation: Boolean = true,
     uiDensityScale: Float = 1f,
     content: @Composable () -> Unit
@@ -83,16 +102,22 @@ fun LxMusicTheme(
     }
 
     val seed = Color(("#${sanitizeSeedColorHex(effectiveSeedHex)}").toColorInt())
-    val generated = rememberDynamicColorScheme(
-        seedColor = seed,
-        isDark = darkTheme,
-        style = resolvePaletteStyle(paletteStyle)
-    )
-    // 背景/表面淡色 tint：柔和淡色（浅色 5% / 深色 3.5%），让"背景淡淡变色"可见但不抢内容
-    val baseScheme = generated.copy(
-        background = tintWith(generated.background, seed, if (darkTheme) 0.035f else 0.05f),
-        surface = tintWith(generated.surface, seed, if (darkTheme) 0.03f else 0.04f)
-    )
+    val baseScheme = if (modernPalette) {
+        // 现代化主题：一个色相 + 一个彩度 → 整套配色（背景 / 表面 / 主色 / 容器 / 描边）
+        // 明度是固定表，所以换颜色不会改变对比度与层级。
+        LxPalette.scheme(sanitizeSeedColorHex(effectiveSeedHex), darkTheme)
+    } else {
+        val generated = rememberDynamicColorScheme(
+            seedColor = seed,
+            isDark = darkTheme,
+            style = resolvePaletteStyle(paletteStyle)
+        )
+        // 背景/表面淡色 tint：柔和淡色（浅色 5% / 深色 3.5%），让"背景淡淡变色"可见但不抢内容
+        generated.copy(
+            background = tintWith(generated.background, seed, if (darkTheme) 0.035f else 0.05f),
+            surface = tintWith(generated.surface, seed, if (darkTheme) 0.03f else 0.04f)
+        )
+    }
 
     // 现代化主题 / 主题预设：主色覆盖，背景与表面同步跟随主色 tint
     val finalScheme = if (customPrimaryColor != null) {
@@ -164,9 +189,19 @@ fun LxMusicTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
-            content = content
-        )
+            // 现代化主题才替换成 Lx 的 6 档字阶；原生主题保持 Material3 原样。
+            typography = if (modernPalette) LxDefaultType.toMaterialTypography() else Typography,
+        ) {
+            // 把 Lx 的设计令牌接到整棵树：这样任何页面都能用 LxTheme.colors / type / shapes，
+            // 而不是只有设置页那一个子树的组件能读。
+            CompositionLocalProvider(
+                LocalLxColors provides lxColors(colorScheme, darkTheme),
+                LocalLxType provides LxDefaultType,
+                LocalLxShapes provides LxShapes(cornerScale),
+                LocalLxComponents provides components,
+                content = content,
+            )
+        }
     }
 }
 

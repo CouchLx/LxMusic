@@ -196,7 +196,9 @@ data class BffHomeFeed(
     val concept: List<BffSong>? = null,
     val trend: List<BffSong>? = null,
     val million: List<BffSong>? = null,
-    val network: List<BffSong>? = null
+    val network: List<BffSong>? = null,
+    /** 「定制专区」：服务端从多个音乐专区里随机挑一个 + 随机页取 50 首 */
+    val custom: List<BffSong>? = null
 )
 
 /** 排行榜条目 */

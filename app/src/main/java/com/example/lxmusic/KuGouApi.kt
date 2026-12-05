@@ -1905,6 +1905,19 @@ object KuGouApi {
     @Volatile
     var lastExtName: String? = null
 
+    // 歌单歌曲拉取专用 client：原实现每次调用新建 OkHttpClient（连接池/线程池
+    // 随翻页反复重建），改为懒加载单例复用
+    private val playlistHttpClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            // 配置了 BFF 时把候选地址里的后端请求改写走 /api/kg（3000 已收回内网后仍可用）
+            .addInterceptor(bffInterceptor())
+            .build()
+    }
+
     private var _cookieStore: MutableMap<String, String>? = null
 
     // 服务端注入/下发的会话 Cookie 变更回调（用于持久化 t1/vip_token 等凭证）；
@@ -2569,35 +2582,26 @@ object KuGouApi {
         android.util.Log.d(tag, "==================================================")
         android.util.Log.d(tag, ">>> [歌单歌曲请求] specialId=$specialId, gid=$gid, page=$page, pageSize=$pageSize")
 
-        val client = okhttp3.OkHttpClient.Builder()
-            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            // 配置了 BFF 时把候选地址里的后端请求改写走 /api/kg（3000 已收回内网后仍可用）
-            .addInterceptor(bffInterceptor())
-            .build()
+        val client = playlistHttpClient
 
         val candidateUrls = mutableListOf<String>()
+
+        // 说明：playlistHttpClient 挂了 bffInterceptor，而它会把「所有」请求无条件改写到
+        // BFF 的 /api/kg 前缀下（不看原 host）。所以原来那 3 个「酷狗官方 CDN / M 站 /
+        // specialsearch」绝对地址直连兜底，实际会被改写成 /api/kg/api/v3/... 这种不存在的
+        // 路径，永远 404 —— 既是死代码，又让每次加载白等 3 次超时，已删除。
+        // 如果以后真要保留酷狗直连兜底，必须另用一个不挂 bffInterceptor 的 OkHttpClient
+        // （参见 PublicPlaylistProviders 的独立 client），否则改写依旧生效。
 
         // 1. 如果有 gid (例如 collection_3_xxx)，优先使用后端接口
         if (!gid.isNullOrBlank()) {
             candidateUrls.add("${baseUrl.trimEnd('/')}/playlist/track/all?id=$gid&page=$page&pagesize=$pageSize")
         }
 
-        // 2. 优先：通过后端 special/song 获取歌曲列表（解析更稳定，字段映射一致）
+        // 2. 通过后端 special/song 获取歌曲列表（解析更稳定，字段映射一致）
         candidateUrls.add("${baseUrl.trimEnd('/')}/special/song?specialid=$specialId&page=$page&pagesize=$pageSize")
 
-        // 3. 酷狗官方移动端 CDN 接口 (高可用、返回标准 json)
-        candidateUrls.add("http://mobilecdnbss.kugou.com/api/v3/special/song?specialid=$specialId&page=$page&pagesize=$pageSize&plat=0&version=9108")
-
-        // 4. 酷狗 M 站 plist 接口
-        candidateUrls.add("https://m.kugou.com/plist/list/$specialId?json=true&page=$page&pagesize=$pageSize")
-
-        // 5. 酷狗 specialsearch 搜索接口
-        candidateUrls.add("http://specialsearch.kugou.com/v1/special/song?specialid=$specialId&page=$page&pagesize=$pageSize&plat=0&version=9108")
-
-        // 6. 后端 API 服务器的 playlist/track/all（兜底：用 specialId 作为 id 查询）
+        // 3. 后端 API 服务器的 playlist/track/all（兜底：用 specialId 作为 id 查询）
         candidateUrls.add("${baseUrl.trimEnd('/')}/playlist/track/all?id=$specialId&page=$page&pagesize=$pageSize")
 
         val gson = com.google.gson.Gson()
@@ -2744,8 +2748,8 @@ object KuGouApi {
             }
         }
 
-        // 自动保存和回传 Cookie
-        val cookieStore = mutableMapOf<String, String>()
+        // 自动保存和回传 Cookie（OkHttp 线程写 / 主线程并读，必须并发安全）
+        val cookieStore = java.util.concurrent.ConcurrentHashMap<String, String>()
         // 先并入启动时恢复的持久化会话 Cookie（t1 等），再由本次响应覆盖更新
         cookieStore.putAll(pendingServerCookies)
         // 暴露 cookieStore 以便清除

@@ -1,4 +1,4 @@
-package com.example.lxmusic.ui.shelf
+﻿package com.example.lxmusic.ui.shelf
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -113,7 +113,7 @@ internal fun PlaylistRecordShelf(
     LaunchedEffect(preview) { preview.begin() }
 
     // 试听选项跟设置仓库走，下次进架子保持上次选择
-    val settings = remember(context) { SettingsRepository(context.applicationContext) }
+    val settings = remember(context) { SettingsRepository.get(context) }
     var fullPreview by remember { mutableStateOf(settings.recordShelfFullPreview) }
     var previewMode by remember { mutableStateOf(recordShelfPreviewModeOf(settings.recordShelfPreviewMode)) }
     val setFullPreview: (Boolean) -> Unit = { value ->

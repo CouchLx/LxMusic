@@ -78,7 +78,8 @@ fun PlayerBackdrop(
     playerCoverBlurDarken: Float,
     playerBgOpacity: Float,
     playerBlur: Boolean,
-    rotationAngle: Float,
+    // 延迟读取提供器（{ animatable.value }）：绘制阶段才取角度，旋转不触发重组
+    rotationAngle: () -> Float,
     playing: Boolean,
     bgPainter: Painter,
     albumPainter: Painter,

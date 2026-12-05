@@ -9,7 +9,7 @@ import retrofit2.http.Query
 
 // ==================== 网易云 DTO ====================
 // 接口按 D:\Porject\Android\网易云api.txt（NeteaseCloudMusicAPI Enhanced）文档实现，
-// 字段以 2026-09-12 对 39.96.75.20:3001 实测 JSON 为准。
+// 字段以内网服务器实测 JSON 为准（具体地址见本地 keystore.properties，不入仓库）。
 
 /** /cloudsearch 单曲搜索响应 */
 data class NeteaseCloudSearchResponse(
@@ -69,6 +69,27 @@ data class NeteaseRecommendData(
     @com.google.gson.annotations.SerializedName("dailySongs")
     val dailySongs: List<NeteaseSong>? = null
 )
+
+/** /personalized/newsong 推荐新音乐（匿名可用）：歌曲挂在 result[].song 上 */
+data class NeteaseNewsongResponse(
+    val code: Int = 0,
+    val result: List<NeteaseNewsongItem>? = null
+) {
+    fun songs(): List<NeteaseSong> = result.orEmpty().mapNotNull { item ->
+        item.song ?: item.toSongOrNull()
+    }
+}
+
+data class NeteaseNewsongItem(
+    val id: Long = 0,
+    val name: String? = null,
+    val picUrl: String? = null,
+    val song: NeteaseSong? = null
+) {
+    /** 个别服务端把歌曲字段平铺在 item 上，兜底成一首歌 */
+    fun toSongOrNull(): NeteaseSong? =
+        if (id != 0L) NeteaseSong(id = id, name = name, picUrl = picUrl) else null
+}
 
 /**
  * /personal/fm/mode 私人漫游响应。
@@ -140,7 +161,13 @@ data class NeteaseSongUrlData(
         get() = freeTrialInfo != null && freeTrialInfo.isJsonObject
 }
 
-/** /lyric 歌词响应（yrc 为逐字歌词，不一定存在；lrc 为标准 LRC） */
+/**
+ * 歌词响应。
+ *
+ * ⚠️ 注意：`/lyric` 接口**不会**返回 `yrc`（逐字）字段，只有 `/lyric/new` 会。
+ * 拿逐字歌词请走 [NeteaseService.getLyricNew]（见 data/NeteaseLyricSource.kt）。
+ * `/lyric/new` 在有逐字版本时会把 `lrc` 换成 JSON 元数据行，不能当歌词直接用。
+ */
 data class NeteaseLyricResponse(
     val lrc: NeteaseLyricPart? = null,
     val yrc: NeteaseLyricPart? = null,
@@ -299,10 +326,25 @@ interface NeteaseService {
         @Query("randomCNIP") randomCNIP: Boolean = true
     ): NeteaseSongUrlResponse
 
-    /** 歌词（lrc 标准歌词 + yrc 逐字歌词） */
+    /** 歌词（标准 LRC + tlyric 翻译；**不含 yrc**） */
     @GET("lyric")
     suspend fun getLyric(
         @Query("id") id: Long
+    ): NeteaseLyricResponse
+
+    /**
+     * 逐字歌词（yrc）：`/lyric/new`。
+     * lv/kv/tv/rv/yv 传 -1 = 要全部可用版本（与官方客户端一致），否则部分歌曲拿不到 yrc。
+     */
+    @GET("lyric/new")
+    suspend fun getLyricNew(
+        @Query("id") id: Long,
+        @Query("cp") cp: Boolean = false,
+        @Query("lv") lv: Int = -1,
+        @Query("kv") kv: Int = -1,
+        @Query("tv") tv: Int = -1,
+        @Query("rv") rv: Int = -1,
+        @Query("yv") yv: Int = -1
     ): NeteaseLyricResponse
 
     /** 每日推荐歌曲（需登录），歌曲在 data.dailySongs */
@@ -322,6 +364,21 @@ interface NeteaseService {
         @Query("submode") subMode: String? = null,
         @Query("timestamp") timestamp: Long = 0
     ): NeteasePersonalFmResponse
+
+    /**
+     * 私人 FM（需登录）：按账号口味返回一批歌（通常 3 首/次）。
+     * 首页「心动推荐」的数据源，多调几次凑满一页。
+     */
+    @GET("personal/fm")
+    suspend fun personalFm(
+        @Query("timestamp") timestamp: Long = 0
+    ): NeteasePersonalFmResponse
+
+    /** 推荐新音乐（匿名可用）：歌曲在 result[].song，首页「新歌速递」用 */
+    @GET("personalized/newsong")
+    suspend fun personalizedNewsong(
+        @Query("limit") limit: Int = 12
+    ): NeteaseNewsongResponse
 
     // ========== 登录 / 账号 ==========
 
@@ -616,9 +673,17 @@ object NeteaseApi {
         val loggingInterceptor = okhttp3.logging.HttpLoggingInterceptor { message ->
             android.util.Log.d("LxMusic_Netease", message)
         }.apply {
-            level = okhttp3.logging.HttpLoggingInterceptor.Level.BODY
-            // 登录态不进日志：BODY 级别会打印请求头，Cookie 必须打码
+            // 正式包不打全量 BODY 日志：每请求把响应体序列化进 logcat 是纯开销，
+            // 且激活凭据头会随日志泄漏（对齐 KuGouApi.createService 的 DEBUG 门控）
+            level = if (BuildConfig.DEBUG) {
+                okhttp3.logging.HttpLoggingInterceptor.Level.BODY
+            } else {
+                okhttp3.logging.HttpLoggingInterceptor.Level.NONE
+            }
+            // 登录态与激活凭据不进日志：BODY 级别会打印请求头，必须打码
             redactHeader("Cookie")
+            redactHeader("X-Vip-Code")
+            redactHeader("X-Vip-Device")
         }
 
         val client = okhttp3.OkHttpClient.Builder()

@@ -23,6 +23,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,8 +47,10 @@ import com.example.lxmusic.NeteaseAuth
 import com.example.lxmusic.NeteaseSong
 import com.example.lxmusic.data.roaming.PersonalRoamingController
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.toSongInfo
 import com.example.lxmusic.ui.components.daily.DailyHeroSong
 import com.example.lxmusic.ui.components.daily.DailyRecommendHero
+import com.example.lxmusic.ui.components.home.HomeSongSection
 import com.example.lxmusic.ui.roaming.PersonalRoamingSheet
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -110,6 +113,46 @@ fun NeteaseHomePage(
             error = e.message
         } finally {
             loading = false
+        }
+    }
+
+    // ===== 心动推荐：私人 FM（按账号口味，需登录）=====
+    var fmSongs by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
+    var fmLoading by remember { mutableStateOf(false) }
+    var fmRound by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(account.loggedIn, fmRound) {
+        if (!account.loggedIn) {
+            fmSongs = emptyList()
+            return@LaunchedEffect
+        }
+        fmLoading = true
+        try {
+            val collected = LinkedHashMap<Long, SongInfo>()
+            // 私人 FM 一次只回 3 首，连拉 3 次凑一页；失败就用手上已有的
+            for (attempt in 0 until 3) {
+                if (collected.size >= 9) break
+                runCatching { NeteaseApi.service.personalFm() }
+                    .getOrNull()?.songs().orEmpty()
+                    .forEach { s -> collected.getOrPut(s.id) { s.toSongInfo() } }
+            }
+            fmSongs = collected.values.take(9)
+        } finally {
+            fmLoading = false
+        }
+    }
+
+    // ===== 新歌速递：推荐新音乐（匿名可用）=====
+    var newSongs by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
+    var newLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        newLoading = true
+        try {
+            newSongs = runCatching { NeteaseApi.service.personalizedNewsong(12) }
+                .getOrNull()?.songs().orEmpty().map { it.toSongInfo() }
+        } finally {
+            newLoading = false
         }
     }
 
@@ -191,6 +234,42 @@ fun NeteaseHomePage(
                         }
                     )
                 }
+            }
+
+            // 心动推荐（私人 FM，按账号口味；未登录整段不出现）
+            if (account.loggedIn) {
+                item(key = "netease_fm") {
+                    HomeSongSection(
+                        title = "心动推荐",
+                        subtitle = "按你的口味，每次换一批",
+                        songs = fmSongs,
+                        loading = fmLoading,
+                        currentPlayingPath = currentPlayingPath,
+                        isPlaying = isPlaying,
+                        onSongClick = { index ->
+                            if (index in fmSongs.indices) onPlaySong(fmSongs, index)
+                        },
+                        action = {
+                            TextButton(onClick = { fmRound++ }, enabled = !fmLoading) {
+                                Text("换一批")
+                            }
+                        }
+                    )
+                }
+            }
+
+            // 新歌速递（推荐新音乐，匿名可用）
+            item(key = "netease_newsong") {
+                HomeSongSection(
+                    title = "新歌速递",
+                    songs = newSongs,
+                    loading = newLoading,
+                    currentPlayingPath = currentPlayingPath,
+                    isPlaying = isPlaying,
+                    onSongClick = { index ->
+                        if (index in newSongs.indices) onPlaySong(newSongs, index)
+                    }
+                )
             }
         }
     }

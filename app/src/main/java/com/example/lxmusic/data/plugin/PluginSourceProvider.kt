@@ -37,18 +37,27 @@ object PluginSourceProvider {
             .edit().putBoolean(KEY_RESOLVE_FIRST, enabled).apply()
     }
 
+    // 插件启动互斥：QuickJS runtime 是重资源（native 内存 + 事件线程 + 线程池）。
+    // 取流与歌词预加载可能并发首次加载同一插件——无锁时两个线程各自 start()，
+    // putIfAbsent 的败者整个 runtime 泄漏且永不 close
+    private val runtimeCreateLock = Any()
+
     private fun runtime(context: Context, pluginId: String): LxPluginRuntime? {
         runtimes[pluginId]?.let { return it }
         val source = PluginStore.readSource(context, pluginId) ?: return null
-        val rt = LxPluginRuntime(pluginId, source)
-        return try {
-            rt.start()
-            runtimes.putIfAbsent(pluginId, rt) ?: rt
-        } catch (t: Throwable) {
-            Log.w(TAG, "插件加载失败 $pluginId: ${t.message}")
-            runCatching { rt.close() }
-            PluginStore.updateError(context, pluginId, t.message)
-            null
+        synchronized(runtimeCreateLock) {
+            // 双重检查：持锁等待期间另一线程可能已完成创建
+            runtimes[pluginId]?.let { return it }
+            val rt = LxPluginRuntime(pluginId, source)
+            return try {
+                rt.start()
+                runtimes.putIfAbsent(pluginId, rt) ?: rt
+            } catch (t: Throwable) {
+                Log.w(TAG, "插件加载失败 $pluginId: ${t.message}")
+                runCatching { rt.close() }
+                PluginStore.updateError(context, pluginId, t.message)
+                null
+            }
         }
     }
 

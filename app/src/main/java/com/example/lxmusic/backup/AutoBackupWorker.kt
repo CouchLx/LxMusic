@@ -16,6 +16,8 @@ import androidx.work.WorkerParameters
 import com.example.lxmusic.BuildConfig
 import com.example.lxmusic.MainActivity
 import com.example.lxmusic.MusicDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,7 +38,12 @@ sealed class BackupOutcome {
 object AutoBackupRunner {
     private val stampFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
 
-    suspend fun run(context: Context, reason: BackupReason, notify: Boolean = true): BackupOutcome {
+    suspend fun run(context: Context, reason: BackupReason, notify: Boolean = true): BackupOutcome =
+        // 整链路（Room 拉全表 → Gson 序列化 → 文件写入）挪到 IO：
+        // 「立即备份」入口的 rememberCoroutineScope 是主线程，收藏含歌词大字段时
+        // 备份 JSON 可达数 MB，主线程执行会卡顿甚至 ANR；Worker 路径本身已在后台线程，
+        // 包一层 withContext(IO) 不改变其行为
+        withContext(Dispatchers.IO) {
         val dao = MusicDatabase.getDatabase(context).collectionDao()
         val stamp = stampFormat.format(Date())
         val fileName = when (reason) {
@@ -46,7 +53,7 @@ object AutoBackupRunner {
                 "lxmusic_backup_before_update_v${BuildConfig.VERSION_NAME}_$stamp.json"
         }
 
-        return when (val result = BackupStorage.writeBackup(context, fileName, dao)) {
+        when (val result = BackupStorage.writeBackup(context, fileName, dao)) {
             is BackupStorage.WriteResult.Success -> {
                 // 只保留最近若干份，避免长期占用用户存储
                 runCatching { BackupStorage.pruneOldBackups(context) }

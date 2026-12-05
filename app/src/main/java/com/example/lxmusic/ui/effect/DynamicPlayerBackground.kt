@@ -32,7 +32,7 @@ import kotlin.math.min
 @Composable
 fun Modifier.dynamicPlayerBackground(
     colors: List<Color>,
-    rotationAngle: Float
+    rotationAngle: () -> Float
 ): Modifier = composed {
     val safeColors = remember(colors) {
         if (colors.size < 2) emptyList() else colors
@@ -59,9 +59,11 @@ fun Modifier.dynamicPlayerBackground(
         )
 
         // 弧度计算（随播放平滑旋转驱动多光晕轨道运动）
-        val rad1 = Math.toRadians(rotationAngle.toDouble()).toFloat()
-        val rad2 = Math.toRadians(rotationAngle * 0.72 + 120.0).toFloat()
-        val rad3 = Math.toRadians(rotationAngle * 0.52 + 240.0).toFloat()
+        // drawBehind 内读取（延迟到绘制阶段）：角度变化只触发本层重绘，不触发重组
+        val angle = rotationAngle()
+        val rad1 = Math.toRadians(angle.toDouble()).toFloat()
+        val rad2 = Math.toRadians(angle * 0.72 + 120.0).toFloat()
+        val rad3 = Math.toRadians(angle * 0.52 + 240.0).toFloat()
 
         // 2. 动态流动主光晕球（顶部/偏左上方主氛围光）
         val orb1Center = Offset(

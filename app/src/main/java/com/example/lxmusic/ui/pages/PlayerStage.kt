@@ -204,7 +204,10 @@ fun PlayerStage(
     onOpenSoundSettings: () -> Unit = {},
     onOpenEqualizer: () -> Unit = {},
     // 封面/背景旋转相位（由 MainActivity 舞台层统一驱动）
-    rotationAngle: Float = 0f,
+    // 封面/背景旋转相位：延迟读取提供器（MainActivity 舞台层传入 { animatable.value }）。
+    // 只允许在 graphicsLayer/drawBehind 等绘制阶段 lambda 里调用——
+    // 若在组合期读取（旧实现直接传 Float），无限旋转动画会以 60fps 重组整个播放页
+    rotationAngle: () -> Float = { 0f },
     isRoundAlbum: Boolean = false,
     isRotating: Boolean = false,
     isVinylStyle: Boolean = false,
@@ -237,14 +240,19 @@ fun PlayerStage(
     // 两套独立：lyric* = 歌词页（歌词卡）；coverLyric* = 主页（封面卡歌词预览条），互不互通
     lyricFontSize: Float = 35f,
     onLyricFontSizeChange: (Float) -> Unit = {},
+    // 松手才落盘：拖动过程只走 Change（内存态实时预览），避免每帧全文件重写 settings XML
+    onLyricFontSizePersist: (Float) -> Unit = {},
     lyricFontWeight: Float = 600f,
     onLyricFontWeightChange: (Float) -> Unit = {},
+    onLyricFontWeightPersist: (Float) -> Unit = {},
     lyricAlignment: String = "left",
     onLyricAlignmentChange: (String) -> Unit = {},
     coverLyricFontSize: Float = 16f,
     onCoverLyricFontSizeChange: (Float) -> Unit = {},
+    onCoverLyricFontSizePersist: (Float) -> Unit = {},
     coverLyricFontWeight: Float = 500f,
     onCoverLyricFontWeightChange: (Float) -> Unit = {},
+    onCoverLyricFontWeightPersist: (Float) -> Unit = {},
     coverLyricAlignment: String = "left",
     onCoverLyricAlignmentChange: (String) -> Unit = {},
     lyricsText: String? = null,
@@ -1102,8 +1110,10 @@ fun PlayerStage(
             targetLabel = if (onCoverPage) "封面卡歌词" else "歌词页歌词",
             lyricFontSize = if (onCoverPage) coverLyricFontSize else lyricFontSize,
             onLyricFontSizeChange = if (onCoverPage) onCoverLyricFontSizeChange else onLyricFontSizeChange,
+            onLyricFontSizePersist = if (onCoverPage) onCoverLyricFontSizePersist else onLyricFontSizePersist,
             lyricFontWeight = if (onCoverPage) coverLyricFontWeight else lyricFontWeight,
             onLyricFontWeightChange = if (onCoverPage) onCoverLyricFontWeightChange else onLyricFontWeightChange,
+            onLyricFontWeightPersist = if (onCoverPage) onCoverLyricFontWeightPersist else onLyricFontWeightPersist,
             lyricAlignment = if (onCoverPage) coverLyricAlignment else lyricAlignment,
             onLyricAlignmentChange = if (onCoverPage) onCoverLyricAlignmentChange else onLyricAlignmentChange
         )
@@ -1505,7 +1515,7 @@ private fun PlayerCoverCard(
     isVinylPointer: Boolean = false,
     isVinylBase: Boolean = false,
     isNextSong: Boolean = true,
-    rotationAngle: Float,
+    rotationAngle: () -> Float,
     uiTint: Color,
     uiTintVariant: Color,
     lyricEntries: List<LyricEntry>,
@@ -1672,7 +1682,7 @@ private fun PlayerCoverCard(
                                         .fillMaxSize()
                                         .graphicsLayer {
                                             if (isRoundAlbum && isRotating) {
-                                                rotationZ = rotationAngle
+                                                rotationZ = rotationAngle()
                                             }
                                         },
                                     contentAlignment = Alignment.Center
@@ -2078,14 +2088,20 @@ private fun PlayerMenuSheet(
     targetLabel: String,
     lyricFontSize: Float,
     onLyricFontSizeChange: (Float) -> Unit,
+    onLyricFontSizePersist: (Float) -> Unit = {},
     lyricFontWeight: Float,
     onLyricFontWeightChange: (Float) -> Unit,
+    onLyricFontWeightPersist: (Float) -> Unit = {},
     lyricAlignment: String,
     onLyricAlignmentChange: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     // null = 主菜单；"lyrics" = 歌词设置子页；"sleep" = 睡眠定时节（子页退出直接关闭菜单）
     var subPage by remember { mutableStateOf(initialSubPage) }
+    // 拖动中的最新值：onValueChangeFinished 触发时参数可能还停在上一帧重组的值，
+    // 用本地态才能保证松手落盘的是最终值
+    var latestFontSize by remember { mutableFloatStateOf(lyricFontSize) }
+    var latestFontWeight by remember { mutableFloatStateOf(lyricFontWeight) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2216,7 +2232,11 @@ private fun PlayerMenuSheet(
                             Spacer(modifier = Modifier.height(6.dp))
                             Slider(
                                 value = lyricFontSize,
-                                onValueChange = onLyricFontSizeChange,
+                                onValueChange = {
+                                    latestFontSize = it
+                                    onLyricFontSizeChange(it)
+                                },
+                                onValueChangeFinished = { onLyricFontSizePersist(latestFontSize) },
                                 valueRange = 14f..50f
                             )
                         }
@@ -2239,7 +2259,11 @@ private fun PlayerMenuSheet(
                             Spacer(modifier = Modifier.height(6.dp))
                             Slider(
                                 value = lyricFontWeight,
-                                onValueChange = onLyricFontWeightChange,
+                                onValueChange = {
+                                    latestFontWeight = it
+                                    onLyricFontWeightChange(it)
+                                },
+                                onValueChangeFinished = { onLyricFontWeightPersist(latestFontWeight) },
                                 valueRange = 100f..900f,
                                 steps = 7
                             )

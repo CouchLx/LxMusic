@@ -1,0 +1,691 @@
+package com.example.lxmusic.ui.settings
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.lxmusic.data.SettingsRepository
+import com.example.lxmusic.ui.design.LxCoverStyle
+import com.example.lxmusic.ui.design.LxTagStyle
+import com.example.lxmusic.ui.design.LxTheme
+import com.example.lxmusic.ui.design.LxThemePacks
+import com.example.lxmusic.ui.design.PackMaterial
+import com.example.lxmusic.ui.design.ThemePack
+import com.example.lxmusic.ui.design.ThemePackException
+import com.example.lxmusic.ui.design.ThemePackJson
+import com.example.lxmusic.ui.design.ThemePackStore
+import kotlinx.coroutines.launch
+
+/**
+ * 「主题包」区块：内置包 + 已安装包，点行即应用。
+ *
+ * 缩略图不是截图，而是用该包自己的种子色现画的 30dp 小图：
+ * 浅底 + 主色圆点 + 一圈描边。新增包零素材成本，也永远不会和实际效果不一致。
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun ThemePackSection(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val repo = remember { SettingsRepository.get(context) }
+
+    // 读一次 revision，安装/删除后自动重组
+    ThemePackStore.revision
+    val userPacks = remember(ThemePackStore.revision) { ThemePackStore.userPacks(context) }
+    val activeId = repo.themePackId
+
+    var editorText by remember { mutableStateOf<String?>(null) }
+    var studioOpen by remember { mutableStateOf(false) }
+    // 从哪一行打开创作器：null = 新建（用当前生效的包做起点）
+    var studioInitial by remember { mutableStateOf<ThemePack?>(null) }
+    // 当前打开"更多操作"抽屉的包（一次只处理一个）
+    var menuPack by remember { mutableStateOf<ThemePack?>(null) }
+    var deleteTarget by remember { mutableStateOf<ThemePack?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var editorError by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw ThemePackException("读不到文件内容")
+            val name = uri.lastPathSegment
+            val pack = ThemePackStore.install(context, bytes, name)
+            repo.themePackId = pack.id
+            repo.dynamicColor = false
+            Toast.makeText(context, "已导入并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
+        }.onFailure { e ->
+            Toast.makeText(context, "导入失败：${e.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        LxThemePacks.all().forEach { pack ->
+            ThemePackRow(
+                pack = pack,
+                selected = activeId == pack.id,
+                onClick = {
+                    // 选包 = 整套一起换：包含默认的「晨雾玻璃」也写实 id，
+                    // 否则会掉回用户自定义种子色，包名和实际配色对不上。
+                    repo.themePackId = pack.id
+                    repo.dynamicColor = false
+                },
+                onMenu = { menuPack = pack },
+            )
+        }
+
+        userPacks.forEach { pack ->
+            ThemePackRow(
+                pack = pack,
+                selected = activeId == pack.id,
+                onClick = {
+                    repo.themePackId = pack.id
+                    repo.dynamicColor = false
+                },
+                onMenu = { menuPack = pack },
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(LxTheme.colors.hairline.copy(alpha = LxTheme.colors.hairline.alpha * 0.6f)),
+        )
+        Spacer(Modifier.height(4.dp))
+
+        ActionRow(
+            icon = Icons.Default.Add,
+            title = "新建主题包（工坊）",
+            subtitle = "调颜色、圆角、材质与组件形态，实时预览",
+        ) {
+            studioInitial = null
+            studioOpen = true
+        }
+        ActionRow(
+            icon = Icons.Default.Create,
+            title = "用 JSON 编辑主题包",
+            subtitle = "写一段 theme.json，保存即生效",
+        ) {
+            editorText = ThemePackJson.template()
+            editorError = null
+        }
+        ActionRow(
+            icon = Icons.Default.FileUpload,
+            title = "导入主题包（.zip / .json）",
+            subtitle = "从文件导入别人分享的包",
+        ) {
+            picker.launch(arrayOf("application/zip", "application/json", "text/plain", "*/*"))
+        }
+        ActionRow(
+            icon = Icons.Default.Storefront,
+            title = "主题创意工坊",
+            subtitle = "浏览社区投稿的主题",
+            badge = "即将开放",
+        ) {}
+    }
+
+    if (studioOpen) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { studioOpen = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = LxTheme.colors.canvas,
+            ) {
+                ThemePackStudio(
+                    context = context,
+                    initial = studioInitial ?: remember(activeId, ThemePackStore.revision) {
+                        activeId?.let { id -> ThemePackStore.find(context, id) }
+                    },
+                    onSaved = { pack ->
+                        repo.themePackId = pack.id
+                        repo.dynamicColor = false
+                        studioOpen = false
+                        Toast.makeText(context, "已保存并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenJson = { json ->
+                        studioOpen = false
+                        editorError = null
+                        editorText = json
+                    },
+                    onCancel = { studioOpen = false },
+                )
+            }
+        }
+    }
+
+    // ---------- 每个主题包的「更多操作」抽屉（对齐 dsh-Go：一个菜单键 → 二次操作） ----------
+    val menu = menuPack
+    val scope = rememberCoroutineScope()
+    // 抽屉还在收起来的动画里就开新窗口（全屏创作器 / AlertDialog），新窗口会被一起带走；
+    // 所以统一"先把抽屉收完，再执行动作"。
+    fun actAfterSheetHide(action: () -> Unit) {
+        scope.launch {
+            runCatching { sheetState.hide() }
+            menuPack = null
+            action()
+        }
+    }
+    if (menu != null) {
+        val isBuiltIn = LxThemePacks.all().any { it.id == menu.id }
+        PackActionsSheet(
+            pack = menu,
+            selected = activeId == menu.id,
+            isBuiltIn = isBuiltIn,
+            sheetState = sheetState,
+            onDismiss = { menuPack = null },
+            onEditStudio = {
+                actAfterSheetHide {
+                    studioInitial = menu
+                    studioOpen = true
+                }
+            },
+            onEditJson = {
+                actAfterSheetHide {
+                    editorError = null
+                    editorText = ThemePackJson.toJson(menu)
+                }
+            },
+            onExport = {
+                actAfterSheetHide {
+                    runCatching { ThemePackStore.exportZip(context, menu) }
+                        .onSuccess {
+                            Toast.makeText(context, "已导出：${it.absolutePath}", Toast.LENGTH_LONG).show()
+                        }
+                        .onFailure {
+                            Toast.makeText(context, "导出失败：${it.message}", Toast.LENGTH_SHORT).show()
+                        }
+                }
+            },
+            onDelete = if (isBuiltIn) {
+                null
+            } else {
+                { actAfterSheetHide { deleteTarget = menu } }
+            },
+        )
+    }
+
+    // ---------- 删除二次确认（内置包不给删，用户包才问） ----------
+    val deleting = deleteTarget
+    if (deleting != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("删除主题包？") },
+            text = { Text("「${deleting.name}」会从本机移除，已导出的 .zip 不受影响。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        ThemePackStore.remove(context, deleting.id)
+                        if (repo.themePackId == deleting.id) repo.themePackId = null
+                        deleteTarget = null
+                        Toast.makeText(context, "已删除「${deleting.name}」", Toast.LENGTH_SHORT).show()
+                    },
+                ) { Text("删除", color = LxTheme.colors.accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+            },
+            containerColor = LxTheme.colors.surface,
+            titleContentColor = LxTheme.colors.textPrimary,
+            textContentColor = LxTheme.colors.textSecondary,
+        )
+    }
+
+    val draft = editorText
+    if (draft != null) {
+        ModalBottomSheet(
+            onDismissRequest = { editorText = null },
+            containerColor = LxTheme.colors.surface,
+        ) {
+            ThemePackEditor(
+                text = draft,
+                error = editorError,
+                onTextChange = {
+                    editorText = it
+                    editorError = null
+                },
+                onCancel = { editorText = null },
+                onSave = {
+                    runCatching {
+                        val pack = ThemePackJson.parse(draft)
+                        ThemePackStore.install(context, draft.toByteArray(), null)
+                        repo.themePackId = pack.id
+                        repo.dynamicColor = false
+                        editorText = null
+                        Toast.makeText(context, "已保存并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
+                    }.onFailure { e ->
+                        editorError = e.message ?: "格式有误"
+                    }
+                },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ThemePackRow(
+    pack: ThemePack,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    val colors = LxTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ThemePackThumb(pack = pack, selected = selected)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = pack.name,
+                style = LxTheme.type.headline,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pack.description,
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "当前主题包",
+                tint = colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+        // 一个"更多"键：编辑 / JSON / 导出 / 删除都在里面（和 dsh-Go 一致）
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onMenu),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = "主题包操作",
+                tint = colors.textTertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 主题包的二次操作抽屉：一个入口收掉"编辑 / 导出 / 删除"，
+ * 顶部把包的身份和参数（圆角、材质、封面、标签）摊开，避免用户猜。
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PackActionsSheet(
+    pack: ThemePack,
+    selected: Boolean,
+    isBuiltIn: Boolean,
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+    onEditStudio: () -> Unit,
+    onEditJson: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    val colors = LxTheme.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ThemePackThumb(pack = pack, selected = selected)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = pack.name,
+                            style = LxTheme.type.title,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (selected) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "使用中",
+                                style = LxTheme.type.label,
+                                color = colors.accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(colors.accent.copy(alpha = 0.12f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = pack.description,
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 参数摘要：一眼看出这个包到底改了什么
+            Text(
+                text = packMetaLine(pack),
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline.copy(alpha = colors.hairline.alpha * 0.6f)),
+            )
+            Spacer(Modifier.height(6.dp))
+
+            ActionRow(
+                icon = Icons.Default.Create,
+                title = if (isBuiltIn) "在创作器里另存一份" else "编辑主题包",
+                subtitle = if (isBuiltIn) "内置包不会改，保存后成为你自己的包" else "调颜色、圆角、材质与组件形态",
+                onClick = onEditStudio,
+            )
+            ActionRow(
+                icon = Icons.Default.Code,
+                title = if (isBuiltIn) "查看 theme.json" else "用 JSON 编辑",
+                subtitle = "直接改字段，保存即生效",
+                onClick = onEditJson,
+            )
+            ActionRow(
+                icon = Icons.Default.FileDownload,
+                title = "导出主题包",
+                subtitle = "打包成 .zip 分享给别人",
+                onClick = onExport,
+            )
+            if (onDelete != null) {
+                ActionRow(
+                    icon = Icons.Default.Delete,
+                    title = "删除主题包",
+                    subtitle = "从本机移除，不可恢复",
+                    danger = true,
+                    onClick = onDelete,
+                )
+            }
+        }
+    }
+}
+
+/** 参数摘要：圆角 1.25× · 纸面 · 圆形封面 · 胶囊标签 */
+private fun packMetaLine(pack: ThemePack): String {
+    val material = when (pack.material) {
+        PackMaterial.Glass -> "玻璃"
+        PackMaterial.Paper -> "纸面"
+        PackMaterial.Flat -> "纯平"
+    }
+    val cover = when (pack.coverStyle) {
+        LxCoverStyle.Default -> "默认封面"
+        LxCoverStyle.Rounded -> "圆角封面"
+        LxCoverStyle.Circle -> "圆形封面"
+        LxCoverStyle.Vinyl -> "黑胶封面"
+    }
+    val tag = when (pack.tagStyle) {
+        LxTagStyle.Default -> "默认标签"
+        LxTagStyle.Text -> "文字标签"
+        LxTagStyle.Pill -> "胶囊标签"
+        LxTagStyle.Badge -> "角标标签"
+    }
+    return "圆角 ${"%.2f".format(pack.cornerScale)}× · $material · $cover · $tag"
+}
+
+@Composable
+private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
+    val colors = LxTheme.colors
+    val bg = LxThemePacks.thumbnailBackground(pack, colors.isDark)
+    val accent = LxThemePacks.accentOf(pack)
+    val shape = RoundedCornerShape(10.dp)
+
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0.75f))))
+            .border(
+                width = if (selected) 1.8.dp else 1.dp,
+                color = if (selected) accent else accent.copy(alpha = if (colors.isDark) 0.35f else 0.22f),
+                shape = shape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(accent),
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    badge: String? = null,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = LxTheme.colors
+    val dangerColor = Color(0xFFD1462F)
+    val iconTint = when {
+        danger -> dangerColor
+        badge == null -> colors.accent
+        else -> colors.textTertiary
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = LxTheme.type.body,
+                color = if (danger) dangerColor else colors.textPrimary,
+                maxLines = 1,
+            )
+            Text(
+                text = subtitle,
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (badge != null) {
+            Text(
+                text = badge,
+                style = LxTheme.type.label,
+                color = colors.textTertiary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.textTertiary.copy(alpha = 0.10f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemePackEditor(
+    text: String,
+    error: String?,
+    onTextChange: (String) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val colors = LxTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+    ) {
+        Text("新建主题包", style = LxTheme.type.title, color = colors.textPrimary)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "写一段 theme.json：palette.seed 定主色，shapes.cornerScale 定圆角，material 定材质（glass / paper / flat）。",
+            style = LxTheme.type.meta,
+            color = colors.textTertiary,
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 220.dp, max = 380.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceElevated)
+                .padding(12.dp),
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                textStyle = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = colors.textPrimary,
+                ),
+                cursorBrush = SolidColor(colors.accent),
+            )
+        }
+
+        if (error != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(text = error, style = LxTheme.type.meta, color = colors.accent)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(23.dp))
+                    .background(colors.accent)
+                    .clickable(onClick = onSave),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("保存并启用", style = LxTheme.type.headline, color = colors.onAccent)
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(23.dp))
+                    .background(colors.surfaceElevated)
+                    .clickable(onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Close, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}

@@ -548,8 +548,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (from !in q.indices || to !in q.indices) return
         val item = q.removeAt(from)
         q.add(to, item)
+        // 未播放（currentPlayingPath=null）时不能把 currentIndex 强转成 0，
+        // 否则 UI 会错误高亮第 0 首
         val currentPath = _uiState.value.currentPlayingPath
-        val newIndex = q.indexOfFirst { it.filePath == currentPath }.coerceAtLeast(0)
+        val oldIndex = _uiState.value.currentIndex
+        val newIndex = if (currentPath == null) {
+            -1
+        } else {
+            q.indexOfFirst { it.filePath == currentPath }.let { if (it >= 0) it else oldIndex }
+        }
         _uiState.update { it.copy(queue = q, currentIndex = newIndex) }
         controller?.moveMediaItem(from, to)
     }
@@ -562,6 +569,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val newQ = q.filter { it.filePath != filePath }
         val oldIndex = _uiState.value.currentIndex
         val newIndex = when {
+            // 删的是最后一首且删完队列空了：coerceIn(0, -1) 会抛 IllegalArgumentException
+            newQ.isEmpty() -> -1
             removeIndex < oldIndex -> oldIndex - 1
             removeIndex == oldIndex -> oldIndex.coerceIn(0, newQ.lastIndex)
             else -> oldIndex
@@ -608,8 +617,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         nextInsertOffset++
 
         // 更新 currentIndex（按当前播放路径重新定位；值不变时 StateFlow 去重，不会触发 offset 重置）
+        // 未播放（currentPlayingPath=null）时保持原值（通常 -1），不能强转 0
         val currentPath = _uiState.value.currentPlayingPath
-        val newIndex = newQ.indexOfFirst { it.filePath == currentPath }.coerceAtLeast(0)
+        val oldIndex = _uiState.value.currentIndex
+        val newIndex = if (currentPath == null) {
+            oldIndex
+        } else {
+            newQ.indexOfFirst { it.filePath == currentPath }.let { if (it >= 0) it else oldIndex }
+        }
         _uiState.update { it.copy(queue = newQ, currentIndex = newIndex) }
 
         val c = controller
@@ -669,14 +684,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveFullState() {
         if (!restored) return
+        // 快照在主线程读好（StateFlow.value 线程安全），Gson 序列化与落盘挪到 IO：
+        // 大歌单时主线程全量 toJson 会造成每次播放/暂停 20~100ms 停顿
         val s = _uiState.value
         val keepProgress = settingsPrefs.getBoolean("playback_keep_progress", true)
-        playbackPrefs.edit()
-            .putString("song_list_json", Gson().toJson(s.queue))
-            .putInt("song_index", s.currentIndex)
-            .putLong("position", if (keepProgress) _progress.value.positionMs else 0L)
-            .putBoolean("is_playing", s.isPlaying)
-            .apply()
+        val positionMs = if (keepProgress) _progress.value.positionMs else 0L
+        viewModelScope.launch(Dispatchers.IO) {
+            playbackPrefs.edit()
+                .putString("song_list_json", Gson().toJson(s.queue))
+                .putInt("song_index", s.currentIndex)
+                .putLong("position", positionMs)
+                .putBoolean("is_playing", s.isPlaying)
+                .apply()
+        }
     }
 
     private fun savePosition(pos: Long) {
