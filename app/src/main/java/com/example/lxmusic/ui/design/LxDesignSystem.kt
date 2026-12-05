@@ -180,29 +180,6 @@ data class LxShapes(
     val pill: Shape get() = RoundedCornerShape(percent = 50)
 }
 
-// ---------------------------------------------------------------------------
-// 间距：7 档
-// ---------------------------------------------------------------------------
-
-object LxSpace {
-    val xxs: Dp = 4.dp
-    val xs: Dp = 8.dp
-    val sm: Dp = 12.dp
-    val md: Dp = 16.dp
-    val lg: Dp = 20.dp
-    val xl: Dp = 28.dp
-    val xxl: Dp = 36.dp
-
-    /** 页面左右边距，全项目唯一值 */
-    val pageH: Dp = 20.dp
-
-    /** 分区之间的垂直间距 */
-    val section: Dp = 28.dp
-
-    /** 列表行高 */
-    val row: Dp = 64.dp
-}
-
 /**
  * 外壳（导航/播放条/顶栏）的度量。
  *

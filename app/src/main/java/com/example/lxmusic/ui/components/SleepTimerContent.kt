@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import com.example.lxmusic.PlayerProgress
 import com.example.lxmusic.SleepTimerUiState
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /** 睡眠定时剩余时间格式化：≥1h → H:MM:SS（01:59:55），否则 M:SS（59:55）；延长态前缀 "+" */
 internal fun formatSleepRemain(ms: Long, plus: Boolean = false): String {
@@ -85,11 +87,11 @@ fun SleepTimerContent(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 时长卡片：标签 + 数值 + 滑条（5-120 分钟，步进 5）
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 color = cardColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -121,7 +123,7 @@ fun SleepTimerContent(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             Button(
                 onClick = {
@@ -131,7 +133,7 @@ fun SleepTimerContent(
                         .apply()
                     onStart(minutes, extend)
                 },
-                shape = RoundedCornerShape(24.dp),
+                shape = LxRadius.xxl,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White
@@ -146,16 +148,16 @@ fun SleepTimerContent(
                     fontWeight = FontWeight.Medium
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 自动延长卡片
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 color = cardColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(LxSpacing.l),
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -164,7 +166,7 @@ fun SleepTimerContent(
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Text(
                             text = "开启后，倒计时结束时若正在播放，会等当前歌曲播完再暂停；" +
                                 "延长期间图标下方以 +分:秒 显示剩余时长；" +
@@ -173,7 +175,7 @@ fun SleepTimerContent(
                             color = hintColor
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
                     Switch(
                         checked = extend,
                         onCheckedChange = {
@@ -186,7 +188,7 @@ fun SleepTimerContent(
         } else {
             // ===== 运行视图 =====
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 color = cardColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -210,13 +212,13 @@ fun SleepTimerContent(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             Button(
                 onClick = {
                     onStop()
                 },
-                shape = RoundedCornerShape(24.dp),
+                shape = LxRadius.xxl,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White
@@ -232,11 +234,11 @@ fun SleepTimerContent(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.m))
 
         // 睡眠提示卡
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = cardColor,
             modifier = Modifier.fillMaxWidth()
         ) {

@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 声音设置 / 均衡器两个页面共用的控件。
@@ -118,7 +120,7 @@ fun AudioSettingsCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = LxRadius.xl,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -184,7 +186,7 @@ fun AudioSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(LxRadius.md)
             .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
             .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -203,7 +205,7 @@ fun AudioSwitchRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(LxSpacing.m))
         Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
     }
 }
@@ -393,5 +395,5 @@ fun effectPercent(value: Float, range: ClosedFloatingPointRange<Float>): String 
 /** 页面顶部与内容之间的间距 */
 @Composable
 fun AudioPageSpacer() {
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.xs))
 }

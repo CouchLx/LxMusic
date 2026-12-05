@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 未激活「我的」：只有收藏、本地音乐两个入口。
@@ -56,8 +58,8 @@ fun GuestMinePage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
+        Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.m)) {
             GuestEntryCard(
                 icon = Icons.Default.Favorite,
                 title = "收藏",
@@ -73,20 +75,20 @@ fun GuestMinePage(
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = LxRadius.lg,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(LxSpacing.l)) {
                 Text(
                     text = "关于在线歌曲",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Text(
                     text = "公开平台搜索到的歌曲需要导入支持对应平台的音源插件才能播放，可在右上角设置 →「音乐源插件」中导入；激活后可使用首页推荐、乐库等完整功能。",
                     style = MaterialTheme.typography.bodySmall,
@@ -108,18 +110,18 @@ private fun GuestEntryCard(
     Surface(
         onClick = onClick,
         modifier = modifier.height(132.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = LxRadius.xl,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(LxSpacing.l),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
             ) {
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -131,14 +133,14 @@ private fun GuestEntryCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxs))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

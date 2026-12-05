@@ -1,15 +1,10 @@
 package com.example.lxmusic.ui.pages
 
-import android.content.ContentValues
 import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.offset
@@ -22,8 +17,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -49,21 +41,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -83,13 +68,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,11 +88,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -134,6 +113,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 private fun formatPlayTimes(times: Long): String {
     return when {
@@ -414,7 +395,7 @@ private fun DiscoverTopTabBar(
                 Box {
                     Surface(
                         onClick = { showMenu = true },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LxRadius.md,
                         color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Row(
@@ -427,7 +408,7 @@ private fun DiscoverTopTabBar(
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(LxSpacing.xxs))
                             Icon(
                                 Icons.Default.ArrowDropDown,
                                 contentDescription = "切换平台",
@@ -586,7 +567,7 @@ private fun RecommendTabContent(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("推荐内容加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
                 Button(onClick = { loadData(selectedStyle) }) {
                     Text("重新加载")
                 }
@@ -596,23 +577,23 @@ private fun RecommendTabContent(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
             ) {
                 // 1. 风格胶囊筛选条
                 item {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         items(styleTags) { tag ->
                             val isTagSelected = tag == selectedStyle
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = LxRadius.lg,
                                 color = if (isTagSelected) MaterialTheme.colorScheme.secondaryContainer
                                 else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(LxRadius.lg)
                                     .clickable {
                                         selectedStyle = tag
                                         loadData(tag)
@@ -667,7 +648,7 @@ private fun RecommendTabContent(
 
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(LxSpacing.m)
                             ) {
                                 items(playlists, key = { it.specialid }) { item ->
                                     RecommendPlaylistCard(
@@ -754,14 +735,14 @@ private fun RecommendTabContent(
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
+                                        .clip(LxRadius.sm),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(LxRadius.sm)
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -774,7 +755,7 @@ private fun RecommendTabContent(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(LxSpacing.m))
 
                             // 歌曲名与歌手
                             Column(modifier = Modifier.weight(1f)) {
@@ -789,7 +770,7 @@ private fun RecommendTabContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                                 Text(
                                     text = song.artist,
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -836,13 +817,13 @@ private fun RecommendTabContent(
                                                 .size(200)
                                                 .build()
                                         )
-                                        Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                        Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
-                                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                             Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                     Column {
                                         Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -999,14 +980,14 @@ private fun YuekuSongRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(LxRadius.sm),
                 contentScale = ContentScale.Crop
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LxRadius.sm)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
@@ -1018,7 +999,7 @@ private fun YuekuSongRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(LxSpacing.m))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
@@ -1031,7 +1012,7 @@ private fun YuekuSongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxs))
             Text(
                 text = song.artist,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -1076,13 +1057,13 @@ private fun YuekuSongRow(
                             .size(200)
                             .build()
                     )
-                    Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                 } else {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.m))
                 Column {
                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1278,7 +1259,7 @@ private fun JingxuanTabContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.m))
                     Button(onClick = {
                         isLoading = true
                         loadError = false
@@ -1438,7 +1419,7 @@ private fun ZoneRow(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(LxSpacing.m))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1451,7 +1432,7 @@ private fun ZoneRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxs))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -1593,7 +1574,7 @@ private fun PindaoTabContent(
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 Text("频道加载失败：$loadError", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { loadData() }) {
@@ -1604,7 +1585,7 @@ private fun PindaoTabContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
             ) {
                 // 头部：频道名 + 播放全部
                 item {
@@ -1662,7 +1643,7 @@ private fun PindaoTabContent(
                             Spacer(modifier = Modifier.height(6.dp))
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(LxSpacing.m)
                             ) {
                                 itemsIndexed(playlists, key = { i, p -> "ch_${p.gid}_$i" }) { _, item ->
                                     RecommendPlaylistCard(
@@ -1700,415 +1681,6 @@ private fun PindaoTabContent(
     }
 }
 
-// ==================== 探针 JSON 工具 ====================
-// 结构摘要：对象只列 key+类型，数组只给长度+首元素结构，深度/数量封顶，专治 373KB 巨包。
-// 先看结构定骨架，再看原文抠字段，完整包一键存 Download。
-
-private const val PROBE_SUMMARY_MAX_DEPTH = 4
-private const val PROBE_SUMMARY_MAX_KEYS = 40
-
-private fun summarizeJson(json: String): String {
-    return try {
-        // 用 fromJson 而不用 JsonParser.parseString：兼容手头这个老版本 Gson
-        val el = com.google.gson.Gson().fromJson(json, com.google.gson.JsonElement::class.java)
-        buildString { appendJsonSummary(el, "", 0, this) }.ifBlank { "(空)" }
-    } catch (e: Exception) {
-        "结构解析失败: ${e.message}"
-    }
-}
-
-private fun appendJsonSummary(
-    el: com.google.gson.JsonElement,
-    indent: String,
-    depth: Int,
-    sb: StringBuilder
-) {
-    if (depth > PROBE_SUMMARY_MAX_DEPTH) {
-        sb.append("…")
-        return
-    }
-    when {
-        el.isJsonObject -> {
-            val obj = el.asJsonObject
-            sb.append("object{${obj.size()}}")
-            if (depth == PROBE_SUMMARY_MAX_DEPTH) return
-            var count = 0
-            for ((k, v) in obj.entrySet()) {
-                if (count >= PROBE_SUMMARY_MAX_KEYS) {
-                    sb.append("\n$indent  …(+${obj.size() - count}个key)")
-                    break
-                }
-                sb.append("\n$indent- $k: ")
-                appendJsonSummary(v, "$indent  ", depth + 1, sb)
-                count++
-            }
-        }
-        el.isJsonArray -> {
-            val arr = el.asJsonArray
-            sb.append("array[${arr.size()}]")
-            if (arr.size() > 0 && depth < PROBE_SUMMARY_MAX_DEPTH) {
-                sb.append(" 首元素: ")
-                appendJsonSummary(arr[0], "$indent  ", depth + 1, sb)
-            }
-        }
-        el.isJsonPrimitive -> {
-            val p = el.asJsonPrimitive
-            sb.append(
-                when {
-                    p.isString -> "string(\"${p.asString.take(30)}\")"
-                    p.isNumber -> "number(${p.asString.take(20)})"
-                    p.isBoolean -> "bool(${p.asBoolean})"
-                    else -> "primitive"
-                }
-            )
-        }
-        else -> sb.append("null")
-    }
-}
-
-/** 探针原文存到 Download（完整无截断，文件名带接口名+时间戳）。API 29 以下返回 null。 */
-private fun saveProbeJsonToDownload(context: Context, endpoint: String, content: String): String? {
-    return try {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        val safeName = endpoint.replace('/', '_')
-        val name = "lxprobe_${safeName}_${System.currentTimeMillis()}.json"
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "application/json")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-        }
-        val uri = context.contentResolver.insert(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
-        ) ?: return null
-        context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-        "Download/$name"
-    } catch (e: Exception) {
-        Log.w(YUEKU_PROBE_TAG, "[探针] 保存文件失败: ${e.message}")
-        null
-    }
-}
-
-// ==================== 接口探针子页面（临时调试用） ====================
-// 目标：把乐库系（/yueku、/yueku/banner、/yueku/fm）与编辑精选系
-// （/top/ip、/ip、/ip/playlist、/ip/zone、/ip/zone/home）的真实返回抓出来看。
-// 用法：进发现页 → 点“探针” → 切换接口（需 id 的接口先填 id，/ip 还可选 type）→
-// 完整 JSON 打到 Logcat（tag=LxMusic_Probe），屏幕显示摘要 + 前 15000 字符预览（长按可复制）。
-// 拿到结构后，第二步再做正式 UI。
-
-private const val YUEKU_PROBE_TAG = "LxMusic_Probe"
-private const val YUEKU_PROBE_PREVIEW_LIMIT = 15000
-
-/** 需要填 id 才能调用的探针接口 */
-private val PROBE_ID_REQUIRED = setOf("ip", "ip/playlist", "ip/zone/home")
-
-/** 各需 id 接口的默认示例 id（来自官方文档调用例子） */
-private fun probeDefaultId(endpoint: String): String = if (endpoint == "ip/zone/home") "329" else "87473"
-
-private fun logChunked(tag: String, content: String) {
-    var start = 0
-    var index = 0
-    while (start < content.length) {
-        val end = minOf(start + 3500, content.length)
-        Log.d(tag, "[$index] ${content.substring(start, end)}")
-        start = end
-        index++
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ProbeTabContent() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    val endpoints = remember {
-        listOf("yueku", "yueku/banner", "yueku/fm", "top/ip", "ip", "ip/playlist", "ip/zone", "ip/zone/home")
-    }
-    var selectedEndpoint by remember { mutableStateOf("yueku") }
-    var probeId by remember { mutableStateOf("87473") }
-    val ipTypes = remember { listOf("audios", "albums", "videos", "author_list") }
-    var selectedIpType by remember { mutableStateOf("audios") }
-
-    var rawJson by remember { mutableStateOf<String?>(null) }
-    var structureSummary by remember { mutableStateOf<String?>(null) }
-    var showStructure by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var respLength by remember { mutableIntStateOf(0) }
-    var costMs by remember { mutableStateOf(0L) }
-
-    fun loadData() {
-        val endpoint = selectedEndpoint
-        val id = probeId.trim().toLongOrNull() ?: 0L
-        val ipType = selectedIpType
-        if (endpoint in PROBE_ID_REQUIRED && id <= 0) {
-            errorMsg = "请先填写有效的 id（正整数）"
-            return
-        }
-        isLoading = true
-        errorMsg = null
-        rawJson = null
-        structureSummary = null
-        respLength = 0
-        costMs = 0
-        scope.launch(Dispatchers.IO) {
-            val t0 = System.currentTimeMillis()
-            try {
-                // timestamp 打散后端 2 分钟 URL 缓存，保证每次都打到真实上游
-                val ts = System.currentTimeMillis()
-                val body = when (endpoint) {
-                    "yueku/banner" -> KuGouApi.service.getYuekuBannerRaw(ts)
-                    "yueku/fm" -> KuGouApi.service.getYuekuFmRaw(ts)
-                    "top/ip" -> KuGouApi.service.getTopIpRaw(ts)
-                    "ip" -> KuGouApi.service.getIpRaw(id, ipType, 1, 30, ts)
-                    "ip/playlist" -> KuGouApi.service.getIpPlaylistRaw(id, 1, 30, ts)
-                    "ip/zone" -> KuGouApi.service.getIpZoneRaw(ts)
-                    "ip/zone/home" -> KuGouApi.service.getIpZoneHomeRaw(id, ts)
-                    else -> KuGouApi.service.getYuekuRaw(ts)
-                }
-                val str = runCatching { body.string() }.getOrDefault("")
-                runCatching { body.close() }
-                val cost = System.currentTimeMillis() - t0
-                // 结构摘要后台算好，UI 直接显示
-                val summary = summarizeJson(str)
-                val extra = when {
-                    endpoint == "ip" -> "&id=$id&type=$ipType"
-                    endpoint in PROBE_ID_REQUIRED -> "&id=$id"
-                    else -> ""
-                }
-                Log.d(YUEKU_PROBE_TAG, "=== [接口探针] endpoint=$endpoint$extra, 长度=${str.length}, 耗时=${cost}ms ===")
-                if (str.isNotBlank()) logChunked(YUEKU_PROBE_TAG, str)
-                withContext(Dispatchers.Main) {
-                    rawJson = str
-                    structureSummary = summary
-                    respLength = str.length
-                    costMs = cost
-                    isLoading = false
-                }
-            } catch (e: Exception) {
-                Log.w(YUEKU_PROBE_TAG, "[接口探针] endpoint=$endpoint 请求失败: ${e.message}")
-                withContext(Dispatchers.Main) {
-                    errorMsg = e.message ?: "未知错误"
-                    costMs = System.currentTimeMillis() - t0
-                    isLoading = false
-                }
-            }
-        }
-    }
-
-    // 切换接口时：需 id 的接口填入默认示例 id，并自动抓取一次
-    LaunchedEffect(selectedEndpoint) {
-        if (selectedEndpoint in PROBE_ID_REQUIRED) probeId = probeDefaultId(selectedEndpoint)
-        loadData()
-    }
-    // /ip 的 type 切换时自动重抓
-    LaunchedEffect(selectedIpType) {
-        if (selectedEndpoint == "ip") loadData()
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (isLoading && rawJson == null && errorMsg == null) {
-            CircularWavyProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // 接口切换（横滑）+ 重抓按钮
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(endpoints) { ep ->
-                            val isSelected = ep == selectedEndpoint
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { selectedEndpoint = ep }
-                            ) {
-                                Text(
-                                    text = ep,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontFamily = FontFamily.Monospace
-                                    ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                    IconButton(
-                        onClick = { loadData() },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "重新抓取",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // 需 id 的接口：id 输入框（数字键盘，回车直接抓取）
-                if (selectedEndpoint in PROBE_ID_REQUIRED) {
-                    OutlinedTextField(
-                        value = probeId,
-                        onValueChange = { probeId = it.filter { c -> c.isDigit() } },
-                        label = { Text("id（/$selectedEndpoint 必选，例：${probeDefaultId(selectedEndpoint)}）") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { loadData() }),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // /ip 的 type 选择
-                if (selectedEndpoint == "ip") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(ipTypes) { t ->
-                            val isSelected = t == selectedIpType
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { selectedIpType = t }
-                            ) {
-                                Text(
-                                    text = t,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontFamily = FontFamily.Monospace
-                                    ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 视图切换（原文/结构）+ 保存完整 JSON 到 Download
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("原文" to false, "结构" to true).forEach { (label, isStruct) ->
-                        val isSelected = showStructure == isStruct
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { showStructure = isStruct }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                ),
-                                color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    IconButton(
-                        onClick = {
-                            val json = rawJson
-                            val path = if (!json.isNullOrBlank()) {
-                                saveProbeJsonToDownload(context, selectedEndpoint, json)
-                            } else null
-                            Toast.makeText(
-                                context,
-                                if (path != null) "已保存到 $path" else "保存失败（需 Android 10+ 且先抓到数据）",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Save,
-                            contentDescription = "保存完整JSON到Download",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // 摘要行
-                if (errorMsg != null) {
-                    Text(
-                        text = "请求失败（${costMs}ms）：$errorMsg",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Button(onClick = { loadData() }) {
-                        Text("重试")
-                    }
-                } else {
-                    Text(
-                        text = "endpoint=/$selectedEndpoint ｜ 长度=$respLength 字符 ｜ 耗时=${costMs}ms ｜ 完整内容见 Logcat($YUEKU_PROBE_TAG)",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // 原始 JSON 预览（长按可复制）
-                val json = rawJson
-                if (!json.isNullOrBlank()) {
-                    val body = if (showStructure) {
-                        structureSummary ?: "结构生成中…"
-                    } else if (json.length > YUEKU_PROBE_PREVIEW_LIMIT) {
-                        json.take(YUEKU_PROBE_PREVIEW_LIMIT) + "\n\n…（已截断，只显示前 $YUEKU_PROBE_PREVIEW_LIMIT 字符，完整包点右上保存按钮存到 Download）"
-                    } else json
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                text = body,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    lineHeight = 15.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(160.dp))
-                }
-            }
-        }
-    }
-}
 
 // ==================== 排行榜子页面（原封不动保留原逻辑） ====================
 
@@ -2267,7 +1839,7 @@ fun RankTabContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.m))
                     Button(onClick = {
                         isLoading = true
                         loadError = false
@@ -2291,7 +1863,7 @@ fun RankTabContent(
                     state = perPlatformState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp, start = 16.dp, end = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
                 ) {
                     items(
                         count = rankList.size,
@@ -2348,12 +1920,12 @@ fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier)
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.m)) {
             // 标题行
             Text(
                 text = rank.rankname ?: "排行榜",
@@ -2369,13 +1941,13 @@ fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier)
             // 内容区：封面 + 歌曲列表
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.m)
             ) {
                 // 左侧封面图
                 Box(
                     modifier = Modifier
                         .size(96.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(LxRadius.sm)
                 ) {
                     val imgUrl = rank.coverUrl
                     if (imgUrl.isNotBlank()) {

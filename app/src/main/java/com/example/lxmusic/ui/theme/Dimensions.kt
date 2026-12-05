@@ -3,7 +3,6 @@ package com.example.lxmusic.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.sqrt
 
@@ -62,64 +61,6 @@ object ScreenAdapter {
      */
     @Composable
     fun getSpacingScaleFactor(): Float = 1f
-}
-
-/**
- * 应用统一的间距和尺寸规范
- * 所有值都基于小米14的设计稿
- */
-object AppDimensions {
-    // 导航栏高度（固定，不随屏幕变化）
-    val NavigationBarHeight = 56.dp
-
-    // 播放条高度（固定）
-    val MiniPlayerHeight = 64.dp
-
-    // 页面水平边距（固定）
-    val PageHorizontalPadding = 16.dp
-
-    // 卡片间距（固定）
-    val CardSpacing = 12.dp
-
-    // 小间距（固定）
-    val SmallSpacing = 8.dp
-
-    // 中间距（固定）
-    val MediumSpacing = 16.dp
-
-    // 大间距（固定）
-    val LargeSpacing = 24.dp
-
-    // 图标小尺寸（内容，需要缩放）
-    val IconSmall = 20.dp
-
-    // 图标中等尺寸（内容，需要缩放）
-    val IconMedium = 24.dp
-
-    // 图标大尺寸（内容，需要缩放）
-    val IconLarge = 32.dp
-
-    // 歌曲封面小尺寸（内容，需要缩放）
-    val CoverSmall = 48.dp
-
-    // 歌曲封面中等尺寸（内容，需要缩放）
-    val CoverMedium = 52.dp
-
-    // 顶部推荐卡片尺寸（内容，需要缩放）
-    val TopCardWidth = 130.dp
-    val TopCardHeight = 150.dp
-
-    // 按钮高度（固定）
-    val ButtonHeight = 48.dp
-
-    // 圆角小（固定）
-    val CornerSmall = 8.dp
-
-    // 圆角中（固定）
-    val CornerMedium = 12.dp
-
-    // 圆角大（固定）
-    val CornerLarge = 16.dp
 }
 
 /**

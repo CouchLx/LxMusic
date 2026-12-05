@@ -60,6 +60,8 @@ import com.example.lxmusic.ui.components.SongContextMenuActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 酷狗专辑详情页（搜索「专辑」点进来）。
@@ -232,7 +234,7 @@ fun PublicAlbumDetailPage(
             Box(
                 modifier = Modifier
                     .size(110.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(LxRadius.md)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -267,7 +269,7 @@ fun PublicAlbumDetailPage(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (headerArtist.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xs))
                     Text(
                         text = headerArtist,
                         style = MaterialTheme.typography.bodySmall,
@@ -284,16 +286,16 @@ fun PublicAlbumDetailPage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = { playAll() },
                         enabled = songs.isNotEmpty() && !preparingAll,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = LxRadius.xl,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text(if (preparingAll) "加载全部…" else "播放全部", fontSize = 13.sp)
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -335,7 +337,7 @@ fun PublicAlbumDetailPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Button(onClick = { load(1, append = false) }, shape = RoundedCornerShape(20.dp)) {
+                    Button(onClick = { load(1, append = false) }, shape = LxRadius.xl) {
                         Text("重试")
                     }
                 }
@@ -381,7 +383,7 @@ fun PublicAlbumDetailPage(
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .size(48.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
+                                                .clip(LxRadius.sm),
                                             contentScale = ContentScale.Crop
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
@@ -440,7 +442,7 @@ fun PublicAlbumDetailPage(
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .clickable { load(page + 1, append = true) }
-                                        .padding(8.dp)
+                                        .padding(LxSpacing.s)
                                 )
                             }
                         }

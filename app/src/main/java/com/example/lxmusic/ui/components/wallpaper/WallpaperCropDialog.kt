@@ -67,6 +67,8 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 安全解码并自动校正 EXIF 旋转角度的 Bitmap
@@ -244,7 +246,7 @@ fun WallpaperCropDialog(
                             Box(
                                 modifier = Modifier
                                     .size(frameWidthDp.dp, frameHeightDp.dp)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(LxRadius.xxl)
                                     .pointerInput(Unit) {
                                         detectTransformGestures { _, pan, zoom, _ ->
                                             scale = (scale * zoom).coerceIn(1f, 5f)
@@ -301,7 +303,7 @@ fun WallpaperCropDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.l)
                         ) {
                             OutlinedButton(
                                 onClick = onDismiss,
@@ -309,7 +311,7 @@ fun WallpaperCropDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = LxRadius.xxl,
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = Color.White
                                 )
@@ -372,7 +374,7 @@ fun WallpaperCropDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = LxRadius.xxl,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary

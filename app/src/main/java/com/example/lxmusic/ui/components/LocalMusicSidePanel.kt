@@ -37,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.lxmusic.R
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 本地音乐左侧分类面板（图五风格）。
@@ -58,13 +60,13 @@ fun LocalMusicSidePanel(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp)
             .padding(top = 96.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
     ) {
         // 分类导航卡片（单曲/专辑/艺术家/文件夹）
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(LxRadius.lg)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .padding(vertical = 4.dp)
         ) {
@@ -88,7 +90,7 @@ fun LocalMusicSidePanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(LxRadius.lg)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .padding(vertical = 4.dp)
         ) {
@@ -125,7 +127,7 @@ private fun PanelRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(LxRadius.md)
             .background(
                 if (selected)
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)

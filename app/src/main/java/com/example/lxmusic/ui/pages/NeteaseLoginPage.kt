@@ -54,6 +54,8 @@ import com.example.lxmusic.NeteaseProfile
 import com.example.lxmusic.ui.components.IOLoadingIndicator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /** 网易云品牌红（仅用于登录页标识，跟随主题不参与配色体系） */
 private val NeteaseRed = Color(0xFFE60026)
@@ -214,7 +216,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
 
         Surface(
             modifier = Modifier.size(96.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = LxRadius.xxl,
             color = NeteaseRed.copy(alpha = 0.14f)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -227,14 +229,14 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         Text(
             text = "网易云音乐",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xs))
         Text(
             text = "登录后同步歌单与每日推荐",
             style = MaterialTheme.typography.bodyMedium,
@@ -246,7 +248,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         // 二维码（固定白底，暗色主题下也能扫）
         Surface(
             modifier = Modifier.size(220.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = LxRadius.lg,
             color = Color.White
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -264,7 +266,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.m))
 
         Text(
             text = qrStatus,
@@ -280,7 +282,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xl))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -301,7 +303,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         }
 
         if (showPhoneForm) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
 
             OutlinedTextField(
                 value = phone,
@@ -316,14 +318,14 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = LxRadius.md
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.l))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.m),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
@@ -339,7 +341,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = LxRadius.md
                 )
 
                 Button(
@@ -369,7 +371,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                     },
                     enabled = !isLoading && (countdown == 0 || !codeSent),
                     modifier = Modifier.height(56.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = LxRadius.md
                 ) {
                     Text(
                         text = if (countdown > 0) "${countdown}s" else if (codeSent) "重新发送" else "获取验证码"
@@ -377,7 +379,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xl))
 
             Button(
                 onClick = {
@@ -415,7 +417,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 },
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(12.dp)
+                shape = LxRadius.md
             ) {
                 if (isLoading) {
                     IOLoadingIndicator(
@@ -429,7 +431,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         }
 
         errorMessage?.let { message ->
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.error,
@@ -437,7 +439,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         TextButton(onClick = onBack) { Text("返回") }
 

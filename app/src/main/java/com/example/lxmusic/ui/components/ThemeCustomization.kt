@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import com.example.lxmusic.ui.components.wallpaper.WallpaperCropDialog
 import java.io.File
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 壁纸条目
@@ -207,7 +209,7 @@ fun ThemeCustomizationSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
         // ===== 1. 壁纸库标题与快捷取消操作 =====
         Row(
@@ -224,7 +226,7 @@ fun ThemeCustomizationSection(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.s))
                 Text(
                     text = "手机壁纸库",
                     style = MaterialTheme.typography.titleMedium,
@@ -236,7 +238,7 @@ fun ThemeCustomizationSection(
             if (currentBgImageUri != null) {
                 Surface(
                     onClick = handleClearWallpaper,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = LxRadius.lg,
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
                 ) {
                     Row(
@@ -249,7 +251,7 @@ fun ThemeCustomizationSection(
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text(
                             text = "取消当前壁纸",
                             style = MaterialTheme.typography.labelSmall,
@@ -269,7 +271,7 @@ fun ThemeCustomizationSection(
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = LxRadius.lg,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )
@@ -287,7 +289,7 @@ fun ThemeCustomizationSection(
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(LxSpacing.s))
                             Text(
                                 text = "壁纸不透明度",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -394,9 +396,9 @@ private fun DefaultNoWallpaperCard(
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val borderModifier = if (isSelected) {
-        Modifier.border(3.dp, primaryColor, RoundedCornerShape(16.dp))
+        Modifier.border(3.dp, primaryColor, LxRadius.lg)
     } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), LxRadius.lg)
     }
 
     Card(
@@ -409,7 +411,7 @@ private fun DefaultNoWallpaperCard(
                 indication = null,
                 onClick = onClick
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -430,7 +432,7 @@ private fun DefaultNoWallpaperCard(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(8.dp)
+                modifier = Modifier.padding(LxSpacing.s)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Block,
@@ -438,7 +440,7 @@ private fun DefaultNoWallpaperCard(
                     tint = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(30.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Text(
                     text = "纯色主题",
                     style = MaterialTheme.typography.labelMedium,
@@ -488,9 +490,9 @@ private fun WallpaperCard(
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val borderModifier = if (isSelected) {
-        Modifier.border(3.dp, primaryColor, RoundedCornerShape(16.dp))
+        Modifier.border(3.dp, primaryColor, LxRadius.lg)
     } else {
-        Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+        Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), LxRadius.lg)
     }
 
     val imageModel = remember(wallpaper.filePath) { File(wallpaper.filePath) }
@@ -499,7 +501,7 @@ private fun WallpaperCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(LxRadius.lg)
             .then(borderModifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -568,17 +570,17 @@ fun NavBarCustomizationSection(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.l)) {
             Text(
                 text = "底栏与播放条透明度",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 悬浮底栏不透明度
             val currentNavOpacity = if (isModernTheme) floatingBarOpacity else navBarOpacity
@@ -595,7 +597,7 @@ fun NavBarCustomizationSection(
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
 
             // 播放条不透明度
             Text(

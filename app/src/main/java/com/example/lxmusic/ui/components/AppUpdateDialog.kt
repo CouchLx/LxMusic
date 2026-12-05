@@ -54,6 +54,8 @@ import com.example.lxmusic.UpdateChecker
 import com.example.lxmusic.UpdateInfo
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 格式化字节大小（如 24.5 MB）
@@ -102,7 +104,7 @@ fun AppUpdateDialog(
         )
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = LxRadius.xxl,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
             modifier = Modifier
@@ -112,7 +114,7 @@ fun AppUpdateDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(LxSpacing.xxl)
             ) {
                 // 顶部标题栏
                 Row(
@@ -122,7 +124,7 @@ fun AppUpdateDialog(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -170,7 +172,7 @@ fun AppUpdateDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
 
                 // 版本更新标题（若有）
                 if (updateInfo.title.isNotBlank() && updateInfo.title != "v${updateInfo.versionName}") {
@@ -190,10 +192,10 @@ fun AppUpdateDialog(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -217,7 +219,7 @@ fun AppUpdateDialog(
 
                 // 下载中进度条
                 if (isDownloading) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.l))
                     LinearProgressIndicator(
                         progress = { if (downloadProgress > 0f) downloadProgress else 0.05f },
                         modifier = Modifier
@@ -255,7 +257,7 @@ fun AppUpdateDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xl))
 
                 // 底部固定操作按钮栏：左边【不再提示】，右边【稍后】+【立即更新】
                 Row(
@@ -280,7 +282,7 @@ fun AppUpdateDialog(
                     // 右侧动作按钮组
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         TextButton(
                             onClick = {

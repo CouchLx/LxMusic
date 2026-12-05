@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
+import com.example.lxmusic.ui.theme.LxRadius
 
 private const val LYRIC_TIME_SMOOTHING_DURATION_MS = 96
 private const val LYRIC_TIME_SMOOTHING_MAX_DELTA_MS = 180L
@@ -414,7 +415,7 @@ fun SyncedLyricsView(
                         // 行左右留白 horizontalPadding（居左/居右时贴近屏幕边缘）
                         .padding(vertical = centerPadding / 2, horizontal = horizontalPadding)
                         // 圆角裁剪尽量小（8dp），避免居左/居右时圆角切到文字
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(LxRadius.sm)
                         .widthIn(max = maxTextWidth)
                         .then(
                             if (onLyricClick != null) {

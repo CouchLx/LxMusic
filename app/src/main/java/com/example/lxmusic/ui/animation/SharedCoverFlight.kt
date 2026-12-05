@@ -3,9 +3,6 @@ package com.example.lxmusic.ui.animation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -23,27 +20,18 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.example.lxmusic.ui.theme.addSmoothedRoundRect
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 private const val TARGET_LAYOUT_WAIT_MS = 420L
 private const val OPEN_DAMPING = 0.86f
@@ -467,49 +455,3 @@ fun Modifier.sharedCoverTarget(cornerRadius: Dp, hideWhileFlying: Boolean = true
         .graphicsLayer { if (hideWhileFlying) alpha = if (state.hidesCovers) 0f else 1f }
 }
 
-@Composable
-fun SharedCoverFlightLayer(state: SharedCoverFlightState) {
-    if (!state.flying || state.linked) return
-    val bitmap = state.flightBitmap ?: return
-    var layerOrigin by remember { mutableStateOf(Offset.Zero) }
-    val path = remember { Path() }
-    Canvas(
-        modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { layerOrigin = it.positionInWindow() }
-    ) {
-        val frame = state.currentFrame() ?: return@Canvas
-        val bounds = frame.bounds.translate(-layerOrigin)
-        if (bounds.width <= 1f || bounds.height <= 1f) return@Canvas
-        path.reset()
-        path.addSmoothedRoundRect(bounds.width, bounds.height, frame.cornerPx, frame.cornerSmoothing)
-        translate(bounds.left, bounds.top) {
-            clipPath(path) {
-                val src = centerCropSource(bitmap.width, bitmap.height, bounds.width, bounds.height)
-                drawImage(
-                    image = bitmap,
-                    srcOffset = src.first,
-                    srcSize = src.second,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(
-                        bounds.width.roundToInt().coerceAtLeast(1),
-                        bounds.height.roundToInt().coerceAtLeast(1)
-                    )
-                )
-            }
-        }
-    }
-}
-
-private fun centerCropSource(
-    bitmapWidth: Int,
-    bitmapHeight: Int,
-    dstWidth: Float,
-    dstHeight: Float
-): Pair<IntOffset, IntSize> {
-    val scale = max(dstWidth / bitmapWidth, dstHeight / bitmapHeight)
-    val srcWidth = (dstWidth / scale).roundToInt().coerceIn(1, bitmapWidth)
-    val srcHeight = (dstHeight / scale).roundToInt().coerceIn(1, bitmapHeight)
-    return IntOffset((bitmapWidth - srcWidth) / 2, (bitmapHeight - srcHeight) / 2) to
-        IntSize(srcWidth, srcHeight)
-}

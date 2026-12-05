@@ -55,6 +55,8 @@ import com.example.lxmusic.ui.design.ThemePack
 import com.example.lxmusic.ui.design.ThemePackJson
 import com.example.lxmusic.ui.design.ThemePackStore
 import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 主题工坊创作器：顶部固定（标题 + 实时预览 + 分组跳转），下面按分组滚动。
@@ -181,7 +183,7 @@ internal fun ThemePackStudio(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
         ) {
             groups.forEachIndexed { index, label ->
                 val selected = index == selectedGroup
@@ -295,7 +297,7 @@ internal fun ThemePackStudio(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(LxRadius.xxl)
                     .background(accent)
                     .clickable {
                         runCatching {
@@ -335,7 +337,7 @@ private fun BasicsGroup(
                 label = { Text("主题名称") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 colors = fieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
             )
@@ -347,7 +349,7 @@ private fun BasicsGroup(
                 label = { Text("主题 ID（自动生成）") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 colors = fieldColors(),
             )
             Spacer(Modifier.height(10.dp))
@@ -357,7 +359,7 @@ private fun BasicsGroup(
                 label = { Text("一句话简介") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 colors = fieldColors(),
             )
         }
@@ -374,7 +376,7 @@ private fun ColorGroup(
 ) {
     SectionGroup("颜色") {
         Column {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 lxColorPresets.forEach { preset ->
                     Box(
                         modifier = Modifier
@@ -401,7 +403,7 @@ private fun ColorGroup(
                 onHueChange = onHue,
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 chromaSteps.forEach { c ->
                     val selected = kotlin.math.abs(chroma - c) < 0.012f
                     Box(
@@ -475,7 +477,7 @@ private fun <T> SegmentedRow(
     onSelect: (T) -> Unit,
 ) {
     val colors = LxTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
         options.forEach { (label, value) ->
             val isSelected = value == selected
             Box(
@@ -523,9 +525,9 @@ private fun StudioPreview(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(LxRadius.lg)
             .background(bg)
-            .padding(12.dp),
+            .padding(LxSpacing.m),
     ) {
         Column {
             // 顶栏
@@ -534,7 +536,7 @@ private fun StudioPreview(
                     Modifier
                         .height(8.dp)
                         .width(52.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(LxRadius.xs)
                         .background(fg.copy(alpha = 0.35f)),
                 )
                 Spacer(Modifier.weight(1f))
@@ -565,7 +567,7 @@ private fun StudioPreview(
                     Modifier
                         .fillMaxWidth(0.6f)
                         .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(LxRadius.xs)
                         .background(fg.copy(alpha = 0.55f)),
                 )
             } else {
@@ -587,7 +589,7 @@ private fun StudioPreview(
                                 Modifier
                                     .fillMaxWidth(0.7f)
                                     .height(7.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(LxRadius.xs)
                                     .background(fg.copy(alpha = 0.5f)),
                             )
                             Spacer(Modifier.height(5.dp))

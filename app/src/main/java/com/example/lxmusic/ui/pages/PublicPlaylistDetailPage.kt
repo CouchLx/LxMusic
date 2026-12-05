@@ -62,6 +62,8 @@ import com.example.lxmusic.ui.components.SongContextMenuActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 公开歌单详情页（酷狗/网易云/QQ 通用）：封面/名称/歌曲列表/播放全部。
@@ -210,7 +212,7 @@ fun PublicPlaylistDetailPage(
             Box(
                 modifier = Modifier
                     .size(110.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(LxRadius.md)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -244,7 +246,7 @@ fun PublicPlaylistDetailPage(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
                 if (playlist.creator.isNotBlank()) {
                     Text(
                         text = playlist.creator,
@@ -262,16 +264,16 @@ fun PublicPlaylistDetailPage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = { playAll() },
                         enabled = songs.isNotEmpty() && !preparingAll,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = LxRadius.xl,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text(if (preparingAll) "加载全部…" else "播放全部", fontSize = 13.sp)
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -316,7 +318,7 @@ fun PublicPlaylistDetailPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Button(onClick = onBack, shape = RoundedCornerShape(20.dp)) {
+                    Button(onClick = onBack, shape = LxRadius.xl) {
                         Text("返回换一个歌单")
                     }
                 }
@@ -363,7 +365,7 @@ fun PublicPlaylistDetailPage(
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .size(48.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
+                                                .clip(LxRadius.sm),
                                             contentScale = ContentScale.Crop
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
@@ -423,7 +425,7 @@ fun PublicPlaylistDetailPage(
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .clickable { load(loadedPage + 1, append = true) }
-                                        .padding(8.dp)
+                                        .padding(LxSpacing.s)
                                 )
                             }
                         }

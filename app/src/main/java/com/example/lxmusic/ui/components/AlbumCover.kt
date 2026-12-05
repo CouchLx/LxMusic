@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
+import com.example.lxmusic.ui.theme.LxRadius
 
 @Composable
 fun AlbumCover(
@@ -73,7 +74,7 @@ fun AlbumCoverLarge(filePath: String, albumArtUri: String? = null) {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Box(contentAlignment = Alignment.Center) {

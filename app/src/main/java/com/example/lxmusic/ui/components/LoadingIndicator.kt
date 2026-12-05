@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * Google I/O 风格的多圆点波浪加载动画
@@ -163,7 +164,7 @@ fun MusicWaveIndicator(
 
     Row(
         modifier = modifier.height(maxBarHeight),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(LxSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(barCount) { index ->

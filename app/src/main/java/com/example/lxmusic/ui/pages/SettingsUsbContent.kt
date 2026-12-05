@@ -110,6 +110,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * USB 独占播放设置页（对齐参考设计：大卡片 + 分割线分组）：
@@ -291,17 +293,17 @@ fun SettingsUsbContent(
             selectedDevice = selectedDevice,
             hasPermission = hasPermission
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 实时传输状态卡片（常驻，中间位置） ====================
         if (enabled) {
             TransmissionStatusCard(sessionState)
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxl))
         }
 
         // ==================== 卡片 1：独占开关（精简版，只保留开关本身） ====================
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -337,7 +339,7 @@ fun SettingsUsbContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 卡片 2：USB 音频设备 ====================
         Text(
@@ -345,10 +347,10 @@ fun SettingsUsbContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -540,7 +542,7 @@ fun SettingsUsbContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 卡片 3：音量（独立组件，状态局部化避免拖动时全页重组） ====================
         VolumeCard(
@@ -623,7 +625,7 @@ fun SettingsUsbContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 卡片 3：音质策略 ====================
         Text(
@@ -631,10 +633,10 @@ fun SettingsUsbContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -978,7 +980,7 @@ fun SettingsUsbContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 卡片 5：运行日志 ====================
         Text(
@@ -986,10 +988,10 @@ fun SettingsUsbContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1041,11 +1043,11 @@ fun SettingsUsbContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // ==================== 兼容性说明 ====================
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1055,7 +1057,7 @@ fun SettingsUsbContent(
                     "拔插 USB 设备会自动恢复或停止播放。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(LxSpacing.l)
             )
         }
     }
@@ -1186,7 +1188,7 @@ private fun UsbSliderRow(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xs))
         Slider(
             value = value,
             onValueChangeFinished = onValueChangeFinished,
@@ -1393,10 +1395,10 @@ private fun VolumeCard(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1428,7 +1430,7 @@ private fun VolumeCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "${"%.1f".format(currentDb)} dB",
@@ -1453,7 +1455,7 @@ private fun VolumeCard(
                     enabled = !volumeState.bitPerfect,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
                 Text(
                     text = if (volumeState.bitPerfect) {
                         "读回 0.0 dB（比特完美：软件增益固定 0 dB，音量由 DAC 硬件控制）"
@@ -1686,11 +1688,11 @@ private fun TransmissionStatusCard(
 
     // 深色卡片（与椒盐音乐风格一致）
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         color = Color(0xFF1C1C1E),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.xl)) {
             // 顶部：传输状态标题 + 稳定性指示
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1730,7 +1732,7 @@ private fun TransmissionStatusCard(
 
             // 异常/轻微/校准指标报告（常驻展示，非测试连接后）
             if (reportText != null && stability != TransportStability.Offline) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                 Text(
                     text = reportText,
                     style = MaterialTheme.typography.bodySmall,
@@ -1738,7 +1740,7 @@ private fun TransmissionStatusCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.l))
 
             // 水位数字 + ISO 错误
             Row(
@@ -1753,7 +1755,7 @@ private fun TransmissionStatusCard(
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
                     Text(
                         text = "缓冲区水位",
                         style = MaterialTheme.typography.bodySmall,
@@ -1773,7 +1775,7 @@ private fun TransmissionStatusCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 缓冲区水位进度条
             Box(
@@ -1792,7 +1794,7 @@ private fun TransmissionStatusCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
 
             // 目标/最低
             Row(
@@ -1813,9 +1815,9 @@ private fun TransmissionStatusCard(
 
             // 格式 + 漂移（仅流式时显示）
             if (isStreaming) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
                 HorizontalDivider(color = Color(0xFF374151))
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
 
                 val formatText = run {
                     val fmt = sessionState.outputFormat
@@ -1881,11 +1883,11 @@ private fun DeviceConnectionCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         color = Color(0xFF1C1C1E),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.xl)) {
             // 顶部：USB EXCLUSIVE 标题 + 状态指示
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1915,7 +1917,7 @@ private fun DeviceConnectionCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 设备型号（只显示一次型号，精简）
             val deviceName = selectedDevice?.productName?.toString() ?: "未知设备"
@@ -1928,7 +1930,7 @@ private fun DeviceConnectionCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // OUTPUT LINK 状态
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1938,7 +1940,7 @@ private fun DeviceConnectionCard(
                         .clip(CircleShape)
                         .background(if (isConnected) Color(0xFF22C55E) else Color(0xFFF59E0B))
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.s))
                 Text(
                     text = "OUTPUT LINK",
                     style = MaterialTheme.typography.labelSmall,
@@ -1953,7 +1955,7 @@ private fun DeviceConnectionCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.l))
 
             // 格式/位深/设备 ID 三列信息
             Row(

@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.data.roaming.PersonalRoamingController
 import com.example.lxmusic.data.roaming.RoamingChoice
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 私人漫游弹窗（首页入口用）：模式单选 + 场景九宫格 + 设置 + 开始/切换/结束。
@@ -165,7 +166,7 @@ fun PersonalRoamingContent(
     val dividerColor = if (onDark) tint.copy(alpha = .18f)
     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f)
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LxSpacing.m)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "私人漫游",
@@ -389,9 +390,9 @@ private fun SceneGrid(
     subColor: Color,
     accent: Color
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.xs)) {
         scenes.chunked(4).forEach { group ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LxSpacing.xs)) {
                 group.forEach { scene ->
                     val selected = selectedKey == scene.key
                     Column(

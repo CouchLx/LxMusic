@@ -123,6 +123,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 搜索音源选项：key 为内部标识（kugou/netease/tx/kw/local/plugin:<id>），label 为展示名。
@@ -172,7 +174,7 @@ fun MusicSourceSwitcher(
                     color = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.width(2.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.xxs))
                 Icon(
                     Icons.Default.ArrowDropDown,
                     contentDescription = "切换音源",
@@ -296,7 +298,7 @@ fun SearchTopBar(
         TopAppBar(
             title = {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LxRadius.xl,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -438,7 +440,7 @@ fun SearchTopBar(
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                     Text(
                                         text = hint,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -925,7 +927,7 @@ fun SearchPage(
                                 Box(
                                     modifier = Modifier
                                         .size(52.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(LxRadius.sm)
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -951,7 +953,7 @@ fun SearchPage(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = playlist.name,
@@ -960,7 +962,7 @@ fun SearchPage(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                                     val metaText = buildString {
                                         if (playlist.creator.isNotBlank()) append(playlist.creator)
                                         if (playlist.trackCount > 0) {
@@ -999,7 +1001,7 @@ fun SearchPage(
                         }
                         if (isLoadingMore) {
                             item {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                                     IOLoadingIndicator(Modifier.size(24.dp))
                                 }
                             }
@@ -1034,9 +1036,9 @@ fun SearchPage(
                             Surface(
                                 onClick = { playByName(author.authorname ?: "") },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                shape = LxRadius.md, color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(LxSpacing.m), verticalAlignment = Alignment.CenterVertically) {
                                     val coverUrl = author.coverUrl
                                     if (coverUrl.isNotBlank()) {
                                         val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
@@ -1046,10 +1048,10 @@ fun SearchPage(
                                             Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(author.authorname ?: "未知歌手", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                                         val meta = buildString {
                                             if (author.songcount > 0) append("${author.songcount}首歌曲")
                                             if (author.albumcount > 0) {
@@ -1063,7 +1065,7 @@ fun SearchPage(
                             }
                         }
                         if (isLoadingMore) {
-                            item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
+                            item { Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
                         }
                     }
                 }
@@ -1104,7 +1106,7 @@ fun SearchPage(
                                 Box(
                                     modifier = Modifier
                                         .size(52.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(LxRadius.sm)
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1130,7 +1132,7 @@ fun SearchPage(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = album.albumname ?: "未知专辑",
@@ -1139,7 +1141,7 @@ fun SearchPage(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                                     val meta = buildString {
                                         if (!album.authorname.isNullOrBlank()) append(album.authorname)
                                         if (album.songcount > 0) {
@@ -1166,7 +1168,7 @@ fun SearchPage(
                             }
                         }
                         if (isLoadingMore) {
-                            item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
+                            item { Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
                         }
                     }
                 }
@@ -1198,22 +1200,22 @@ fun SearchPage(
                             Surface(
                                 onClick = { playByName(mv.mvname ?: "") },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                shape = LxRadius.md, color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(LxSpacing.m), verticalAlignment = Alignment.CenterVertically) {
                                     val coverUrl = mv.coverUrl
                                     if (coverUrl.isNotBlank()) {
                                         val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
-                                        Image(painter, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                        Image(painter, null, Modifier.size(56.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
-                                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(56.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                             Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(mv.mvname ?: "未知MV", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                                         val meta = buildString {
                                             if (!mv.authorname.isNullOrBlank()) append(mv.authorname)
                                             if (mv.durationText.isNotBlank()) {
@@ -1240,7 +1242,7 @@ fun SearchPage(
                             }
                         }
                         if (isLoadingMore) {
-                            item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
+                            item { Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) { IOLoadingIndicator(Modifier.size(24.dp)) } }
                         }
                     }
                 }
@@ -1315,13 +1317,13 @@ fun SearchPage(
                                         val coverUrl = song.albumArtUri
                                         if (!coverUrl.isNullOrBlank()) {
                                             val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
-                                            Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                            Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                         } else {
-                                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                            Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                                 Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(LxSpacing.m))
                                         Column {
                                             Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1333,7 +1335,7 @@ fun SearchPage(
                         }
                         if (isLoadingMore) {
                             item {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                                     IOLoadingIndicator(Modifier.size(24.dp))
                                 }
                             }
@@ -1383,8 +1385,8 @@ fun SearchPage(
                                 val displayHistory = if (showAllHistory) historyList.take(30) else historyList.take(15)
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
+                                    verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                                 ) {
                                     displayHistory.forEach { keyword ->
                                         Surface(
@@ -1400,7 +1402,7 @@ fun SearchPage(
                                                     doSearch(keyword, "song")
                                                 }
                                             },
-                                            shape = RoundedCornerShape(16.dp),
+                                            shape = LxRadius.lg,
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                                         ) {
                                             Row(
@@ -1409,7 +1411,7 @@ fun SearchPage(
                                             ) {
                                                 Text(keyword, fontSize = 13.sp)
                                                 if (isDeletingHistory) {
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(LxSpacing.xs))
                                                     Icon(Icons.Default.Clear, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
                                                 }
                                             }

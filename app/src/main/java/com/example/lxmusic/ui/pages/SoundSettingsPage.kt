@@ -59,6 +59,8 @@ import com.example.lxmusic.ui.components.AudioSwitchRow
 import com.example.lxmusic.ui.components.AudioValueText
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 声音设置页面（移植自 BoomingMusic 的 SoundSettingsSheet 下半区）：
@@ -103,7 +105,7 @@ fun SoundSettingsPage(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(LxRadius.md)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -114,7 +116,7 @@ fun SoundSettingsPage(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.m))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "正在通过",
@@ -182,13 +184,13 @@ fun SoundSettingsPage(
                         AudioValueText(text = "${(sound.volume * 100).roundToInt()}%")
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xs))
 
                     // 声道平衡（-1 全左 / +1 全右）
                     var localBalance by remember(balance) { mutableFloatStateOf(balance) }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         Text(
                             text = "左",
@@ -234,7 +236,7 @@ fun SoundSettingsPage(
                             selected = !sound.fixedPitch,
                             onClick = { playerViewModel.setFixedPitch(!sound.fixedPitch) }
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.xs))
                         IconButton(onClick = { playerViewModel.resetSpeedAndPitch() }) {
                             Icon(
                                 imageVector = Icons.Default.RestartAlt,
@@ -298,7 +300,7 @@ fun SoundSettingsPage(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     // 快捷倍速
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                         listOf(0.5f, 0.8f, 1.0f, 1.2f, 1.5f).forEach { preset ->
                             AudioChip(
                                 text = if (preset == 1.0f) {

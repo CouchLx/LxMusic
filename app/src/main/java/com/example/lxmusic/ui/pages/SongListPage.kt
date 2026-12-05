@@ -51,6 +51,8 @@ import com.example.lxmusic.ui.components.SongContextMenuActions
 import com.example.lxmusic.ui.shelf.RecordShelfEntry
 import com.example.lxmusic.model.SongInfo
 import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,23 +135,23 @@ fun SongListPage(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp)),
+                                    .clip(LxRadius.xxl),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(LxRadius.xxl)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
                         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Text(
                             text = "共 ${songs.size} 首",
                             style = MaterialTheme.typography.bodyMedium,
@@ -166,7 +168,7 @@ fun SongListPage(
                     ) {
                         Button(
                             onClick = { if (songs.isNotEmpty()) onPlaySong(songs, 0) },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = LxRadius.xxl,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
                             Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
@@ -217,13 +219,13 @@ fun SongListPage(
                                         model = ImageRequest.Builder(LocalContext.current)
                                             .data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build()
                                     )
-                                    Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column {
                                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

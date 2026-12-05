@@ -50,6 +50,8 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 「现代化主题」专用的外观设置区（原生主题不受影响）。
@@ -173,7 +175,7 @@ private fun ModernAppearanceBody(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(LxRadius.md)
                     .clickable { onFollowCoverChange(!followCover) }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -205,7 +207,7 @@ private fun ModernAppearanceBody(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(LxRadius.md)
                     .clickable { onAnimateColorsChange(!animateColors) }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -294,7 +296,7 @@ private fun ModernCard(content: @Composable () -> Unit) {
                     shape = shape,
                 ) else Modifier
             )
-            .padding(16.dp),
+            .padding(LxSpacing.l),
     ) {
         content()
     }
@@ -366,7 +368,7 @@ private fun ThemePreview(modifier: Modifier = Modifier) {
                         Modifier
                             .height(7.dp)
                             .width(70.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(LxRadius.xs)
                             .background(Color.White.copy(alpha = 0.92f)),
                     )
                     Spacer(Modifier.height(5.dp))
@@ -407,7 +409,7 @@ private fun ThemePreview(modifier: Modifier = Modifier) {
                     Box(
                         Modifier
                             .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(LxRadius.sm)
                             .background(if (index == 0) c.accent.copy(alpha = 0.28f) else faint),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -416,7 +418,7 @@ private fun ThemePreview(modifier: Modifier = Modifier) {
                             Modifier
                                 .height(8.dp)
                                 .fillMaxWidth(if (index == 0) 0.55f else 0.42f)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(LxRadius.xs)
                                 .background(muted),
                         )
                         Spacer(Modifier.height(5.dp))
@@ -458,7 +460,7 @@ private fun ThemePreview(modifier: Modifier = Modifier) {
                     Modifier
                         .height(8.dp)
                         .width(28.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(LxRadius.xs)
                         .background(c.accent.copy(alpha = 0.85f)),
                 )
                 Box(
@@ -499,7 +501,7 @@ private fun DarkModeOption(
                 .border(
                     width = if (selected) 2.dp else 0.dp,
                     color = if (selected) accent else Color.Transparent,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = LxRadius.lg,
                 )
                 .padding(3.dp),
         ) {

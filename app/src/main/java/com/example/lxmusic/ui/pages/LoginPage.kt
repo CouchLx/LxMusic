@@ -26,6 +26,8 @@ import com.example.lxmusic.LoginTokenKeeper
 import com.example.lxmusic.VipConfigManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @Composable
 fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
@@ -113,7 +115,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         // Logo
         Surface(
             modifier = Modifier.size(100.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = LxRadius.xxl,
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -126,7 +128,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         Text(
             text = "Lx Music",
@@ -158,15 +160,15 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+            shape = LxRadius.md
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // 验证码输入
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.m),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
@@ -184,7 +186,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp)
+                shape = LxRadius.md
             )
 
             Button(
@@ -219,7 +221,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 },
                 enabled = !isLoading && (countdown == 0 || !codeSent),
                 modifier = Modifier.height(56.dp),
-                shape = RoundedCornerShape(12.dp)
+                shape = LxRadius.md
             ) {
                 Text(
                     text = if (countdown > 0) "${countdown}s" else if (codeSent) "重新发送" else "获取验证码"
@@ -229,7 +231,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
 
         // 错误信息
         if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
             Text(
                 text = errorMessage!!,
                 color = MaterialTheme.colorScheme.error,
@@ -237,7 +239,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             )
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxxl))
 
         // 登录按钮
         Button(
@@ -327,7 +329,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            shape = RoundedCornerShape(12.dp)
+            shape = LxRadius.md
         ) {
             if (isLoading) {
                 IOLoadingIndicator(
@@ -339,7 +341,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         // 收不到短信时的备选：扫码登录
         TextButton(onClick = { showQrDialog = true }) {
@@ -369,14 +371,14 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                                 contentAlignment = Alignment.Center
                             ) { IOLoadingIndicator(modifier = Modifier.size(32.dp)) }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.m))
                         Text(
                             text = qrStatus,
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (qrExpired) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Text(
                             text = "用酷狗音乐 App 扫描二维码，并在手机上确认登录",
                             style = MaterialTheme.typography.bodySmall,
@@ -395,7 +397,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // 返回按钮
         TextButton(onClick = onBack) {

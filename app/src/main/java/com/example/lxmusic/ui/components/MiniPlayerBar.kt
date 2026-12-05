@@ -107,6 +107,7 @@ import com.kyant.backdrop.shadow.Shadow
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 重写的播放条组件 - 简化实现，彻底解决低透明度下的视觉问题
@@ -523,7 +524,7 @@ fun MiniPlayerBar(
                 }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.m))
 
                 // 中间"卡片窗口"：歌名/歌手居中对齐，左右滑动时歌名被推挤出视野，下一首/上一首文本跟手推入
                 Box(
@@ -596,7 +597,7 @@ fun MiniPlayerBar(
                                     onTitleTextBounds(if (c.isAttached) c.boundsInRoot() else null)
                                 }
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(LxSpacing.xxs))
                             Text(
                                 text = targetSong.artist,
                                 style = MaterialTheme.typography.bodyMedium.copy(

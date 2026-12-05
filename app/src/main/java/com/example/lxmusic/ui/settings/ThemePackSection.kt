@@ -70,6 +70,8 @@ import com.example.lxmusic.ui.design.ThemePackException
 import com.example.lxmusic.ui.design.ThemePackJson
 import com.example.lxmusic.ui.design.ThemePackStore
 import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 「主题包」区块：内置包 + 已安装包，点行即应用。
@@ -335,7 +337,7 @@ private fun ThemePackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(LxRadius.md)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -543,7 +545,7 @@ private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
         Box(
             Modifier
                 .size(7.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(LxRadius.xs)
                 .background(accent),
         )
     }
@@ -568,7 +570,7 @@ private fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(LxRadius.md)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -639,7 +641,7 @@ private fun ThemePackEditor(
                 .heightIn(min = 220.dp, max = 380.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.surfaceElevated)
-                .padding(12.dp),
+                .padding(LxSpacing.m),
         ) {
             BasicTextField(
                 value = text,

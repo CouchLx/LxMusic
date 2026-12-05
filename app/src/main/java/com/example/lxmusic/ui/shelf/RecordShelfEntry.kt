@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.ui.theme.LxRadius
 
 /**
  * 任意歌单/榜单/本地列表页共用的「CD 唱片架」入口。
@@ -54,7 +55,7 @@ fun RecordShelfEntry(
     } else {
         OutlinedButton(
             onClick = { if (songs.isNotEmpty()) showShelf = true },
-            shape = RoundedCornerShape(24.dp),
+            shape = LxRadius.xxl,
             modifier = modifier
         ) {
             Icon(Icons.Default.Album, null, Modifier.size(18.dp))

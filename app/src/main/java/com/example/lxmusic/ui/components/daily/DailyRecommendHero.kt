@@ -85,6 +85,8 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.tanh
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 首页「每日推荐」封面流里的一首歌。
@@ -317,7 +319,7 @@ private fun EmptyRecommendationHero(
             .fillMaxWidth()
             .padding(vertical = 28.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
     ) {
         Icon(
             imageVector = if (isLoggedIn) Icons.Rounded.Refresh else Icons.Rounded.Cloud,
@@ -516,7 +518,7 @@ private fun RecommendationCoverFlow(
                     }
                     val artwork = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(LxRadius.md)
                         .semantics { contentDescription = songs[index].title }
                         .clickable(
                             enabled = index != selected || canPlay,

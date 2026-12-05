@@ -39,6 +39,7 @@ import com.example.lxmusic.ui.components.topbar.ModernCapsuleContainer
 import com.kyant.backdrop.Backdrop
 import com.example.lxmusic.R
 import kotlinx.coroutines.delay
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /** 账号平台取值（与 mine_state/account_card_selected 存的字符串一致） */
 const val ACCOUNT_PLATFORM_KUGOU = "kugou"
@@ -125,7 +126,7 @@ fun AccountPlatformSwitcher(
                     ) { expanded = !expanded }
                     .padding(start = 7.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.xs)
             ) {
                 PlatformBrandIcon(platform = platform, size = 20.dp)
                 AnimatedVisibility(

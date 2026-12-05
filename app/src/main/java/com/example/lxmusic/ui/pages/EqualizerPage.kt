@@ -62,6 +62,7 @@ import com.example.lxmusic.ui.components.AudioValueText
 import com.example.lxmusic.ui.components.EqualizerWaveform
 import com.example.lxmusic.ui.components.effectPercent
 import java.util.Locale
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 均衡器页面（移植自 BoomingMusic 的 EqualizerScreen）：
@@ -164,7 +165,7 @@ fun EqualizerPage(
                 ) {
                     if (state.availableBandCounts.size > 1) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
                             modifier = Modifier.padding(bottom = 4.dp)
                         ) {
                             state.availableBandCounts.forEach { count ->
@@ -340,7 +341,7 @@ private fun EqualizerBandSlider(
     onValueChangeFinished: () -> Unit
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(LxSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
@@ -378,7 +379,7 @@ private fun SharedEffectSlider(
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
         modifier = Modifier.fillMaxWidth()
     ) {
         Slider(

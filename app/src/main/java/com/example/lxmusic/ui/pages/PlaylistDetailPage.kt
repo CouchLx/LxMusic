@@ -121,6 +121,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // ==================== 歌单详情页 ====================
 
@@ -342,7 +344,7 @@ fun PlaylistDetailPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
                 Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
@@ -373,23 +375,23 @@ fun PlaylistDetailPage(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp)),
+                                    .clip(LxRadius.xxl),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(LxRadius.xxl)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
                         Text(playlist.listname ?: "歌单详情", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         AnimatedContent(
                             targetState = selectMode,
                             label = "playlistSubtitleAnim"
@@ -418,7 +420,7 @@ fun PlaylistDetailPage(
                     ) { isSelecting ->
                         if (isSelecting) {
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = LxRadius.xl,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -435,7 +437,7 @@ fun PlaylistDetailPage(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(LxRadius.md)
                                             .clickable {
                                                 selectedFiles = if (isAllSelected) emptySet()
                                                 else songs.map { it.filePath }.toSet()
@@ -500,7 +502,7 @@ fun PlaylistDetailPage(
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = LxRadius.xxl,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     enabled = !isLoadingAll,
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
@@ -562,13 +564,13 @@ fun PlaylistDetailPage(
                 }
                 if (isLoadingMore) {
                     item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                             IOLoadingIndicator(Modifier.size(24.dp))
                         }
                     }
                 } else if (loadMoreFailed) {
                     item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                             Text(
                                 text = "加载更多失败，点击重试",
                                 color = MaterialTheme.colorScheme.error,
@@ -584,7 +586,7 @@ fun PlaylistDetailPage(
                 if (songs.isEmpty() && !isLoading && !loadError) {
                     item {
                         Box(
-                            Modifier.fillMaxWidth().padding(24.dp),
+                            Modifier.fillMaxWidth().padding(LxSpacing.xxl),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -631,7 +633,7 @@ fun PlaylistDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
@@ -661,7 +663,7 @@ fun PlaylistDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
@@ -737,7 +739,7 @@ fun PlaylistDetailPage(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
                                 Surface(
@@ -776,7 +778,7 @@ fun PlaylistDetailPage(
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = LxRadius.lg,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow
                                 ) {
                                     Row(
@@ -1139,7 +1141,7 @@ fun SearchPlaylistDetailPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
                 Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
@@ -1169,21 +1171,21 @@ fun SearchPlaylistDetailPage(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp)),
+                                    .clip(LxRadius.xxl),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(LxRadius.xxl)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
                         Text(
                             text = playlistName.ifBlank { "歌单详情" },
                             style = MaterialTheme.typography.headlineSmall,
@@ -1191,7 +1193,7 @@ fun SearchPlaylistDetailPage(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 24.dp)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         AnimatedContent(
                             targetState = selectMode,
                             label = "searchPlaylistSubtitleAnim"
@@ -1233,7 +1235,7 @@ fun SearchPlaylistDetailPage(
                     ) { isSelecting ->
                         if (isSelecting) {
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = LxRadius.xl,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1250,7 +1252,7 @@ fun SearchPlaylistDetailPage(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(LxRadius.md)
                                             .clickable {
                                                 selectedFiles = if (isAllSelected) emptySet()
                                                 else songs.map { it.filePath }.toSet()
@@ -1315,7 +1317,7 @@ fun SearchPlaylistDetailPage(
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = LxRadius.xxl,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     enabled = !isLoadingAll,
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
@@ -1411,13 +1413,13 @@ fun SearchPlaylistDetailPage(
                                     val painter = rememberAsyncImagePainter(
                                         model = ImageRequest.Builder(context).data(itemCoverUrl).memoryCacheKey(itemCoverUrl).crossfade(150).build()
                                     )
-                                    Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column {
                                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1432,13 +1434,13 @@ fun SearchPlaylistDetailPage(
                 }
                 if (isLoadingMore) {
                     item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                             IOLoadingIndicator(Modifier.size(24.dp))
                         }
                     }
                 } else if (loadMoreFailed) {
                     item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                             Text(
                                 text = "加载更多失败，点击重试",
                                 color = MaterialTheme.colorScheme.error,
@@ -1454,7 +1456,7 @@ fun SearchPlaylistDetailPage(
                 if (songs.isEmpty() && !isLoading && !loadError) {
                     item {
                         Box(
-                            Modifier.fillMaxWidth().padding(24.dp),
+                            Modifier.fillMaxWidth().padding(LxSpacing.xxl),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1505,7 +1507,7 @@ fun SearchPlaylistDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
@@ -1535,7 +1537,7 @@ fun SearchPlaylistDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
@@ -1596,7 +1598,7 @@ fun SearchPlaylistDetailPage(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
                                 Surface(
@@ -1635,7 +1637,7 @@ fun SearchPlaylistDetailPage(
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = LxRadius.lg,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow
                                 ) {
                                     Row(
@@ -1955,7 +1957,7 @@ fun CollectionDetailPage(
                         if (isSelecting) {
                             // 多选模式操作栏
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
+                                shape = LxRadius.xl,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1973,7 +1975,7 @@ fun CollectionDetailPage(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(LxRadius.md)
                                             .clickable {
                                                 selectedFiles = if (isAllSelected) emptySet()
                                                 else songs.map { it.filePath }.toSet()
@@ -2030,7 +2032,7 @@ fun CollectionDetailPage(
                                 // 播放全部主按钮
                                 Button(
                                     onClick = { if (songs.isNotEmpty()) onPlaySong(songs.toList(), 0) },
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = LxRadius.xxl,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
@@ -2108,7 +2110,7 @@ fun CollectionDetailPage(
         ) {
             val hasSelection = selectedFiles.isNotEmpty()
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = LxRadius.xxl,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
@@ -2125,7 +2127,7 @@ fun CollectionDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
@@ -2155,7 +2157,7 @@ fun CollectionDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
@@ -2185,7 +2187,7 @@ fun CollectionDetailPage(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(LxRadius.md)
                             .clickable(enabled = hasSelection) { showDeleteConfirm = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
@@ -2307,7 +2309,7 @@ fun CollectionDetailPage(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
                             Surface(
@@ -2354,7 +2356,7 @@ fun CollectionDetailPage(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = LxRadius.lg,
                                 color = MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
                                 Row(
@@ -2404,7 +2406,7 @@ fun CollectionDetailPage(
                     onValueChange = { renameInput = it },
                     label = { Text("歌单名称") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -2507,7 +2509,7 @@ fun CollectionDetailPage(
                         renameInput = playlistName
                         showRenameDialog = true
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = Color.Transparent,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2559,7 +2561,7 @@ fun CollectionDetailPage(
                         showPlaylistMenuSheet = false
                         showCoverPickerSheet = true
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = Color.Transparent,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2655,7 +2657,7 @@ fun CollectionDetailPage(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = if (playlistCoverUrl == null || playlistCoverUrl == defaultCover) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2739,7 +2741,7 @@ fun CollectionDetailPage(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = LxRadius.md,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                                 modifier = Modifier.aspectRatio(1f)

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.FlowRow
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +76,7 @@ fun SortBottomSheet(
             )
             FlowRow(
                 modifier = Modifier.padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 sortOptions.forEach { (type, label) ->
                     FilterChip(
@@ -87,13 +88,13 @@ fun SortBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.l))
 
             // 正序 / 倒序
             SectionLabel("播放顺序")
             FlowRow(
                 modifier = Modifier.padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 FilterChip(
                     selected = !reverseSort,
@@ -109,7 +110,7 @@ fun SortBottomSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xl))
 
             // 分组方式
             SectionLabel("分组方式")
@@ -121,7 +122,7 @@ fun SortBottomSheet(
             )
             FlowRow(
                 modifier = Modifier.padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 groupOptions.forEach { (type, label) ->
                     FilterChip(

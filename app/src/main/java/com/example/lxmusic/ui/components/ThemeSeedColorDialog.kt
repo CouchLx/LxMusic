@@ -101,6 +101,8 @@ import com.materialkolor.rememberDynamicColorScheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 预设精选主题色与展示名称
@@ -287,7 +289,7 @@ fun ThemeSeedColorDialog(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
             ) {
                 // 1. 纯净 Material 3 主题联动预览卡片
                 ThemeRealtimePreviewCard(
@@ -323,7 +325,7 @@ fun ThemeSeedColorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         styleList.forEach { (styleKey, styleLabel) ->
                             val isSelected = selectedStyle == styleKey
@@ -356,7 +358,7 @@ fun ThemeSeedColorDialog(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+                    modifier = Modifier.clip(LxRadius.md),
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
@@ -444,7 +446,7 @@ fun ThemeSeedColorDialog(
 
                         if (palette.isEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = LxRadius.md,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -493,12 +495,12 @@ fun ThemeSeedColorDialog(
 
                 // 5. Tab 2: 自由调色 (独立平滑渐变条 + 独立状态 + HEX输入)
                 if (selectedTab == 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.l)) {
                         // HEX 直接输入与快捷操作栏
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             OutlinedTextField(
                                 value = hexInputText,
@@ -524,7 +526,7 @@ fun ThemeSeedColorDialog(
                                     imeAction = ImeAction.Done
                                 ),
                                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = LxRadius.md,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                                     focusedLabelColor = MaterialTheme.colorScheme.primary
@@ -554,7 +556,7 @@ fun ThemeSeedColorDialog(
                                 },
                                 modifier = Modifier
                                     .size(52.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(LxRadius.md)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             ) {
                                 Icon(Icons.Default.ContentPaste, contentDescription = "粘贴色码", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -573,7 +575,7 @@ fun ThemeSeedColorDialog(
                                 },
                                 modifier = Modifier
                                     .size(52.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(LxRadius.md)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             ) {
                                 Icon(Icons.Default.Casino, contentDescription = "随机灵感", tint = MaterialTheme.colorScheme.primary)
@@ -642,7 +644,7 @@ fun ThemeSeedColorDialog(
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                             ) {
                                 val moodOptions = listOf(
                                     "鲜艳保真" to Pair(1.0f, 0.95f),
@@ -749,7 +751,7 @@ private fun ThemeRealtimePreviewCard(
     val context = LocalContext.current
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = LxRadius.xl,
         color = surfaceColor,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
@@ -757,8 +759,8 @@ private fun ThemeRealtimePreviewCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(LxSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
         ) {
             // 顶部：色卡与 HEX 复制条（干净正圆无瑕疵）
             Row(
@@ -798,7 +800,7 @@ private fun ThemeRealtimePreviewCard(
                         clipboard?.setPrimaryClip(ClipData.newPlainText("SeedColor", "#$seedHex"))
                         Toast.makeText(context, "已复制色码 #$seedHex", Toast.LENGTH_SHORT).show()
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = LxRadius.sm,
                     color = primaryContainer
                 ) {
                     Row(
@@ -864,7 +866,7 @@ private fun ThemeRealtimePreviewCard(
 
                     // 高亮标签
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = LxRadius.sm,
                         color = primaryColor
                     ) {
                         Text(
@@ -925,7 +927,7 @@ private fun InteractiveColorBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(16.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LxRadius.sm)
                     .background(brush)
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
@@ -974,7 +976,7 @@ private fun PresetColorCircleItem(
     Column(
         modifier = Modifier
             .width(72.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(LxRadius.md)
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1030,7 +1032,7 @@ private fun FavoriteColorChipItem(
     val isLight = ColorUtils.calculateLuminance(color.toArgb()) > 0.5
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier.combinedClickable(

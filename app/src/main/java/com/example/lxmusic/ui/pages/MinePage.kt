@@ -98,6 +98,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /** 网易云品牌红（账号卡未登录占位与 VIP 标识；不参与主题配色） */
 private val NeteaseBrand = Color(0xFFE60026)
@@ -398,7 +400,7 @@ fun MinePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(LxSpacing.l)
                 .padding(bottom = 120.dp + navBarDp)
         ) {
         // 账号卡：右侧切换器切换平台（酷狗 ⇄ 网易云），卡片内容随之切换
@@ -454,14 +456,14 @@ fun MinePage(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.s))
                         Text(
                             text = "UID: ${neteaseAccount.uid}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (neteaseAccount.vipType > 0) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(LxSpacing.xs))
                             Text(
                                 text = "黑胶 VIP",
                                 style = MaterialTheme.typography.bodySmall,
@@ -501,10 +503,10 @@ fun MinePage(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // 功能按钮
-        val quickCardShape = if (LocalLxModernChrome.current) LxTheme.shapes.card else RoundedCornerShape(16.dp)
+        val quickCardShape = if (LocalLxModernChrome.current) LxTheme.shapes.card else LxRadius.lg
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -515,8 +517,8 @@ fun MinePage(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(LxSpacing.m),
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 FunctionButton(
                     icon = Icons.Default.Favorite,
@@ -561,7 +563,7 @@ fun MinePage(
             exit = shrinkVertically(tween(300)) + fadeOut(tween(300))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
 
                 // 收藏标题栏
                 Row(
@@ -592,14 +594,14 @@ fun MinePage(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
 
                 // "我的收藏" 固定条目
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onCollectionDetailClick("favorites", 0) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = Color.Transparent
                 ) {
                     Row(
@@ -610,7 +612,7 @@ fun MinePage(
                     ) {
                         Surface(
                             modifier = Modifier.size(64.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = LxRadius.sm,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             if (!firstCollectedCover.isNullOrBlank()) {
@@ -663,7 +665,7 @@ fun MinePage(
                     )
                 } else {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                     ) {
                         userPlaylists.forEach { pl ->
                             val cover = pl.coverUrl ?: userPlaylistCovers[pl.id]
@@ -672,7 +674,7 @@ fun MinePage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onCollectionDetailClick("playlist", pl.id) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = LxRadius.md,
                                 color = Color.Transparent
                             ) {
                                 Row(
@@ -683,7 +685,7 @@ fun MinePage(
                                 ) {
                                     Surface(
                                         modifier = Modifier.size(64.dp),
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = LxRadius.sm,
                                         color = MaterialTheme.colorScheme.primaryContainer
                                     ) {
                                         if (!cover.isNullOrBlank()) {
@@ -727,7 +729,7 @@ fun MinePage(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
             }
         }
 
@@ -786,7 +788,7 @@ fun MinePage(
             exit = shrinkVertically(tween(300)) + fadeOut(tween(300))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
 
                 // 歌单标题栏
                 Row(
@@ -813,7 +815,7 @@ fun MinePage(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(LxRadius.xs)
                                 .clickable { retryShown() }
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
@@ -843,7 +845,7 @@ fun MinePage(
                 when {
                     // 网易云未登录：给登录入口，而不是一个空列表
                     neteaseMode && !neteaseAccount.loggedIn -> {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(LxSpacing.l)) {
                             Text(
                                 text = "登录网易云音乐后可同步歌单",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -862,14 +864,14 @@ fun MinePage(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(LxSpacing.xxl),
                             contentAlignment = Alignment.Center
                         ) {
                             IOLoadingIndicator(modifier = Modifier.size(24.dp))
                         }
                     }
                     shownPlaylists.isEmpty() && shownError != null -> {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(LxSpacing.l)) {
                             Text(
                                 text = shownError!!,
                                 color = MaterialTheme.colorScheme.error,
@@ -887,14 +889,14 @@ fun MinePage(
                     shownPlaylists.isEmpty() -> {
                         Text(
                             text = "暂无歌单",
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(LxSpacing.l),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     else -> {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                         ) {
                             shownPlaylists.forEach { playlist ->
                                 if (neteaseMode) {
@@ -928,7 +930,7 @@ fun MinePage(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
             }
         }
         }
@@ -944,7 +946,7 @@ fun FunctionButton(
     modifier: Modifier = Modifier
 ) {
     val modern = LocalLxModernChrome.current
-    val shape = if (modern) LxTheme.shapes.item else RoundedCornerShape(12.dp)
+    val shape = if (modern) LxTheme.shapes.item else LxRadius.md
     Surface(
         modifier = modifier.fillMaxHeight(),
         shape = shape,
@@ -954,7 +956,7 @@ fun FunctionButton(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(8.dp),
+                .padding(LxSpacing.s),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -964,7 +966,7 @@ fun FunctionButton(
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xs))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
@@ -993,8 +995,8 @@ private fun AccountCard(
     trailing: @Composable (() -> Unit)? = null
 ) {
     val modernChrome = LocalLxModernChrome.current
-    val accountCardShape = if (modernChrome) LxTheme.shapes.card else RoundedCornerShape(16.dp)
-    val avatarShape = if (modernChrome) LxTheme.shapes.item else RoundedCornerShape(12.dp)
+    val accountCardShape = if (modernChrome) LxTheme.shapes.card else LxRadius.lg
+    val avatarShape = if (modernChrome) LxTheme.shapes.item else LxRadius.md
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1005,7 +1007,7 @@ private fun AccountCard(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(LxSpacing.l),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -1041,7 +1043,7 @@ private fun AccountCard(
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.l))
             Column(modifier = Modifier.weight(1f)) {
                 // 第一行：昵称 + 贴右的平台切换（和名字同一行，不再浮在卡片中间）
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1055,11 +1057,11 @@ private fun AccountCard(
                         modifier = Modifier.weight(1f)
                     )
                     if (trailing != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.s))
                         trailing()
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,

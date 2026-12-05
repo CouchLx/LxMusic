@@ -37,6 +37,8 @@ import com.example.lxmusic.ui.components.IOLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 音乐源插件管理页：导入 / 启用 / 停用 / 删除。
@@ -103,7 +105,7 @@ internal fun SettingsPluginsContent() {
             mutableStateOf(com.example.lxmusic.data.plugin.PluginSourceProvider.isResolveFirst(context))
         }
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = LxRadius.md,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -154,10 +156,10 @@ internal fun SettingsPluginsContent() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 plugins.forEach { plugin ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LxRadius.md,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
                     ) {

@@ -127,6 +127,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // ==================== 本地音乐页面 ====================
 
@@ -409,7 +411,7 @@ fun LocalMusicPage(
                                         .fillMaxSize()
                                         .alpha(contentAlpha),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                                 ) {
                                     items(items = displaySongs, key = { it.filePath }) { song ->
                                         SongCard(
@@ -483,21 +485,21 @@ fun LocalMusicPage(
                     Image(
                         painter = rememberAsyncImagePainter(model = File(song.albumArtUri.removePrefix("file://"))),
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(48.dp).clip(LxRadius.sm),
                         contentScale = ContentScale.Crop
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(LxRadius.sm)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.m))
                 Column {
                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -536,7 +538,7 @@ private fun LocalMusicStatsBar(
         // 左侧：随机播放
         Surface(
             onClick = onShufflePlay,
-            shape = RoundedCornerShape(20.dp),
+            shape = LxRadius.xl,
             color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.height(36.dp)
         ) {
@@ -571,13 +573,13 @@ private fun LocalMusicStatsBar(
                 collectionKey = "本地音乐",
                 compact = true
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.s))
         }
 
         // 右侧：排序按钮
         Surface(
             onClick = onSortClick,
-            shape = RoundedCornerShape(20.dp),
+            shape = LxRadius.xl,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.height(36.dp)
         ) {
@@ -591,7 +593,7 @@ private fun LocalMusicStatsBar(
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.xs))
                 Text(
                     text = stringResource(R.string.local_sort),
                     style = MaterialTheme.typography.labelLarge,
@@ -735,7 +737,7 @@ private fun SongCard(
                             Row(
                                 modifier = Modifier.height(18.dp),
                                 verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                             ) {
                                 listOf(bar1, bar2, bar3).forEach { h ->
                                     Box(
@@ -787,7 +789,7 @@ private fun SongCard(
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.s))
 
             // 更多操作按钮
             IconButton(
@@ -855,7 +857,7 @@ private fun LoadingState() {
             IOLoadingIndicator(
                 modifier = Modifier.size(40.dp)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.l))
             Text(
                 text = "正在扫描音乐...",
                 style = MaterialTheme.typography.bodyLarge,
@@ -873,7 +875,7 @@ private fun PermissionState(onRequestPermission: () -> Unit) {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(32.dp)
+            modifier = Modifier.padding(LxSpacing.xxxl)
         ) {
             Surface(
                 shape = CircleShape,
@@ -889,22 +891,22 @@ private fun PermissionState(onRequestPermission: () -> Unit) {
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xl))
             Text(
                 text = "需要存储权限",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
             Text(
                 text = "授权后即可扫描本地音乐文件",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxl))
             Button(
                 onClick = onRequestPermission,
-                shape = RoundedCornerShape(12.dp),
+                shape = LxRadius.md,
                 contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)
             ) {
                 Text("授权访问")
@@ -934,13 +936,13 @@ private fun EmptyState() {
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xl))
             Text(
                 text = "未找到本地音乐",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.s))
             Text(
                 text = "请将音乐文件放入 Music 或 Downloads 文件夹",
                 style = MaterialTheme.typography.bodyMedium,

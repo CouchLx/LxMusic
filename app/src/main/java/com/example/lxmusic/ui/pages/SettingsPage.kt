@@ -160,6 +160,8 @@ import com.example.lxmusic.ui.settings.ModernAppearanceSections
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // ==================== 主题预设本地缓存 ====================
 
@@ -257,14 +259,14 @@ internal fun SettingsGroupItemRow(
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.l))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -273,7 +275,7 @@ internal fun SettingsGroupItemRow(
             }
             if (!statusBadge.isNullOrBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = LxRadius.sm,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
@@ -321,8 +323,8 @@ internal fun ModernSegmentedPill(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(LxSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.xs)
         ) {
             options.forEach { (key, label) ->
                 val isSelected = key == selectedKey
@@ -367,7 +369,7 @@ internal fun BackgroundPresetCard(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = LxRadius.lg,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                 else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
         border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
@@ -379,13 +381,13 @@ internal fun BackgroundPresetCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(LxSpacing.m),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(LxRadius.md)
                     .background(previewBrush),
                 contentAlignment = Alignment.Center
             ) {
@@ -426,7 +428,7 @@ internal fun BackgroundPresetCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .border(0.8.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.25f), LxRadius.md)
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
@@ -439,7 +441,7 @@ internal fun BackgroundPresetCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = LxRadius.xs,
                         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
                     ) {
@@ -451,7 +453,7 @@ internal fun BackgroundPresetCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -674,7 +676,7 @@ fun SettingsPage(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(16.dp)
+                .padding(LxSpacing.l)
         ) {
         AnimatedContent(
             targetState = settingsSubPage,
@@ -750,7 +752,7 @@ fun SettingsPage(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
 
                         // —— 第 2 组：系统与交互（通用与交互 / USB 独占模式） ——
                         SettingsGroupCard {
@@ -771,7 +773,7 @@ fun SettingsPage(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
 
                         // —— 第 3 组：数据与关于（存储与缓存 / 音乐源插件 / 激活与在线服务 / 关于应用） ——
                         SettingsGroupCard {
@@ -807,7 +809,7 @@ fun SettingsPage(
 
                         // 退出登录按钮（仅登录后显示）
                         if (isLoggedIn) {
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(LxSpacing.l))
                             val scope = rememberCoroutineScope()
                             var showLogoutDialog by remember { mutableStateOf(false) }
                             
@@ -1176,10 +1178,10 @@ internal fun SettingsAppearanceContent(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
         // ==================== 1. 主题风格（原生 / 现代化） ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "主题风格",
                 style = MaterialTheme.typography.titleMedium,
@@ -1274,7 +1276,7 @@ internal fun SettingsAppearanceContent(
             )
         } else {
         // ==================== 2. 外观模式（深色 / 浅色 / 跟随系统） ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "外观模式",
                 style = MaterialTheme.typography.titleMedium,
@@ -1293,8 +1295,8 @@ internal fun SettingsAppearanceContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(LxSpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                 ) {
                     darkModeOptions.forEach { (value, label, icon) ->
                         val selected = themeDarkMode == value
@@ -1347,7 +1349,7 @@ internal fun SettingsAppearanceContent(
         }
 
         // ==================== 3. 色彩与风格 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "色彩与风格",
                 style = MaterialTheme.typography.titleMedium,
@@ -1370,7 +1372,7 @@ internal fun SettingsAppearanceContent(
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.l))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1378,13 +1380,13 @@ internal fun SettingsAppearanceContent(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(LxSpacing.s))
                             Text(
                                 text = "专辑封面",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(LxRadius.xs)
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1395,7 +1397,7 @@ internal fun SettingsAppearanceContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
                     Switch(
                         checked = dynamicColorLocal,
                         onCheckedChange = { enabled ->
@@ -1433,7 +1435,7 @@ internal fun SettingsAppearanceContent(
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.l))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1461,7 +1463,7 @@ internal fun SettingsAppearanceContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
 
                     // 当前种子色预览圆球
                     Box(
@@ -1507,7 +1509,7 @@ internal fun SettingsAppearanceContent(
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.l))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "取色风格算法",
@@ -1546,7 +1548,7 @@ internal fun SettingsAppearanceContent(
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.l))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "颜色平滑过渡动画",
@@ -1559,7 +1561,7 @@ internal fun SettingsAppearanceContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
                     Switch(
                         checked = themeColorAnimation,
                         onCheckedChange = { enabled ->
@@ -1574,7 +1576,7 @@ internal fun SettingsAppearanceContent(
         }
 
         // ==================== 4. 悬浮底栏与质感折射 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "悬浮底栏与质感折射",
                 style = MaterialTheme.typography.titleMedium,
@@ -1597,7 +1599,7 @@ internal fun SettingsAppearanceContent(
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.l))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1605,13 +1607,13 @@ internal fun SettingsAppearanceContent(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(LxSpacing.s))
                             Text(
                                 text = "实验功能",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(LxRadius.xs)
                                     .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1622,7 +1624,7 @@ internal fun SettingsAppearanceContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.s))
                     Switch(
                         checked = liquidGlass,
                         onCheckedChange = { onLiquidGlassChange(it) }
@@ -1648,7 +1650,7 @@ internal fun SettingsAppearanceContent(
                             modifier = Modifier.size(24.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.l))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "随主题颜色变化",
@@ -1661,7 +1663,7 @@ internal fun SettingsAppearanceContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.s))
                         Switch(
                             checked = followThemeColor,
                             onCheckedChange = { onFollowThemeColorChange(it) }
@@ -1725,7 +1727,7 @@ internal fun SettingsAppearanceContent(
         }
 
         // ==================== 5. 背景壁纸与相册 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "背景壁纸与相册",
                 style = MaterialTheme.typography.titleMedium,
@@ -1805,7 +1807,7 @@ internal fun SettingsAppearanceContent(
                             .fillMaxWidth()
                             .heightIn(max = 420.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(LxSpacing.xs)
                     ) {
                         PALETTE_STYLES.forEach { style ->
                             val isSelected = themePaletteStyle == style
@@ -1815,7 +1817,7 @@ internal fun SettingsAppearanceContent(
                                     settingsPrefs.edit().putString("theme_palette_style", style).apply()
                                     onThemePaletteStyleChange(style)
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = LxRadius.md,
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1833,7 +1835,7 @@ internal fun SettingsAppearanceContent(
                                             onThemePaletteStyleChange(style)
                                         }
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(LxSpacing.s))
                                     Column {
                                         Text(
                                             text = style,
@@ -1890,11 +1892,11 @@ internal fun SettingsGeneralContent(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     Surface(
         onClick = onOpenHomeOrder,
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1905,7 +1907,7 @@ internal fun SettingsGeneralContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Tune, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.m))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "首页推荐排序",
@@ -1926,7 +1928,7 @@ internal fun SettingsGeneralContent(
         }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
     // --- 通用设置 ---
     Text(
@@ -1934,7 +1936,7 @@ internal fun SettingsGeneralContent(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     // 预览化推页栏（开启后首页歌曲区块变成露边轮播推页栏样式）
     var previewPushPageBarLocal by remember {
@@ -1951,7 +1953,7 @@ internal fun SettingsGeneralContent(
         }
     )
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 触感反馈
     var hapticEnabledLocal by remember { mutableStateOf(hapticEnabled) }
@@ -1967,7 +1969,7 @@ internal fun SettingsGeneralContent(
         }
     )
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 高刷新率
     var highRefreshLocal by remember { mutableStateOf(preferHighRefreshRate) }
@@ -1983,7 +1985,7 @@ internal fun SettingsGeneralContent(
         }
     )
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 收藏到酷狗官方列表（默认关闭；开启后收藏/喜欢写入酷狗账号的喜欢歌单）
     var favoriteToKugouLocal by remember { mutableStateOf(favoriteToKugou) }
@@ -1999,7 +2001,7 @@ internal fun SettingsGeneralContent(
         }
     )
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 收藏的歌曲同步到本地收藏（依赖上方官方收藏开启，关闭时置灰不可点）
     var syncLocalFavoriteLocal by remember { mutableStateOf(favoriteSyncLocal) }
@@ -2016,7 +2018,7 @@ internal fun SettingsGeneralContent(
         enabled = favoriteToKugouLocal
     )
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // ===== 本地收藏数据导出 / 导入（防止卸载丢失本地收藏） =====
     val backupScope = rememberCoroutineScope()
@@ -2118,7 +2120,7 @@ internal fun SettingsGeneralContent(
             }
         }
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
     SettingsChoiceItem(
         title = "导入本地收藏数据",
         subtitle = "选择之前导出的备份文件，可选「合并共存」或「清空替换」",
@@ -2145,7 +2147,7 @@ internal fun SettingsGeneralContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.s))
                     Text(
                         "下一步选择保存位置，建议保存在「下载」目录，卸载重装后仍可导入恢复。",
                         style = MaterialTheme.typography.bodySmall,
@@ -2181,7 +2183,7 @@ internal fun SettingsGeneralContent(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (backup.exportedAt > 0) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Text(
                             "备份时间：${backupTimeFormat.format(java.util.Date(backup.exportedAt))}" +
                                     if (backup.appVersion.isNotBlank()) "（版本 ${backup.appVersion}）" else "",
@@ -2191,10 +2193,10 @@ internal fun SettingsGeneralContent(
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text("选择导入方式", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.s))
                     Surface(
                         onClick = { applyImport(ImportMode.MERGE) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LxRadius.md,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2212,10 +2214,10 @@ internal fun SettingsGeneralContent(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.s))
                     Surface(
                         onClick = { applyImport(ImportMode.REPLACE) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LxRadius.md,
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2251,7 +2253,7 @@ internal fun SettingsGeneralContent(
         )
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
     // ===== 定时自动备份（防丢）=====
     Text(
@@ -2259,7 +2261,7 @@ internal fun SettingsGeneralContent(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     var autoBackupEnabled by remember { mutableStateOf(AutoBackupScheduler.isEnabled(settingsContext)) }
     var autoBackupDays by remember { mutableIntStateOf(AutoBackupScheduler.intervalDays(settingsContext)) }
@@ -2323,7 +2325,7 @@ internal fun SettingsGeneralContent(
     )
 
     if (autoBackupEnabled) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.m))
         SettingsChoiceItem(
             title = "备份周期",
             subtitle = "自动导出本地收藏的时间间隔",
@@ -2332,7 +2334,7 @@ internal fun SettingsGeneralContent(
         )
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
     SettingsChoiceItem(
         title = "立即备份一次",
         subtitle = if (lastBackupTime > 0) {
@@ -2382,7 +2384,7 @@ internal fun SettingsGeneralContent(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = LxRadius.sm,
                             color = if (autoBackupDays == days) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
@@ -2397,7 +2399,7 @@ internal fun SettingsGeneralContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(selected = autoBackupDays == days, onClick = null)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.s))
                                 Text(label, style = MaterialTheme.typography.bodyLarge)
                             }
                         }
@@ -2410,7 +2412,7 @@ internal fun SettingsGeneralContent(
         )
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // UI 缩放（点击打开对话框，应用后立即生效）
     var showUiScaleDialog by remember { mutableStateOf(false) }
@@ -2432,7 +2434,7 @@ internal fun SettingsGeneralContent(
         )
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 底栏高度（仅原生主题生效；点击打开对话框，应用后立即生效）
     var showBottomBarHeightDialog by remember { mutableStateOf(false) }
@@ -2454,7 +2456,7 @@ internal fun SettingsGeneralContent(
         )
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 
     // 暂停后退出播放服务
     var idleShutdownMinutes by remember {
@@ -2504,20 +2506,20 @@ internal fun SettingsProxyContent() {
             detectTapGestures(onLongPress = { showBackendAdvanced = !showBackendAdvanced })
         }
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.l)) {
             Text(
                 text = "当前模式",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xs))
             Text(
                 text = when {
                     bffOverride.isNotBlank() -> "自定义后端"
@@ -2533,7 +2535,7 @@ internal fun SettingsProxyContent() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (showBackendAdvanced) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         backendInput = ""
@@ -2566,7 +2568,7 @@ internal fun SettingsProxyContent() {
                         placeholder = { Text("http://127.0.0.1:8080/") },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.s))
                     Text(
                         text = "仅自建服务时填写；普通用户留空即可，激活后自动使用内置服务。",
                         style = MaterialTheme.typography.bodySmall,
@@ -2607,7 +2609,7 @@ internal fun SettingsProxyContent() {
         )
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
     // --- VIP 账号设置（新版：激活码 + 自动更新） ---
     var vipStatus by remember { mutableStateOf(VipConfigManager.getStatus(context)) }
@@ -2628,14 +2630,14 @@ internal fun SettingsProxyContent() {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
     )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.s))
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LxSpacing.l)) {
             // 状态显示
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -2650,7 +2652,7 @@ internal fun SettingsProxyContent() {
                             }
                         )
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.s))
                 Text(
                     text = if (!onlineConfigured) "此版本未配置在线服务（可导入音源使用）" else vipStatus.message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -2664,7 +2666,7 @@ internal fun SettingsProxyContent() {
 
             // 设备信息
             if (vipStatus.isActivated) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
                 Text(
                     text = "设备ID: ${VipConfigManager.getDeviceId(context)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -2677,7 +2679,7 @@ internal fun SettingsProxyContent() {
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.m))
 
             // 操作按钮
             if (!onlineConfigured) {
@@ -2687,7 +2689,7 @@ internal fun SettingsProxyContent() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 if (!vipStatus.canUseVip) {
                     // 未激活或未绑定：显示激活按钮
                     Button(
@@ -2739,7 +2741,7 @@ internal fun SettingsProxyContent() {
 
             // 自动更新开关
             if (vipStatus.canUseVip) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 var autoUpdate by remember {
                     mutableStateOf(VipConfigManager.isAutoUpdateEnabled(context))
                 }
@@ -2768,7 +2770,7 @@ internal fun SettingsProxyContent() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Text(
                     text = "未激活：搜索/榜单等公开内容可用，播放需导入音源插件或激活。",
                     style = MaterialTheme.typography.bodySmall,
@@ -2791,7 +2793,7 @@ internal fun SettingsProxyContent() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.s))
                     OutlinedTextField(
                         value = activateCodeInput,
                         onValueChange = { activateCodeInput = it; activateError = null },
@@ -2802,7 +2804,7 @@ internal fun SettingsProxyContent() {
                             { Text(activateError!!, color = MaterialTheme.colorScheme.error) }
                         } else null
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xs))
                     Text(
                         "设备ID: ${VipConfigManager.getDeviceId(context)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -2938,7 +2940,7 @@ internal fun SettingsAboutContent() {
     Column {
         // --- 应用信息 Header 徽章卡片 ---
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = LxRadius.lg,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2949,7 +2951,7 @@ internal fun SettingsAboutContent() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LxRadius.xl,
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.size(68.dp)
                 ) {
@@ -2963,7 +2965,7 @@ internal fun SettingsAboutContent() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
 
                 Text(
                     text = "LxMusic",
@@ -2972,7 +2974,7 @@ internal fun SettingsAboutContent() {
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
 
                 Text(
                     text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
@@ -2991,7 +2993,7 @@ internal fun SettingsAboutContent() {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // --- 版本与更新设置 ---
         Text(
@@ -2999,7 +3001,7 @@ internal fun SettingsAboutContent() {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         SettingsGroupCard {
             // 开关：检测到新版本时显示弹窗更新
@@ -3021,14 +3023,14 @@ internal fun SettingsAboutContent() {
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "应用启动时自动检测 GitHub 最新版本并弹窗提示更新",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.m))
                 Switch(
                     checked = autoCheckUpdate,
                     onCheckedChange = {
@@ -3069,7 +3071,7 @@ internal fun SettingsAboutContent() {
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "当前版本：v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall,
@@ -3133,7 +3135,7 @@ internal fun SettingsAboutContent() {
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "群号 778350277 · 分享测试安装包、反馈问题",
                         style = MaterialTheme.typography.bodySmall,
@@ -3175,7 +3177,7 @@ internal fun SettingsAboutContent() {
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "查看所有历史版本发布说明与更新日志",
                         style = MaterialTheme.typography.bodySmall,
@@ -3191,7 +3193,7 @@ internal fun SettingsAboutContent() {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // --- 开源与项目信息 ---
         Text(
@@ -3199,7 +3201,7 @@ internal fun SettingsAboutContent() {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
 
         SettingsGroupCard {
             // 开源仓库
@@ -3224,7 +3226,7 @@ internal fun SettingsAboutContent() {
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = UpdateChecker.REPO_URL,
                         style = MaterialTheme.typography.bodySmall,
@@ -3387,10 +3389,10 @@ internal fun SettingsPlayerStageContent(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
         // ==================== 1. 背景动效与氛围 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "背景动效与氛围",
                 style = MaterialTheme.typography.titleMedium,
@@ -3418,7 +3420,7 @@ internal fun SettingsPlayerStageContent(
                 onPlayerBgEnhanceChange(key == "wallpaper")
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 // 推荐/默认项排第一：频谱律动（原 Mesh 频谱背景）
                 BackgroundPresetCard(
                     title = "频谱律动背景",
@@ -3514,7 +3516,7 @@ internal fun SettingsPlayerStageContent(
                 exit = shrinkVertically() + fadeOut()
             ) {
                 SettingsGroupCard {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(LxSpacing.l)) {
                         Text(
                             text = "封面模糊强度",
                             style = MaterialTheme.typography.bodyLarge,
@@ -3523,7 +3525,7 @@ internal fun SettingsPlayerStageContent(
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("柔和", style = MaterialTheme.typography.bodySmall)
                             Slider(
@@ -3549,7 +3551,7 @@ internal fun SettingsPlayerStageContent(
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("明亮", style = MaterialTheme.typography.bodySmall)
                             Slider(
@@ -3593,10 +3595,10 @@ internal fun SettingsPlayerStageContent(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("透明", style = MaterialTheme.typography.bodySmall)
                             Slider(
@@ -3700,7 +3702,7 @@ internal fun SettingsPlayerStageContent(
         }
 
         // ==================== 2. 黑胶唱片与封面 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "黑胶唱片与封面",
                 style = MaterialTheme.typography.titleMedium,
@@ -3806,7 +3808,7 @@ internal fun SettingsPlayerStageContent(
         }
 
         // ==================== 3. 歌词特效与体验 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "歌词特效与排版",
                 style = MaterialTheme.typography.titleMedium,
@@ -3823,7 +3825,7 @@ internal fun SettingsPlayerStageContent(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "选择当前正在演唱歌词行的动态渲染风格",
                         style = MaterialTheme.typography.bodySmall,
@@ -3887,10 +3889,10 @@ internal fun SettingsPlayerStageContent(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("轻", style = MaterialTheme.typography.bodySmall)
                             Slider(
@@ -3926,7 +3928,7 @@ internal fun SettingsPlayerStageContent(
         }
 
         // ==================== 4. 播放控制与进度条 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "播放控制与进度条",
                 style = MaterialTheme.typography.titleMedium,
@@ -3942,7 +3944,7 @@ internal fun SettingsPlayerStageContent(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                     Text(
                         text = "选择底部播放控制栏与进度条的视觉与交互形态",
                         style = MaterialTheme.typography.bodySmall,
@@ -4074,10 +4076,10 @@ fun SettingsPlaybackContent(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
         // ==================== 1. 播放音质偏好 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "播放音质偏好",
                 style = MaterialTheme.typography.titleMedium,
@@ -4147,7 +4149,7 @@ fun SettingsPlaybackContent(
         }
 
         // ==================== 2. 音频引擎与输出 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "音频引擎与输出",
                 style = MaterialTheme.typography.titleMedium,
@@ -4234,7 +4236,7 @@ fun SettingsPlaybackContent(
                                 fontWeight = FontWeight.SemiBold
                             )
                             if (playbackVolumeBalance != 0f) {
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.s))
                                 Text(
                                     text = "复位",
                                     style = MaterialTheme.typography.labelSmall,
@@ -4248,10 +4250,10 @@ fun SettingsPlaybackContent(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.xs))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         Text("左", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Slider(
@@ -4268,7 +4270,7 @@ fun SettingsPlaybackContent(
         }
 
         // ==================== 3. 播放行为与后台策略 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "播放行为与后台策略",
                 style = MaterialTheme.typography.titleMedium,
@@ -4346,7 +4348,7 @@ fun SettingsPlaybackContent(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.xs))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
@@ -4381,7 +4383,7 @@ fun SettingsPlaybackContent(
                                         )
                                         showIdleDialog = false
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = LxRadius.md,
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
                                 ) {
@@ -4403,7 +4405,7 @@ fun SettingsPlaybackContent(
                                                 showIdleDialog = false
                                             }
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(LxSpacing.s))
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.bodyLarge,
@@ -4423,7 +4425,7 @@ fun SettingsPlaybackContent(
         }
 
         // ==================== 4. 无缝过渡与淡入淡出 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
                 text = "无缝过渡与淡入淡出",
                 style = MaterialTheme.typography.titleMedium,
@@ -4528,7 +4530,7 @@ fun SettingsPlaybackContent(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.s))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),

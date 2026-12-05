@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 首页排序页（设置 → 通用设置 → 首页排序）：
@@ -58,13 +60,13 @@ fun HomeOrderSortPage(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xs))
         Text(
             text = "长按右侧把手拖动调整首页显示顺序，松手自动保存，返回即生效",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.m))
 
         HomeOrderGroup(
             title = "顶部推荐栏",
@@ -74,7 +76,7 @@ fun HomeOrderSortPage(
             settingsPrefs = settingsPrefs
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
 
         HomeOrderGroup(
             title = "下面歌曲推荐",
@@ -144,7 +146,7 @@ private fun HomeOrderGroup(
         state = listState,
         modifier = Modifier.height((ids.size * 64).dp),
         userScrollEnabled = false,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
     ) {
         items(ids, key = { it }) { id ->
             ReorderableItem(
@@ -163,9 +165,9 @@ private fun HomeOrderGroup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .scale(scale)
-                        .shadow(elevation, RoundedCornerShape(12.dp))
+                        .shadow(elevation, LxRadius.md)
                         .longPressDraggableHandle(onDragStarted = {}, onDragStopped = {}),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Row(
@@ -194,7 +196,7 @@ private fun HomeOrderGroup(
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(LxSpacing.m))
                         Text(
                             text = titles[id] ?: id,
                             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),

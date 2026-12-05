@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.lxmusic.R
 import com.example.lxmusic.ui.lyrics.LyricSeekHapticFeedback
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // ==================== 几何路径平滑圆角辅助函数 ====================
 
@@ -202,7 +203,7 @@ fun MinimalistProgressSection(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.xs))
 
         // 时间与格式信息行
         Row(

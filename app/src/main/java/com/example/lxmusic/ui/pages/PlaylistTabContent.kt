@@ -73,6 +73,8 @@ import com.example.lxmusic.data.search.PublicZoneProviders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // 歌单页分类/缓存/滚动状态（离开页面后保持）
 private val playlistTabCategory = mutableStateMapOf<String, String>()
@@ -267,7 +269,7 @@ fun PlaylistTabContent(
                 LazyRow(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                 ) {
                     item {
                         CategoryChip(
@@ -311,7 +313,7 @@ fun PlaylistTabContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(LxSpacing.m))
                     androidx.compose.material3.Button(onClick = { load(1, append = false) }) {
                         Text("重试")
                     }
@@ -321,8 +323,8 @@ fun PlaylistTabContent(
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 180.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
+                    verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
                 ) {
                     items(items, key = { "${it.platform}_${it.id}" }) { playlist ->
                         PlaylistCard(playlist = playlist, onClick = { onOpenPlaylist(playlist) })
@@ -367,7 +369,7 @@ fun PlaylistTabContent(
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         items(kgTagGroups.size) { index ->
                             CategoryChip(
@@ -384,8 +386,8 @@ fun PlaylistTabContent(
                             .fillMaxWidth()
                             .heightIn(max = 440.dp),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
+                        verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         item {
                             CategoryChip(
@@ -418,8 +420,8 @@ fun PlaylistTabContent(
                             .fillMaxWidth()
                             .heightIn(max = 520.dp),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
+                        verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         item {
                             CategoryChip(
@@ -490,7 +492,7 @@ private fun PlaylistCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -551,7 +553,7 @@ private fun PlaylistCard(
                     }
                 }
             }
-            Column(modifier = Modifier.padding(8.dp)) {
+            Column(modifier = Modifier.padding(LxSpacing.s)) {
                 Text(
                     text = playlist.name,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -560,7 +562,7 @@ private fun PlaylistCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xxs))
                 Text(
                     text = if (playlist.trackCount > 0) "${playlist.trackCount} 首" else "歌单",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),

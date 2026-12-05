@@ -54,6 +54,8 @@ import com.example.lxmusic.data.search.KugouYuekuProvider
 import com.example.lxmusic.data.search.PublicPlaylistProviders
 import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.ui.components.PlayingEqBars
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // 乐库选中的语种/风格（离开页面后保持）
 private var yuekuSelectedGenre = KugouYuekuProvider.DEFAULT_GENRE
@@ -143,7 +145,7 @@ fun YuekuTabContent(
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.xl)
         ) {
             itemsIndexed(KugouYuekuProvider.GENRES) { _, item ->
                 val selected = item.key == genreKey
@@ -258,7 +260,7 @@ fun YuekuTabContent(
                     Spacer(modifier = Modifier.weight(1f))
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(LxRadius.sm)
                             .clickable { refreshBatch() }
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -284,7 +286,7 @@ fun YuekuTabContent(
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         itemsIndexed(KugouYuekuProvider.ELECTRONIC_SUB_GENRES) { _, sub ->
                             val selected = sub == subGenre
@@ -333,7 +335,7 @@ fun YuekuTabContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .clickable { refreshSeed++ }
-                                .padding(8.dp)
+                                .padding(LxSpacing.s)
                         )
                     }
                 }
@@ -444,7 +446,7 @@ private fun YuekuSongRow(
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(LxRadius.sm)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {

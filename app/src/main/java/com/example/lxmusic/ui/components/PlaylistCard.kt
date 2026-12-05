@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.lxmusic.UserPlaylistItem
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @Composable
 fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOverride: Int? = null, countLabel: String? = null, modifier: Modifier = Modifier) {
@@ -38,7 +40,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        shape = LxRadius.md,
         color = Color.Transparent
     ) {
         Row(
@@ -50,7 +52,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
             // 歌单封面
             Surface(
                 modifier = Modifier.size(64.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = LxRadius.sm,
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 val imgUrl = playlist.coverUrl
@@ -80,7 +82,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.m))
 
             // 歌单信息
             Column(modifier = Modifier.weight(1f)) {
@@ -92,7 +94,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.xs))
                 Text(
                     text = countLabel ?: "${countOverride ?: playlist.songcount} 首歌曲",
                     style = MaterialTheme.typography.bodySmall,

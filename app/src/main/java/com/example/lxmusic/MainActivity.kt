@@ -322,6 +322,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // ==================== 入口 ====================
 
@@ -667,7 +669,7 @@ private fun HomeEqBars(heights: List<Float>, alpha: Float, tint: Color) {
     Row(
         modifier = Modifier.height(16.dp),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
     ) {
         heights.forEach { h ->
             Box(
@@ -2092,14 +2094,14 @@ fun AppScaffold(
                                         ) {
                                             HomePlayEqIcon(playing = isThisPlaying)
                                         }
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(LxSpacing.s))
                                         Text(
                                             text = modeLabel,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(LxRadius.sm)
                                                 .clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null
@@ -2173,7 +2175,7 @@ fun AppScaffold(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 12.dp, vertical = 4.dp)
-                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .clip(LxRadius.md)
                                                         .background(
                                                             if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                                             else Color.Transparent
@@ -2187,7 +2189,7 @@ fun AppScaffold(
                                                                 if (mode == 0) playOnlineSong(homeAllSongs, 0)
                                                                 else playOnlineSong(homeAllSongs.shuffled(), 0)
                                                             }
-                                                        .padding(12.dp)
+                                                        .padding(LxSpacing.m)
                                                 ) {
                                                     Surface(
                                                         shape = CircleShape,
@@ -2208,7 +2210,7 @@ fun AppScaffold(
                                                             )
                                                         }
                                                     }
-                                                    Spacer(modifier = Modifier.width(12.dp))
+                                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
                                                             text = label,

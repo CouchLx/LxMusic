@@ -160,6 +160,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 歌词时间提前量（毫秒）：LRC 歌词时间戳普遍比实际演唱滞后，
@@ -673,7 +675,7 @@ fun PlayerStage(
                                         tint = if (isFavorite) Color(0xFFE57373) else uiTintVariant
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Box(
                                     modifier = Modifier
                                         .size(24.dp)
@@ -692,7 +694,7 @@ fun PlayerStage(
                                 }
                             }
                             // 信息行 ↔ 进度条间距 26dp（原 40dp，贴近参考图比例）
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(LxSpacing.s))
                             // 进度条：关闭内置边距（modifier 覆盖默认 20dp），与外层容器同边界
                             PlayerProgressSection(
                                 isSeekingState = isSeekingState,
@@ -943,7 +945,7 @@ fun PlayerStage(
                     ) {
                         if (!qualityLabel.isNullOrBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = LxRadius.xs,
                                 color = primaryColor.copy(alpha = 0.15f)
                             ) {
                                 Text(
@@ -973,7 +975,7 @@ fun PlayerStage(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.l))
         }
 
         // ===== 中间卡片翻页区（唯一可变区域） =====
@@ -1089,7 +1091,7 @@ fun PlayerStage(
             uiTintVariant = uiTintVariant,
             playerMinimalistControls = playerMinimalistControls
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.s))
         }
         }
     }
@@ -1669,7 +1671,7 @@ private fun PlayerCoverCard(
                                             cornerRadius = if (isRoundAlbum) 999.dp else 16.dp
                                         )
                                         .clip(
-                                            if (isRoundAlbum) CircleShape else RoundedCornerShape(16.dp)
+                                            if (isRoundAlbum) CircleShape else LxRadius.lg
                                         )
                                         .graphicsLayer { alpha = coverAlpha() },
                                     contentAlignment = Alignment.Center
@@ -1692,7 +1694,7 @@ private fun PlayerCoverCard(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .padding(4.dp)
+                                                .padding(LxSpacing.xs)
                                                 .blur(20.dp)
                                                 .alpha(0.3f)
                                                 .background(Color.Black)
@@ -1727,7 +1729,7 @@ private fun PlayerCoverCard(
         }
 
         if (showLyricPreview) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(LxSpacing.m))
 
         // 歌词预览条（铺满屏幕宽度：突破卡片 24dp 与外层 20dp 的左右 padding，
         // 居左/居右时歌词紧靠屏幕左右边缘；点击翻到歌词卡；无歌词时占位防跳动）
@@ -2047,14 +2049,14 @@ private fun PlayerMenuRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(LxSpacing.xxs))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(LxSpacing.s))
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
@@ -2168,7 +2170,7 @@ private fun PlayerMenuSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
             }
         } else if (subPage == "sleep") {
             // ===== 睡眠定时（未定时=设置视图；定时中=倒计时视图，由 sleepTimer.active 驱动） =====
@@ -2204,7 +2206,7 @@ private fun PlayerMenuSheet(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
 
                 // 三项设置收进同一张卡，用分隔线隔开；数值挪到标题行右侧、与滑杆拉开间距。
                 // 原来是「4dp 间距 + 滑杆后 48dp 值」的紧凑堆叠，观感拥挤。
@@ -2277,7 +2279,7 @@ private fun PlayerMenuSheet(
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                                 listOf("left" to "居左", "center" to "居中", "right" to "居右")
                                     .forEach { (value, label) ->
                                         val selected = lyricAlignment == value
@@ -2313,7 +2315,7 @@ private fun PlayerMenuSheet(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.l))
             }
         }
     }

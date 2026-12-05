@@ -74,6 +74,7 @@ import coil.compose.LocalImageLoader
 import coil.request.ImageRequest
 import com.example.lxmusic.data.SettingsRepository
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * CD 唱片架的 Compose 外壳：顶部搜索/标题/返回、底部喜欢/帮我挑一首/选项。
@@ -281,7 +282,7 @@ internal fun PlaylistRecordShelf(
                 .statusBarsPadding()
                 .padding(horizontal = screenWidth * .04f, vertical = 14.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
         ) {
             ShelfCircle(label = "搜索歌曲", onClick = { searchOpen = true }) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = Color.White)
@@ -370,7 +371,7 @@ internal fun PlaylistRecordShelf(
             onDismissRequest = { optionsOpen = false },
             title = { Text("唱片架") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.xs)) {
                     ShelfSwitchRow(
                         title = "整首试听",
                         summary = "从头播放整首歌曲，关闭后从 35% 处试听片段",

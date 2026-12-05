@@ -59,6 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @Composable
 fun SongContextMenuActions(
@@ -440,7 +442,7 @@ fun SongContextMenuActions(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = LxRadius.md,
                             color = MaterialTheme.colorScheme.surfaceContainer
                         ) {
                             Row(
@@ -471,7 +473,7 @@ fun SongContextMenuActions(
                         showNewLocalDialog = true
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = LxRadius.md,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Row(
@@ -543,7 +545,7 @@ fun SongContextMenuActions(
                     Surface(
                         onClick = { showNewKugouDialog = true },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = LxRadius.md,
                         color = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         Row(
@@ -560,7 +562,7 @@ fun SongContextMenuActions(
                         onClick = { confirmAddToKugou() },
                         enabled = selectedKugouIds.isNotEmpty() && !addingToKugou,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = LxRadius.md
                     ) {
                         Text(if (addingToKugou) "添加中…" else "确认添加（${selectedKugouIds.size}）")
                     }
@@ -588,7 +590,7 @@ fun SongContextMenuActions(
                                             selectedKugouIds = if (selected) selectedKugouIds - pl.listid else selectedKugouIds + pl.listid
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = LxRadius.md,
                                         color = MaterialTheme.colorScheme.surfaceContainer
                                     ) {
                                         Row(
@@ -664,7 +666,7 @@ fun SongContextMenuActions(
             )
         }
     }
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(LxSpacing.m))
 }
 
 /** 酷狗在线歌曲：hash|albumAudioId（本地文件以 / 开头，其他平台带 scheme://） */

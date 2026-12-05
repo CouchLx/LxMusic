@@ -75,6 +75,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 本地自建歌单管理页面（收藏区管理入口）：
@@ -179,7 +181,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                             selectedIds = if (allSelected) emptySet()
                             else userPlaylists.map { it.id }.toSet()
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = LxRadius.sm,
                         color = Color.Transparent
                     ) {
                         Row(
@@ -286,7 +288,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                 ) {
                     items(userPlaylists.size, key = { userPlaylists[it].id }) { idx ->
                         val pl = userPlaylists[idx]
@@ -311,9 +313,9 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .scale(scale)
-                                    .shadow(elevation, RoundedCornerShape(16.dp))
+                                    .shadow(elevation, LxRadius.lg)
                                     .longPressDraggableHandle(onDragStarted = {}, onDragStopped = {}),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = LxRadius.lg,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                                 } else {
@@ -357,7 +359,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                     Box(
                                         modifier = Modifier
                                             .size(48.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(LxRadius.md)
                                             .background(MaterialTheme.colorScheme.primaryContainer),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -441,10 +443,10 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(16.dp)
+                .padding(LxSpacing.l)
         ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = LxRadius.xxl,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -472,7 +474,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                     Button(
                         onClick = { showDeleteConfirm = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = LxRadius.lg
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))

@@ -39,6 +39,7 @@ import com.example.lxmusic.ui.components.PlaylistCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @Composable
 fun PlaylistPage(
@@ -135,7 +136,7 @@ fun PlaylistPage(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
                 ) {
                     items(
                         count = playlists.size,

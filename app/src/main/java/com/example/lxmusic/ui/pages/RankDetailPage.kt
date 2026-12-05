@@ -88,6 +88,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -283,7 +285,7 @@ fun RankDetailPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.m))
                 Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
@@ -314,23 +316,23 @@ fun RankDetailPage(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp)),
+                                    .clip(LxRadius.xxl),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(cardSize)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(LxRadius.xxl)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.l))
                         Text(rank.rankname ?: "排行榜", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(LxSpacing.xs))
                         Text(
                             text = if (totalSongs > 0) "共 $totalSongs 首" else " ",
                             style = MaterialTheme.typography.bodyMedium,
@@ -359,7 +361,7 @@ fun RankDetailPage(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = LxRadius.xxl,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             enabled = !isLoadingAll
                         ) {
@@ -419,13 +421,13 @@ fun RankDetailPage(
                                     val painter = rememberAsyncImagePainter(
                                         model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build()
                                     )
-                                    Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column {
                                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -440,7 +442,7 @@ fun RankDetailPage(
                 }
                 if (isLoadingMore) {
                     item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(LxSpacing.l), contentAlignment = Alignment.Center) {
                             IOLoadingIndicator(Modifier.size(24.dp))
                         }
                     }
@@ -529,7 +531,7 @@ fun RankSongCard(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LxRadius.sm)
             ) {
                 val coverUrl = song.albumArtUri
                 // 本地歌曲无封面时回退到音频文件本身（Coil 自动提取内嵌封面），与本地音乐列表一致
@@ -582,7 +584,7 @@ fun RankSongCard(
                             Row(
                                 modifier = Modifier.height(20.dp),
                                 verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                             ) {
                                 listOf(bar1, bar2, bar3).forEach { h ->
                                     Box(
@@ -605,7 +607,7 @@ fun RankSongCard(
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.m))
             // 歌曲信息
             Column(modifier = Modifier.weight(1f)) {
                 Text(

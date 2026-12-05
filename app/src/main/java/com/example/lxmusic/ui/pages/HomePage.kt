@@ -127,6 +127,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 // 首页各区块翻页状态（内存级，退出应用后重置）
 private val homePagerStates = mutableMapOf<String, Int>()
@@ -386,10 +388,10 @@ fun HomePage(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LxRadius.sm)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(LxSpacing.m))
             Column {
                 Box(
                     modifier = Modifier
@@ -398,7 +400,7 @@ fun HomePage(
                         .clip(RoundedCornerShape(7.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(LxSpacing.s))
                 Box(
                     modifier = Modifier
                         .width(90.dp)
@@ -615,7 +617,7 @@ fun HomePage(
                                             }
                                         }
 
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(LxSpacing.m))
 
                                         // 中间信息列：歌名 + 标签；歌手名
                                         Column(modifier = Modifier.weight(1f)) {
@@ -691,13 +693,13 @@ fun HomePage(
                                                             .size(200)
                                                             .build()
                                                     )
-                                                    Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                                 } else {
-                                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                                         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                 }
-                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Spacer(modifier = Modifier.width(LxSpacing.m))
                                                 Column {
                                                     Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -837,13 +839,13 @@ fun HomePage(
                                                                 .size(200)
                                                                 .build()
                                                         )
-                                                        Image(painter, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                                        Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                                     } else {
-                                                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                                                             Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         }
                                                     }
-                                                    Spacer(modifier = Modifier.width(12.dp))
+                                                    Spacer(modifier = Modifier.width(LxSpacing.m))
                                                     Column {
                                                         Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                         Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1565,7 +1567,7 @@ fun HomePage(
                     state = recommendListState,
                     flingBehavior = snapFlingBehavior,
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.m),
                     modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)
                 ) {
                     items(
@@ -1611,7 +1613,7 @@ fun HomePage(
                                 Box(
                                     modifier = Modifier
                                         .size(68.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(LxRadius.md)
                                         .background(Color.Black.copy(alpha = 0.2f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1664,7 +1666,7 @@ fun HomePage(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(LxSpacing.xxs))
                                     Text(
                                         text = card.subtitle,
                                         style = MaterialTheme.typography.bodySmall.copy(

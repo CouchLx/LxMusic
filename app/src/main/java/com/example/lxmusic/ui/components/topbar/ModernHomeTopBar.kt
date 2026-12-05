@@ -86,6 +86,8 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
+import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.theme.LxSpacing
 
 /**
  * 现代主题专属首页悬浮顶栏（灵动双胶囊 + 100% 透明通透底栏）：
@@ -240,7 +242,7 @@ fun ModernHomeTopBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(LxRadius.md)
                         .background(
                             if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                             else Color.Transparent
@@ -249,7 +251,7 @@ fun ModernHomeTopBar(
                             onModeChange(mode)
                             showModeSheet = false
                         }
-                        .padding(12.dp)
+                        .padding(LxSpacing.m)
                 ) {
                     Surface(
                         shape = CircleShape,
@@ -270,7 +272,7 @@ fun ModernHomeTopBar(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(LxSpacing.m))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = label,
@@ -479,7 +481,7 @@ private fun ModernPlayModeCapsule(
                 fontWeight = FontWeight.Bold,
                 color = capsuleAccent,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LxRadius.sm)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -803,7 +805,7 @@ private fun ModernPlayEqIcon(
         )
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(LxSpacing.xxs),
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.size(width = 14.dp, height = 14.dp)
         ) {

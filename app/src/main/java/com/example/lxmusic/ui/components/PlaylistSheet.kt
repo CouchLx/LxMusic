@@ -58,6 +58,7 @@ import com.example.lxmusic.util.SongDurationCache
 import com.example.lxmusic.util.formatDuration
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.example.lxmusic.ui.theme.LxRadius
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -192,7 +193,7 @@ fun PlaylistSheet(
                 Surface(
                     onClick = onOpenShelf,
                     enabled = songs.isNotEmpty() && !deleteMode,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = LxRadius.lg,
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -316,7 +317,7 @@ fun PlaylistSheet(
                                         if (orig >= 0) onSongClick(orig)
                                     } else Modifier
                                 ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = LxRadius.md,
                             color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer
                                    else MaterialTheme.colorScheme.surfaceContainerLowest,
                             tonalElevation = itemElevation
