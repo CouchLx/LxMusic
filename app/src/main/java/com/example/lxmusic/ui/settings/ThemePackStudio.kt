@@ -1,6 +1,7 @@
 package com.example.lxmusic.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.ui.design.LxCoverStyle
@@ -408,21 +410,16 @@ private fun ColorGroup(
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 lxColorPresets.forEach { preset ->
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Oklch.toColor(preset.lightness, preset.chroma, preset.hue))
-                            .then(
-                                if (kotlin.math.abs(hue - preset.hue) < 4f && kotlin.math.abs(chroma - preset.chroma) < 0.01f) {
-                                    Modifier.padding(3.dp)
-                                } else Modifier,
-                            )
-                            .clickable {
-                                onHue(preset.hue)
-                                onChroma(preset.chroma)
-                            },
-                    )
+                    ColorDot(
+                        color = Oklch.toColor(preset.lightness, preset.chroma, preset.hue),
+                        selected = kotlin.math.abs(hue - preset.hue) < 4f &&
+                            kotlin.math.abs(chroma - preset.chroma) < 0.01f,
+                        accent = accent,
+                        size = 30.dp,
+                    ) {
+                        onHue(preset.hue)
+                        onChroma(preset.chroma)
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -435,19 +432,42 @@ private fun ColorGroup(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
                 chromaSteps.forEach { c ->
-                    val selected = kotlin.math.abs(chroma - c) < 0.012f
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .then(if (selected) Modifier.padding(3.dp) else Modifier)
-                            .background(Oklch.toColor(0.52f, c, hue))
-                            .clickable { onChroma(c) },
-                    )
+                    ColorDot(
+                        color = Oklch.toColor(0.52f, c, hue),
+                        selected = kotlin.math.abs(chroma - c) < 0.012f,
+                        accent = accent,
+                        size = 26.dp,
+                    ) { onChroma(c) }
                 }
             }
         }
     }
+}
+
+/**
+ * 取色圆点。
+ *
+ * 选中态 = 2dp 主色描边环 + 4dp 留白 + 内圈实色。
+ * 之前是「clip(CircleShape) → padding → background」，padding 之后没有再 clip，
+ * 于是选中项的内圈被画成方块（工坊里那个"选中的变正方形"）。
+ */
+@Composable
+private fun ColorDot(
+    color: Color,
+    selected: Boolean,
+    accent: Color,
+    size: Dp = 26.dp,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .then(if (selected) Modifier.border(2.dp, accent, CircleShape) else Modifier)
+            .padding(if (selected) 4.dp else 0.dp)
+            .clip(CircleShape)
+            .background(color)
+            .clickable(onClick = onClick),
+    )
 }
 
 @Composable
