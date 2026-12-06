@@ -78,7 +78,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.lxmusic.ui.components.AccountPlatformSwitcher
 import com.example.lxmusic.ui.components.IOLoadingIndicator
-import com.example.lxmusic.ui.design.LocalLxModernChrome
+import com.example.lxmusic.ui.theme.LocalLxChrome
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.R
 import androidx.compose.ui.res.stringResource
@@ -506,7 +506,7 @@ fun MinePage(
         Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // 功能按钮
-        val quickCardShape = if (LocalLxModernChrome.current) LxTheme.shapes.card else LxRadius.lg
+        val quickCardShape = if (LocalLxChrome.current.modernSkin) LxTheme.shapes.card else LxRadius.lg
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -945,7 +945,7 @@ fun FunctionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val modern = LocalLxModernChrome.current
+    val modern = LocalLxChrome.current.modernSkin
     val shape = if (modern) LxTheme.shapes.item else LxRadius.md
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -994,7 +994,7 @@ private fun AccountCard(
     // 卡片右侧的附加控件（目前放平台切换：账号身份的一部分，比顶栏更自然）
     trailing: @Composable (() -> Unit)? = null
 ) {
-    val modernChrome = LocalLxModernChrome.current
+    val modernChrome = LocalLxChrome.current.modernSkin
     val accountCardShape = if (modernChrome) LxTheme.shapes.card else LxRadius.lg
     val avatarShape = if (modernChrome) LxTheme.shapes.item else LxRadius.md
     Surface(

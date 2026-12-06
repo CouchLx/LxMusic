@@ -525,7 +525,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
-                        com.example.lxmusic.ui.design.LocalLxModernChrome provides isModernThemeActive,
                     ) {
                         HapticsProvider(enabled = hapticEnabled) {
                             AppScaffold(
@@ -1586,8 +1585,23 @@ fun AppScaffold(
     // 添加到下一首播放
     fun addToQueueNext(song: SongInfo) = playerViewModel.addToQueueNext(song)
 
+    // ===== 外壳模型（M1）：把"两套皮肤"的四个开关收成一份数据 =====
+    // 页面/组件一律读 LocalLxChrome.current，不要再自己拼 theme_mode + floatingBottomBar。
+    val lxChrome = com.example.lxmusic.ui.theme.resolveLxChrome(
+        themeMode = settingsRepository.themeMode,
+        floatingBottomBar = floatingBottomBar,
+        liquidGlassEnabled = liquidGlass,
+        blurNavBar = blurNavBar,
+        hasWallpaper = backgroundImageUri != null,
+        barOpacity = if (floatingBottomBar) floatingBarOpacity else navBarOpacity,
+        barHeightScale = bottomBarHeightScale,
+    )
+
     // 共享封面飞行的状态挂到整棵树上（迷你条 = 源，播放页封面 = 目标）
-    CompositionLocalProvider(LocalSharedCoverFlight provides coverFlight) {
+    CompositionLocalProvider(
+        LocalSharedCoverFlight provides coverFlight,
+        com.example.lxmusic.ui.theme.LocalLxChrome provides lxChrome,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1597,7 +1611,8 @@ fun AppScaffold(
         // 背景图片（铺满整个屏幕，包括标题栏区域，始终显示）。
         // 现代主题 + 壁纸时，这一层同时作为顶栏磨砂的采样源：
         // 必须自带不透明基座，否则顶栏渐隐段会透出下层同一张壁纸，出现"重影"。
-        val captureTopBarHaze = settingsRepository.themeMode == "modern" && backgroundImageUri != null
+        // 读外壳模型而不是主题开关（等价；M3 会改成由 material/backdrop 决定）
+        val captureTopBarHaze = lxChrome.modernSkin && lxChrome.backdrop == com.example.lxmusic.ui.theme.LxBackdrop.Wallpaper
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2309,7 +2324,7 @@ fun AppScaffold(
                 }
             }
 
-            val isModernTheme = settingsRepository.themeMode == "modern"
+            val isModernTheme = lxChrome.modernSkin
             val layoutDirection = LocalLayoutDirection.current
             // 有背景图时：顶栏不做任何底色遮罩，直接对内容层做「歌词同款」DstIn 渐隐
             // （顶部+底部），渐隐后露出壁纸，与播放器歌词边缘渐隐露背景一致，不会发白。
@@ -3478,12 +3493,9 @@ fun AppScaffold(
             followThemeColor = followThemeColor,
             playerBarOpacity = playerBarOpacity,
             playerBarWhiteBlend = playerBarWhiteBlend,
-            // 液态/毛玻璃按「是否悬浮底栏」这套布局来分，而不是 theme_mode：
-            // theme_mode 和悬浮底栏是两个独立开关，用户只开悬浮底栏时
-            // theme_mode 仍是 dynamic → 原来会落到毛玻璃分支，二级页面的胶囊就变成毛玻璃。
-            // 悬浮布局（现代化观感）→ 液态玻璃；原生贴底布局 → 毛玻璃（历史降级）。
-            liquidGlass = liquidGlass && floatingBottomBar,
-            frostedGlass = liquidGlass && !floatingBottomBar,
+            // 液态/毛玻璃由外壳模型的 material 统一决定（M1 等价映射，见 resolveLxChrome）
+            liquidGlass = lxChrome.material == com.example.lxmusic.ui.theme.LxMaterial.Liquid,
+            frostedGlass = lxChrome.material == com.example.lxmusic.ui.theme.LxMaterial.Frosted,
             hasCustomWallpaper = backgroundImageUri != null,
             backdrop = glassBackdrop,
             // 不再淡出：收起态下播放条就是页面的“收起形态”，展开时被页面盖住、
@@ -3936,7 +3948,10 @@ fun AppScaffold(
 
         // 纯色主题（无壁纸）：底栏下方铺一层背景色渐变，滚动内容从底栏下柔和淡出。
         // 有壁纸时保持原来的玻璃观感，不加这层遮罩（两种状态互不影响）
-        if (backgroundImageUri == null && floatingBottomBar && showNavBar && !showPlayerPage) {
+        if (lxChrome.backdrop == com.example.lxmusic.ui.theme.LxBackdrop.Flat &&
+            lxChrome.style == com.example.lxmusic.ui.theme.LxChromeStyle.Float &&
+            showNavBar && !showPlayerPage
+        ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

@@ -327,11 +327,6 @@ private fun Color.luminance(): Float {
 
     return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
 }
-/**
- * 是否处于「现代化主题」：设置页等外壳据此切换卡片材质
- * （原生主题保持 M3 的灰卡，现代化主题用白卡 + 大圆角 + 轻阴影）。
- */
-val LocalLxModernChrome: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
 // ---------------------------------------------------------------------------
 // 组件形态（主题包可覆盖的"结构性"选项）
 // ---------------------------------------------------------------------------

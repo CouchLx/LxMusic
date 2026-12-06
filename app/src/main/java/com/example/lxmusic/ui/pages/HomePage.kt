@@ -1577,7 +1577,7 @@ fun HomePage(
                         val card = orderedCards[index]
                         val isThisCardPlaying = isPlaying && card.songs.any { it.filePath == currentPlayingPath }
                         // 现代化主题：圆角跟随主题包的 cornerScale；原生主题保持 22dp 不变
-                        val gradientCardShape = if (com.example.lxmusic.ui.design.LocalLxModernChrome.current) {
+                        val gradientCardShape = if (com.example.lxmusic.ui.theme.LocalLxChrome.current.modernSkin) {
                             com.example.lxmusic.ui.design.LxTheme.shapes.container
                         } else {
                             RoundedCornerShape(22.dp)

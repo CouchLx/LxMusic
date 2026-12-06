@@ -211,7 +211,7 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val modernChrome = com.example.lxmusic.ui.design.LocalLxModernChrome.current
+    val modernChrome = com.example.lxmusic.ui.theme.LocalLxChrome.current.modernSkin
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(if (modernChrome) 24.dp else 20.dp),
@@ -704,7 +704,8 @@ fun SettingsPage(
                             "light" -> "浅色"
                             else -> "跟随系统"
                         }
-                        val appearanceThemeText = if (settingsPrefs.getString("theme_mode", "modern") == "modern") "现代化" else "原生"
+                        val appearanceThemeText =
+                            if (com.example.lxmusic.ui.theme.LocalLxChrome.current.modernSkin) "现代化" else "原生"
                         val appearanceBadge = "$appearanceModeText · $appearanceThemeText"
 
                         val playerStageBadge = when {
