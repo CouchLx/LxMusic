@@ -9,9 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,18 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material3.AlertDialog
@@ -64,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -78,7 +70,6 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.lxmusic.ui.components.AccountPlatformSwitcher
 import com.example.lxmusic.ui.components.IOLoadingIndicator
-import com.example.lxmusic.ui.theme.LocalLxChrome
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.R
 import androidx.compose.ui.res.stringResource
@@ -89,11 +80,9 @@ import com.example.lxmusic.NeteaseAuth
 import com.example.lxmusic.ui.components.PlaylistCard
 import com.example.lxmusic.UserPlaylistEntity
 import com.example.lxmusic.UserPlaylistItem
-import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.ui.components.PlaylistCard
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -506,7 +495,8 @@ fun MinePage(
         Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // 功能按钮
-        val quickCardShape = if (LocalLxChrome.current.modernSkin) LxTheme.shapes.card else LxRadius.lg
+        // 两套皮肤下取值本来就相同（16dp），交给主题包的 cornerScale 统一缩放
+        val quickCardShape = LxTheme.shapes.card
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -945,8 +935,8 @@ fun FunctionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val modern = LocalLxChrome.current.modernSkin
-    val shape = if (modern) LxTheme.shapes.item else LxRadius.md
+    // 两套皮肤下取值本来就相同（12dp）
+    val shape = LxTheme.shapes.item
     Surface(
         modifier = modifier.fillMaxHeight(),
         shape = shape,
@@ -994,9 +984,9 @@ private fun AccountCard(
     // 卡片右侧的附加控件（目前放平台切换：账号身份的一部分，比顶栏更自然）
     trailing: @Composable (() -> Unit)? = null
 ) {
-    val modernChrome = LocalLxChrome.current.modernSkin
-    val accountCardShape = if (modernChrome) LxTheme.shapes.card else LxRadius.lg
-    val avatarShape = if (modernChrome) LxTheme.shapes.item else LxRadius.md
+    // 两套皮肤下取值本来就相同（卡片 16dp / 元素 12dp）
+    val accountCardShape = LxTheme.shapes.card
+    val avatarShape = LxTheme.shapes.item
     Surface(
         modifier = modifier
             .fillMaxWidth()

@@ -69,9 +69,11 @@ internal fun SettingsSwitchItem(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true
 ) {
+    // 单块底色/圆角由外壳 token 提供：现代化=白卡 16dp，原生=主题色块 12dp
+    val chromeTokens = com.example.lxmusic.ui.theme.lxChromeTokens()
     Surface(
-        shape = LxRadius.md,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = chromeTokens.itemShape,
+        color = chromeTokens.itemColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -109,10 +111,11 @@ internal fun SettingsChoiceItem(
     currentLabel: String,
     onClick: () -> Unit
 ) {
+    val chromeTokens = com.example.lxmusic.ui.theme.lxChromeTokens()
     Surface(
         onClick = onClick,
-        shape = LxRadius.md,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = chromeTokens.itemShape,
+        color = chromeTokens.itemColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

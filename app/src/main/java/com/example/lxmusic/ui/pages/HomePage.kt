@@ -43,18 +43,11 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CalendarToday
 import android.content.SharedPreferences
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -62,12 +55,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,7 +79,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -113,13 +103,11 @@ import com.example.lxmusic.fetchIpZoneBatch
 import com.example.lxmusic.ui.components.SongContextMenuActions
 import com.example.lxmusic.TopCardSong
 import com.example.lxmusic.model.SongInfo
-import com.example.lxmusic.CollectedSongEntity
 import com.example.lxmusic.MusicDatabase
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -1576,12 +1564,8 @@ fun HomePage(
                     ) { index ->
                         val card = orderedCards[index]
                         val isThisCardPlaying = isPlaying && card.songs.any { it.filePath == currentPlayingPath }
-                        // 现代化主题：圆角跟随主题包的 cornerScale；原生主题保持 22dp 不变
-                        val gradientCardShape = if (com.example.lxmusic.ui.theme.LocalLxChrome.current.modernSkin) {
-                            com.example.lxmusic.ui.design.LxTheme.shapes.container
-                        } else {
-                            RoundedCornerShape(22.dp)
-                        }
+                        // 圆角由外壳 token 提供（现代化：跟随主题包 cornerScale 的 20dp；原生：22dp）
+                        val gradientCardShape = com.example.lxmusic.ui.theme.lxChromeTokens().heroShape
 
                         Box(
                             modifier = Modifier

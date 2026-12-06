@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,22 +42,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Group
@@ -79,18 +72,13 @@ import androidx.compose.material.icons.filled.WaterDrop
 import com.example.lxmusic.ui.components.AppUpdateDialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -117,22 +105,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import coil.compose.rememberAsyncImagePainter
 import com.example.lxmusic.BuildConfig
 import com.example.lxmusic.KuGouApi
-import com.example.lxmusic.NeteaseApi
 import com.example.lxmusic.UpdateChecker
 import com.example.lxmusic.UpdateInfo
 import com.example.lxmusic.VipConfigManager
@@ -211,16 +193,12 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val modernChrome = com.example.lxmusic.ui.theme.LocalLxChrome.current.modernSkin
-    val scheme = MaterialTheme.colorScheme
+    // 分组卡片材质由外壳 token 统一提供（现代化：白卡/24dp/2dp 阴影；原生：着色块/20dp/无阴影）
+    val chromeTokens = com.example.lxmusic.ui.theme.lxChromeTokens()
     Surface(
-        shape = RoundedCornerShape(if (modernChrome) 24.dp else 20.dp),
-        color = when {
-            !modernChrome -> scheme.surfaceContainerHigh
-            scheme.background.luminance() < 0.5f -> scheme.surfaceContainerLow
-            else -> Color.White
-        },
-        shadowElevation = if (modernChrome) 2.dp else 0.dp,
+        shape = chromeTokens.groupShape,
+        color = chromeTokens.groupColor,
+        shadowElevation = chromeTokens.groupElevation,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -1789,7 +1767,7 @@ internal fun SettingsAppearanceContent(
         if (showStyleDialog) {
             AlertDialog(
                 onDismissRequest = { showStyleDialog = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -1895,10 +1873,11 @@ internal fun SettingsGeneralContent(
     )
     Spacer(modifier = Modifier.height(LxSpacing.s))
 
+    val chromeTokens = com.example.lxmusic.ui.theme.lxChromeTokens()
     Surface(
         onClick = onOpenHomeOrder,
-        shape = LxRadius.md,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = chromeTokens.itemShape,
+        color = chromeTokens.itemColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -2137,7 +2116,7 @@ internal fun SettingsGeneralContent(
     exportConfirmStats?.let { stats ->
         AlertDialog(
             onDismissRequest = { exportConfirmStats = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("导出本地收藏数据") },
             text = {
                 Column {
@@ -2173,7 +2152,7 @@ internal fun SettingsGeneralContent(
     importPreview?.let { backup ->
         AlertDialog(
             onDismissRequest = { importPreview = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("导入本地收藏数据") },
             text = {
                 Column {
@@ -2247,7 +2226,7 @@ internal fun SettingsGeneralContent(
     if (importApplying) {
         AlertDialog(
             onDismissRequest = {},
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("正在导入") },
             text = { Text("正在写入本地收藏数据，请稍候…") },
             confirmButton = {}
@@ -2369,7 +2348,7 @@ internal fun SettingsGeneralContent(
     if (showBackupIntervalDialog) {
         AlertDialog(
             onDismissRequest = { showBackupIntervalDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("自动备份周期") },
             text = {
                 Column {
@@ -2437,14 +2416,19 @@ internal fun SettingsGeneralContent(
 
     Spacer(modifier = Modifier.height(LxSpacing.m))
 
-    // 底栏高度（仅原生主题生效；点击打开对话框，应用后立即生效）
+    // 底栏高度：只有「贴底」形态需要（原生皮肤）。现代化皮肤的悬浮胶囊尺寸固定，
+    // 所以这一项在现代化皮肤下直接不显示，避免"调了没反应"的困惑。
     var showBottomBarHeightDialog by remember { mutableStateOf(false) }
-    SettingsChoiceItem(
-        title = "底栏高度",
-        subtitle = "调整底部导航栏高度（原生主题），播放条自动贴紧",
-        currentLabel = "${(bottomBarHeightScale * 100).toInt()}%",
-        onClick = { showBottomBarHeightDialog = true }
-    )
+    if (com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+        com.example.lxmusic.ui.theme.LxSkin.Native
+    ) {
+        SettingsChoiceItem(
+            title = "底栏高度",
+            subtitle = "调整底部导航栏高度，播放条自动贴紧",
+            currentLabel = "${(bottomBarHeightScale * 100).toInt()}%",
+            onClick = { showBottomBarHeightDialog = true }
+        )
+    }
     if (showBottomBarHeightDialog) {
         BottomBarHeightDialog(
             currentScale = bottomBarHeightScale,
@@ -2558,7 +2542,7 @@ internal fun SettingsProxyContent() {
     if (showBackendDialog) {
         AlertDialog(
             onDismissRequest = { showBackendDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("自定义后端地址") },
             text = {
                 Column {
@@ -2785,7 +2769,7 @@ internal fun SettingsProxyContent() {
     if (showActivateDialog) {
         AlertDialog(
             onDismissRequest = { showActivateDialog = false; activateError = null },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("激活 VIP 服务") },
             text = {
                 Column {
@@ -2876,7 +2860,7 @@ internal fun SettingsProxyContent() {
     if (showLoginHint) {
         AlertDialog(
             onDismissRequest = { showLoginHint = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("激活成功") },
             text = {
                 Text(
@@ -2900,7 +2884,7 @@ internal fun SettingsProxyContent() {
     if (showUnbindDialog) {
         AlertDialog(
             onDismissRequest = { showUnbindDialog = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("确认解绑") },
             text = { Text("解绑后该设备将无法使用 VIP 功能，需要重新激活。确定要解绑吗？") },
             confirmButton = {
