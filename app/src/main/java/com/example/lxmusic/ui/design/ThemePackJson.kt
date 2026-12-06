@@ -26,7 +26,7 @@ class ThemePackException(message: String) : IllegalArgumentException(message)
 
 object ThemePackJson {
 
-    private val topKeys = setOf("schema", "id", "name", "description", "palette", "shapes", "material", "components", "author", "version")
+    private val topKeys = setOf("schema", "id", "name", "description", "palette", "shapes", "material", "components", "author", "version", "skin")
     private val paletteKeys = setOf("seed")
     private val shapesKeys = setOf("cornerScale")
     private val componentKeys = setOf("coverStyle", "tagStyle")
@@ -100,6 +100,13 @@ object ThemePackJson {
             else -> throw ThemePackException("components.tagStyle 只能是 text / pill / badge")
         }
 
+        val skin = when (root.optString("skin", "auto")) {
+            "auto" -> PackSkin.Follow
+            "modern" -> PackSkin.Modern
+            "native" -> PackSkin.Native
+            else -> throw ThemePackException("skin 只能是 auto / modern / native")
+        }
+
         return ThemePack(
             id = id,
             name = name,
@@ -109,6 +116,7 @@ object ThemePackJson {
             material = material,
             coverStyle = coverStyle,
             tagStyle = tagStyle,
+            skin = skin,
         )
     }
 
@@ -125,6 +133,16 @@ object ThemePackJson {
             PackMaterial.Paper -> "paper"
             PackMaterial.Flat -> "flat"
         })
+        if (pack.skin != PackSkin.Follow) {
+            root.put(
+                "skin",
+                when (pack.skin) {
+                    PackSkin.Modern -> "modern"
+                    PackSkin.Native -> "native"
+                    PackSkin.Follow -> "auto"
+                },
+            )
+        }
         if (pack.coverStyle != LxCoverStyle.Default || pack.tagStyle != LxTagStyle.Default) {
             val components = JSONObject()
             if (pack.coverStyle != LxCoverStyle.Default) {

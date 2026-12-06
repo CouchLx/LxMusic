@@ -86,6 +86,7 @@ internal fun ThemePackStudio(
     var material by remember { mutableStateOf(initial?.material ?: PackMaterial.Glass) }
     var coverStyle by remember { mutableStateOf(initial?.coverStyle ?: LxCoverStyle.Rounded) }
     var tagStyle by remember { mutableStateOf(initial?.tagStyle ?: LxTagStyle.Pill) }
+    var packSkin by remember { mutableStateOf(initial?.skin ?: com.example.lxmusic.ui.design.PackSkin.Follow) }
     var previewPage by remember { mutableIntStateOf(0) }
     var previewDark by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -110,11 +111,12 @@ internal fun ThemePackStudio(
         material = material,
         coverStyle = coverStyle,
         tagStyle = tagStyle,
+        skin = packSkin,
     )
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val groups = listOf("基本信息", "颜色", "材质", "形状", "组件")
+    val groups = listOf("基本信息", "皮肤", "颜色", "材质", "形状", "组件")
     // 滚动时让 chip 跟着高亮当前分组（和 dsh-Go 一致）
     LaunchedEffect(listState.firstVisibleItemIndex) {
         selectedGroup = listState.firstVisibleItemIndex.coerceIn(0, groups.lastIndex)
@@ -218,6 +220,34 @@ internal fun ThemePackStudio(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item { BasicsGroup(name, description, { name = it }, { description = it }, draft.id) }
+            item {
+                SectionGroup("皮肤套餐") {
+                    Column {
+                        SegmentedRow(
+                            options = listOf(
+                                "跟随当前" to com.example.lxmusic.ui.design.PackSkin.Follow,
+                                "现代化" to com.example.lxmusic.ui.design.PackSkin.Modern,
+                                "原生" to com.example.lxmusic.ui.design.PackSkin.Native,
+                            ),
+                            selected = packSkin,
+                            accent = accent,
+                        ) { packSkin = it }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = when (packSkin) {
+                                com.example.lxmusic.ui.design.PackSkin.Modern ->
+                                    "启用后：白卡 + 悬浮胶囊 + 顶栏磨砂。配色 / 圆角 / 材质 / 组件形态都会生效。"
+                                com.example.lxmusic.ui.design.PackSkin.Native ->
+                                    "启用后：贴底底栏 + 主题色块。原生皮肤用系统配色，下面的配色 / 圆角 / 材质 / 组件形态不会生效。"
+                                com.example.lxmusic.ui.design.PackSkin.Follow ->
+                                    "不改你当前的皮肤选择。注意：配色 / 圆角 / 材质只在现代化皮肤下生效。"
+                            },
+                            style = LxTheme.type.meta,
+                            color = colors.textTertiary,
+                        )
+                    }
+                }
+            }
             item { ColorGroup(hue, chroma, accent, { hue = it }, { c -> chroma = c }) }
             item {
                 SectionGroup("材质") {

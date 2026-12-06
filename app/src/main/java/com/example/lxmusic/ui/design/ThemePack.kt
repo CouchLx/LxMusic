@@ -27,7 +27,24 @@ data class ThemePack(
     val coverStyle: LxCoverStyle = LxCoverStyle.Default,
     /** 推荐标签样式；Default = 现有样式 */
     val tagStyle: LxTagStyle = LxTagStyle.Default,
+    /**
+     * 皮肤套餐：Follow = 不改用户当前选择；Modern/Native = 启用该包时一并切换皮肤。
+     *
+     * 为什么放在包里：配色/圆角/材质这三项**只在现代化皮肤下生效**，
+     * 之前包不带皮肤信息，用户在原生皮肤下改工坊完全看不到变化。
+     */
+    val skin: PackSkin = PackSkin.Follow,
 )
+
+/** 主题包自带的皮肤选择。 */
+enum class PackSkin(val label: String) {
+    /** 跟随用户当前的皮肤设置 */
+    Follow("跟随当前"),
+    /** 现代化：白卡 + 悬浮胶囊 + 顶栏磨砂 */
+    Modern("现代化"),
+    /** 原生：着色块 + 贴底底栏（包里的配色/圆角/材质不生效） */
+    Native("原生"),
+}
 
 enum class PackMaterial(val label: String) {
     Glass("玻璃"),

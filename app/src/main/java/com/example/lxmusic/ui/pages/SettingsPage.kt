@@ -1119,7 +1119,15 @@ internal fun SettingsAppearanceContent(
     onBackgroundImageChange: (String?) -> Unit = {},
     onRegisterPickAction: (((() -> Unit) -> Unit))? = null
 ) {
-    var themeMode by remember { mutableStateOf(settingsPrefs.getString("theme_mode", "modern") ?: "modern") }
+    // 主题风格：以 SettingsRepository 为唯一来源（主题包可能整套切换皮肤），
+    // 本地只是跟随镜像 —— 否则从工坊里切了皮肤，这里两个 chip 还是旧值。
+    val chromeSkin = com.example.lxmusic.ui.theme.LocalLxChrome.current.skin
+    var themeMode by remember {
+        mutableStateOf(if (chromeSkin == com.example.lxmusic.ui.theme.LxSkin.Modern) "modern" else "dynamic")
+    }
+    LaunchedEffect(chromeSkin) {
+        themeMode = if (chromeSkin == com.example.lxmusic.ui.theme.LxSkin.Modern) "modern" else "dynamic"
+    }
 
     // 自定义色板（存 prefs，逗号分隔）
     var customPalette by remember {

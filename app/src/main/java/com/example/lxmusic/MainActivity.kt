@@ -1072,6 +1072,11 @@ fun AppScaffold(
     var blurNavBar by remember { mutableStateOf(settingsRepository.blurNavBar) }
     // 默认关闭悬浮底栏（原生主题下使用传统导航栏）
     var floatingBottomBar by remember { mutableStateOf(settingsRepository.floatingBottomBar) }
+    // 主题包可以整套切换皮肤（现代化 ⇄ 原生），会改写仓库里的这两项。
+    // 这两个本地状态是"快照"，不加同步的话切换要重启才可见。
+    LaunchedEffect(settingsRepository.floatingBottomBar) {
+        floatingBottomBar = settingsRepository.floatingBottomBar
+    }
     var navBarOpacity by remember { mutableFloatStateOf(settingsRepository.navBarOpacity) }
     var playerBarOpacity by remember { mutableFloatStateOf(settingsRepository.playerBarOpacity) }
     var followThemeColor by remember { mutableStateOf(settingsRepository.followThemeColor) }
@@ -1100,6 +1105,9 @@ fun AppScaffold(
     // 液态玻璃设置
     val liquidGlassSettings = remember { LiquidGlassSettings(context) }
     var liquidGlass by remember { mutableStateOf(liquidGlassSettings._enabled) }
+    LaunchedEffect(settingsRepository.liquidGlass) {
+        liquidGlass = settingsRepository.liquidGlass
+    }
     
     var playerBgOpacity by remember { mutableFloatStateOf(settingsRepository.playerBgOpacity) }
     var playerBlur by remember { mutableStateOf(settingsRepository.playerBlur) }

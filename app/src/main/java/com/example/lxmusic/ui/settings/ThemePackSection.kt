@@ -109,6 +109,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
             val pack = ThemePackStore.install(context, bytes, name)
             repo.themePackId = pack.id
             repo.dynamicColor = false
+            applyPackSkin(context, repo, pack)
             Toast.makeText(context, "已导入并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
         }.onFailure { e ->
             Toast.makeText(context, "导入失败：${e.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
@@ -125,6 +126,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                     // 否则会掉回用户自定义种子色，包名和实际配色对不上。
                     repo.themePackId = pack.id
                     repo.dynamicColor = false
+                    applyPackSkin(context, repo, pack)
                 },
                 onMenu = { menuPack = pack },
             )
@@ -137,6 +139,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                 onClick = {
                     repo.themePackId = pack.id
                     repo.dynamicColor = false
+                    applyPackSkin(context, repo, pack)
                 },
                 onMenu = { menuPack = pack },
             )
@@ -202,6 +205,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                     onSaved = { pack ->
                         repo.themePackId = pack.id
                         repo.dynamicColor = false
+                        applyPackSkin(context, repo, pack)
                         studioOpen = false
                         Toast.makeText(context, "已保存并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
                     },
@@ -520,7 +524,12 @@ private fun packMetaLine(pack: ThemePack): String {
         LxTagStyle.Pill -> "胶囊标签"
         LxTagStyle.Badge -> "角标标签"
     }
-    return "圆角 ${"%.2f".format(pack.cornerScale)}× · $material · $cover · $tag"
+    val skin = when (pack.skin) {
+        com.example.lxmusic.ui.design.PackSkin.Modern -> " · 现代化皮肤"
+        com.example.lxmusic.ui.design.PackSkin.Native -> " · 原生皮肤"
+        com.example.lxmusic.ui.design.PackSkin.Follow -> ""
+    }
+    return "圆角 ${"%.2f".format(pack.cornerScale)}× · $material · $cover · $tag$skin"
 }
 
 @Composable
@@ -689,5 +698,46 @@ private fun ThemePackEditor(
                 Icon(Icons.Default.Close, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
             }
         }
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// 主题包自带的皮肤：启用包时一并切过去
+// ---------------------------------------------------------------------------
+
+/**
+ * 把主题包的皮肤写进设置。
+ *
+ * 为什么需要这一步：主题包里的「配色 / 圆角 / 材质 / 组件形态」只在**现代化皮肤**下被消费
+ * （MainActivity 里 4 处 isModernThemeActive 门禁）。包不带皮肤信息时，用户在原生皮肤下
+ * 改工坊完全看不到变化 —— 这就是之前"改了没反应"的根因。
+ *
+ * · Modern → themeMode=modern + 液态玻璃 + 悬浮底栏（"现代化磨砂"整套）
+ * · Native → themeMode=dynamic + 关玻璃 + 贴底底栏
+ * · Follow → 不动用户选择
+ */
+private fun applyPackSkin(
+    context: android.content.Context,
+    repo: SettingsRepository,
+    pack: ThemePack,
+) {
+    when (pack.skin) {
+        com.example.lxmusic.ui.design.PackSkin.Modern -> {
+            repo.themeMode = "modern"
+            repo.floatingBottomBar = true
+            repo.liquidGlass = true
+            // 液态玻璃的实时状态还存在单独一份 prefs 里，得一起写，否则要重启才生效
+            com.example.lxmusic.data.LiquidGlassSettings(context).saveEnabled(true)
+        }
+
+        com.example.lxmusic.ui.design.PackSkin.Native -> {
+            repo.themeMode = "dynamic"
+            repo.floatingBottomBar = false
+            repo.liquidGlass = false
+            com.example.lxmusic.data.LiquidGlassSettings(context).saveEnabled(false)
+        }
+
+        com.example.lxmusic.ui.design.PackSkin.Follow -> Unit
     }
 }
