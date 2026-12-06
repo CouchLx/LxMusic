@@ -153,15 +153,22 @@ internal fun ThemePackStudio(
 
         // ---------- 预览停靠区 ----------
         Row(verticalAlignment = Alignment.Top) {
-            StudioPreview(
-                draft = draft,
-                accent = accent,
-                dark = previewDark,
-                page = previewPage,
-                modifier = Modifier
-                    .width(196.dp)
-                    .height(232.dp),
-            )
+            // 把草稿的圆角系数灌进预览子树：拖「形状」滑杆时，预览里的
+            // 卡片 / 封面 / 标签全部跟着变，而不是只有 30dp 小封面挪一点点。
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.example.lxmusic.ui.design.LocalLxShapes provides
+                    com.example.lxmusic.ui.design.LxShapes(cornerScale = draft.cornerScale),
+            ) {
+                StudioPreview(
+                    draft = draft,
+                    accent = accent,
+                    dark = previewDark,
+                    page = previewPage,
+                    modifier = Modifier
+                        .width(196.dp)
+                        .height(232.dp),
+                )
+            }
             Spacer(Modifier.width(14.dp))
             Column {
                 PreviewLabel("预览哪一页")
@@ -219,6 +226,8 @@ internal fun ThemePackStudio(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
+            // 顶部留白：否则滚到分组时，标题会被上面的分页 chip 行"咬掉"半行
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item { BasicsGroup(name, description, { name = it }, { description = it }, draft.id) }
@@ -277,6 +286,14 @@ internal fun ThemePackStudio(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        // 把系数翻译成实际圆角，避免"调了不知道调到了多少"
+                        "卡片 ${(16f * cornerScale).toInt()}dp · 封面 ${(12f * cornerScale).toInt()}dp · 大容器 ${(20f * cornerScale).toInt()}dp" +
+                            "（1.00× = 设计默认）",
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                    )
                 }
             }
             item {
@@ -575,7 +592,7 @@ private fun StudioPreview(
 
     Box(
         modifier = modifier
-            .clip(LxRadius.lg)
+            .clip(LxTheme.shapes.container)
             .background(bg)
             .padding(LxSpacing.m),
     ) {
@@ -621,10 +638,15 @@ private fun StudioPreview(
                         .background(fg.copy(alpha = 0.55f)),
                 )
             } else {
-                // 列表：两行
+                // 列表：两行（外面套一张卡片，圆角系数在这里最容易看出来）
                 repeat(2) { index ->
                     Row(
-                        modifier = Modifier.padding(bottom = 10.dp),
+                        modifier = Modifier
+                            .padding(bottom = 10.dp)
+                            .fillMaxWidth()
+                            .clip(LxTheme.shapes.card)
+                            .background(if (index == 0) accent.copy(alpha = 0.06f) else Color.Transparent)
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
