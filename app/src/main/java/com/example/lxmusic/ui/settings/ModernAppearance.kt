@@ -57,7 +57,6 @@ import com.example.lxmusic.ui.theme.LxSpacing
  * 「现代化主题」专用的外观设置区（原生主题不受影响）。
  *
  * 结构对齐 dsh-Go 的外观页：
- *   预览（整块小程序示意）
  *   明暗（浅色 / 深色 / 跟随系统 三张迷你屏）
  *   配色（六色预设 + 自定义 + 色相滑杆 + 彩度档 + 跟随封面）
  *
@@ -117,18 +116,6 @@ private fun ModernAppearanceBody(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // ---------------- 预览 ----------------
-        ModernSectionLabel("预览")
-        ModernCard {
-            ThemePreview(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
         // ---------------- 明暗 ----------------
         ModernSectionLabel("明暗")
         ModernCard {
@@ -301,182 +288,6 @@ private fun ModernCard(content: @Composable () -> Unit) {
         content()
     }
 }
-
-// ---------------------------------------------------------------------------
-// 预览：一块"小程序"，把主题色铺到标题、封面、列表、胶囊上
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun ThemePreview(modifier: Modifier = Modifier) {
-    val c = LxTheme.colors
-    val muted = c.textTertiary.copy(alpha = 0.35f)
-    val faint = c.textTertiary.copy(alpha = 0.18f)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (c.isDark) c.surfaceElevated else c.canvas)
-            .border(1.dp, c.hairline.copy(alpha = c.hairline.alpha * 0.7f), RoundedCornerShape(18.dp))
-            .padding(14.dp),
-    ) {
-        Column {
-            // 顶栏
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .height(9.dp)
-                        .width(64.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(muted),
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(faint),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(faint),
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // 主打卡：封面 + 底部渐变 + 播放键
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(78.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                c.accent.copy(alpha = 0.85f),
-                                c.accent.copy(alpha = 0.45f),
-                            ),
-                        ),
-                    ),
-            ) {
-                Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                    Box(
-                        Modifier
-                            .height(7.dp)
-                            .width(70.dp)
-                            .clip(LxRadius.xs)
-                            .background(Color.White.copy(alpha = 0.92f)),
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Box(
-                        Modifier
-                            .height(6.dp)
-                            .width(46.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.62f)),
-                    )
-                }
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 10.dp)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(0.dp)
-                            .clip(CircleShape),
-                    )
-                    Text("▶", color = Color.White, fontSize = 11.sp)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // 列表两行
-            repeat(2) { index ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 5.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(LxRadius.sm)
-                            .background(if (index == 0) c.accent.copy(alpha = 0.28f) else faint),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Box(
-                            Modifier
-                                .height(8.dp)
-                                .fillMaxWidth(if (index == 0) 0.55f else 0.42f)
-                                .clip(LxRadius.xs)
-                                .background(muted),
-                        )
-                        Spacer(Modifier.height(5.dp))
-                        Box(
-                            Modifier
-                                .height(6.dp)
-                                .fillMaxWidth(0.25f)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(faint),
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // 底部胶囊：选中项用主题色
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(if (c.isDark) c.surface else Color.White)
-                    .border(
-                        0.5.dp,
-                        c.hairline.copy(alpha = c.hairline.alpha * 0.6f),
-                        RoundedCornerShape(17.dp),
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(faint),
-                )
-                Box(
-                    Modifier
-                        .height(8.dp)
-                        .width(28.dp)
-                        .clip(LxRadius.xs)
-                        .background(c.accent.copy(alpha = 0.85f)),
-                )
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(faint),
-                )
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 明暗三张迷你屏
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun DarkModeOption(
