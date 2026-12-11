@@ -133,8 +133,12 @@ object VipConfigManager {
             Log.w(TAG, "ANDROID_ID 不可用（${androidId ?: "null"}），回退到本地持久化 UUID")
             persistedFallbackUuid(identity)
         }
-        return sha256Hex(idPart + "|" + context.packageName).take(DEVICE_ID_LENGTH)
+        return buildStableDeviceId(idPart, context.packageName)
     }
+
+    /** 纯函数版本，抽出来便于单元测试：SHA-256(标识 + "|" + 包名) 前 32 位 */
+    internal fun buildStableDeviceId(idPart: String, packageName: String): String =
+        sha256Hex("$idPart|$packageName").take(DEVICE_ID_LENGTH)
 
     /** 部分旧设备/模拟器会返回空值或固定缺陷值，这类值不能当设备标识 */
     private fun isReliableAndroidId(value: String?): Boolean =
