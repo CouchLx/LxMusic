@@ -46,6 +46,8 @@ import com.example.lxmusic.ui.components.bottombar.FloatingGlassPlayerCapsule
 import com.example.lxmusic.ui.icons.NavIcons
 import com.example.lxmusic.ui.theme.ScreenAdapter
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -201,7 +203,8 @@ fun FloatingBottomBar(
             tabs = resolvedTabs,
             blurEnabled = blurEnabled,
             navBarOpacity = navBarOpacity,
-            bottomBarHeightScale = bottomBarHeightScale
+            bottomBarHeightScale = bottomBarHeightScale,
+            backdrop = backdrop
         )
     }
 }
@@ -215,9 +218,15 @@ private fun DefaultBottomBar(
     tabs: List<BottomBarTab>,
     blurEnabled: Boolean,
     navBarOpacity: Float = 1f,
-    bottomBarHeightScale: Float = 1f
+    bottomBarHeightScale: Float = 1f,
+    backdrop: Backdrop? = null
 ) {
     val barColor = MaterialTheme.colorScheme.background.copy(alpha = navBarOpacity.coerceIn(0f, 1f))
+    // 「贴底底栏实时模糊」以前是个死开关：blurEnabled 一路传到这里却没有任何绘制用到它，
+    // 顶栏磨砂也另有判断（皮肤 + 壁纸），所以拨动它屏幕毫无变化。
+    // 现在按 MiniPlayerBar 毛玻璃降级同款做法接上：对底栏背后做 18dp 磨砂，
+    // 关掉（或没有 backdrop）时走回原来的纯色分支，逐像素不变。
+    val blurBackdrop = if (blurEnabled) backdrop else null
     val barShape = RoundedCornerShape(0.dp)
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -247,9 +256,22 @@ private fun DefaultBottomBar(
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (blurBackdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = blurBackdrop,
+                            shape = { barShape },
+                            effects = { blur(18.dp.toPx()) },
+                            onDrawSurface = { drawRect(barColor) }
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
             shape = barShape,
-            color = barColor,
+            color = if (blurBackdrop != null) Color.Transparent else barColor,
             tonalElevation = 0.dp
         ) {
             val context = LocalContext.current

@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -135,7 +137,7 @@ fun AccountPlatformSwitcher(
                     exit = fadeOut(tween(90))
                 ) {
                     Icon(
-                        imageVector = Icons.Default.SwapHoriz,
+                        imageVector = LxIcons.SwapHoriz,
                         contentDescription = "切换音乐平台",
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

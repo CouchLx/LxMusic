@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,12 +36,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -179,7 +181,7 @@ fun ThemeCustomizationSection(
 
     // 删除确认对话框
     wallpaperToDelete?.let { item ->
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { wallpaperToDelete = null },
             title = { Text("删除壁纸", fontWeight = FontWeight.Bold) },
             text = { Text("确定要从壁纸库中移除此壁纸吗？") },
@@ -221,7 +223,7 @@ fun ThemeCustomizationSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Wallpaper,
+                    imageVector = LxIcons.Wallpaper,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
@@ -235,28 +237,57 @@ fun ThemeCustomizationSection(
                 )
             }
 
-            if (currentBgImageUri != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
+            ) {
+                if (currentBgImageUri != null) {
+                    Surface(
+                        onClick = handleClearWallpaper,
+                        shape = LxRadius.lg,
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = LxIcons.Block,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(LxSpacing.xs))
+                            Text(
+                                text = "取消当前壁纸",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                }
                 Surface(
-                    onClick = handleClearWallpaper,
+                    onClick = triggerPickAction,
                     shape = LxRadius.lg,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f)
+                    color = MaterialTheme.colorScheme.primary
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Block,
+                            imageVector = LxIcons.Add,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text(
-                            text = "取消当前壁纸",
+                            text = "添加壁纸",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                 }
@@ -284,7 +315,7 @@ fun ThemeCustomizationSection(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Opacity,
+                                imageVector = LxIcons.Opacity,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -303,7 +334,7 @@ fun ThemeCustomizationSection(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Slider(
+                    LxSlider(
                         value = bgOpacity,
                         onValueChange = onOpacityChange,
                         valueRange = 0.1f..1.0f,
@@ -435,7 +466,7 @@ private fun DefaultNoWallpaperCard(
                 modifier = Modifier.padding(LxSpacing.s)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Block,
+                    imageVector = LxIcons.Block,
                     contentDescription = null,
                     tint = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(30.dp)
@@ -466,7 +497,7 @@ private fun DefaultNoWallpaperCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = LxIcons.Check,
                         contentDescription = "已应用",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(14.dp)
@@ -528,7 +559,7 @@ private fun WallpaperCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = LxIcons.Check,
                     contentDescription = "已应用",
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(14.dp)
@@ -585,16 +616,29 @@ fun NavBarCustomizationSection(
             // 悬浮底栏不透明度
             val currentNavOpacity = if (isModernTheme) floatingBarOpacity else navBarOpacity
             Text(
-                text = "底栏不透明度: ${(currentNavOpacity * 100).toInt()}%",
+                text = if (isModernTheme) {
+                    "悬浮底栏不透明度: ${(currentNavOpacity * 100).toInt()}%"
+                } else {
+                    "贴底底栏不透明度: ${(currentNavOpacity * 100).toInt()}%"
+                },
                 style = MaterialTheme.typography.bodyMedium
             )
-            Slider(
+            LxSlider(
                 value = currentNavOpacity,
                 onValueChange = {
                     if (isModernTheme) onFloatingBarOpacityChange(it) else onNavBarOpacityChange(it)
                 },
                 valueRange = 0.1f..1f,
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary)
+            )
+            Text(
+                text = if (isModernTheme) {
+                    "作用在悬浮底栏与右侧播放胶囊上。玻璃材质表面本身是 40% 不透明度，滑杆是在此基础上再乘。"
+                } else {
+                    "只在「悬浮底栏」关闭时生效。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(LxSpacing.s))
@@ -604,11 +648,16 @@ fun NavBarCustomizationSection(
                 text = "播放条不透明度: ${(playerBarOpacity * 100).toInt()}%",
                 style = MaterialTheme.typography.bodyMedium
             )
-            Slider(
+            LxSlider(
                 value = playerBarOpacity,
                 onValueChange = onPlayerBarOpacityChange,
                 valueRange = 0.1f..1f,
                 colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary)
+            )
+            Text(
+                text = "只作用在贴底播放条。开启悬浮底栏后播放条变成胶囊，改用上面的底栏不透明度。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

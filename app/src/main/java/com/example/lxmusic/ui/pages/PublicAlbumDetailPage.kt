@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -212,7 +214,7 @@ fun PublicAlbumDetailPage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                Icon(LxIcons.ArrowBack, contentDescription = "返回")
             }
             Text(
                 text = headerName,
@@ -239,7 +241,7 @@ fun PublicAlbumDetailPage(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.MusicNote,
+                    LxIcons.MusicNote,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
@@ -294,7 +296,7 @@ fun PublicAlbumDetailPage(
                         shape = LxRadius.xl,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(LxIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text(if (preparingAll) "加载全部…" else "播放全部", fontSize = 13.sp)
                     }
@@ -312,7 +314,7 @@ fun PublicAlbumDetailPage(
                         prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
                     }) {
                         Icon(
-                            Icons.Default.FilterList,
+                            LxIcons.FilterList,
                             contentDescription = if (showRankNumbers) "隐藏序号" else "显示序号",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

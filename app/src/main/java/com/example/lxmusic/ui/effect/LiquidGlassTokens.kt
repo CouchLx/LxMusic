@@ -26,9 +26,17 @@ import com.example.lxmusic.ui.design.PackMaterial
  */
 object LiquidGlassTokens {
 
-    /** 当前材质档位 */
+    /** 当前外壳材质档位（底栏 / 播放条） */
     var material: PackMaterial by mutableStateOf(PackMaterial.Glass)
         private set
+
+    /** 当前卡片材质档位（设置页 / 我的页 / 工坊的卡片表面），与外壳材质独立 */
+    var cardMaterial: PackMaterial by mutableStateOf(PackMaterial.Glass)
+        private set
+
+    fun applyCardMaterial(next: PackMaterial) {
+        cardMaterial = next
+    }
 
     /** 大块玻璃（底栏 / 播放条 / 胶囊）的表面色 alpha */
     var SurfaceAlpha: Float by mutableStateOf(0.40f)
@@ -67,7 +75,16 @@ object LiquidGlassTokens {
     /** 边光 / 内侧暗边 / 投影的强度倍率：纸面与纯平要收敛，否则像塑料片 */
     private var highlightScale: Float by mutableStateOf(1f)
     private var innerShadowScale: Float by mutableStateOf(1f)
-    private var shadowScale: Float by mutableStateOf(1f)
+    private var shadowStrength: Float by mutableStateOf(1f)
+
+    /** 描边强度（0 = 不画描边）：毛玻璃关闭后的回退路径也要靠它区分纸面 / 纯平 */
+    val BorderScale: Float get() = highlightScale
+
+    /** 投影强度（0 = 不画投影） */
+    val ShadowScale: Float get() = shadowStrength
+
+    /** 表面不透明度（1 = 完全不透明）：毛玻璃关闭时没有模糊，仍要保留"透不透"的差别 */
+    val SurfaceOpacity: Float get() = SurfaceAlpha
 
     /** 玻璃表面色：保留主题色相；[opacity] 承接「底栏/播放条不透明度」滑杆 */
     fun surfaceColor(base: Color, isDark: Boolean, opacity: Float = 1f): Color {
@@ -87,7 +104,7 @@ object LiquidGlassTokens {
 
     /** 投影：玻璃浮在内容之上要有一点点坠落感，但不能重 */
     fun shadowColor(isDark: Boolean): Color =
-        Color.Black.copy(alpha = (if (isDark) 0.14f else 0.07f) * shadowScale)
+        Color.Black.copy(alpha = (if (isDark) 0.14f else 0.07f) * shadowStrength)
 
     /** 玻璃表面上的主题微光，保持一点点品牌色但不改玻璃观感 */
     fun tintWash(primary: Color, isDark: Boolean): Color =
@@ -107,22 +124,23 @@ object LiquidGlassTokens {
                 ControlLensAmount = 18.dp
                 highlightScale = 1f
                 innerShadowScale = 1f
-                shadowScale = 1f
+                shadowStrength = 1f
             }
-            // 纸面：几乎不透明，没有折射，只留一圈细边
+            // 纸面：完全不透明（之前 0.92 会透出底图，和"纯平"几乎分不出来），
+            // 差别改由「细边 + 内侧暗边 + 轻阴影」承担 —— 观感是一张压在内容上的卡纸。
             PackMaterial.Paper -> {
-                SurfaceAlpha = 0.92f
+                SurfaceAlpha = 1f
                 SurfaceBlur = 0.dp
                 ControlBlur = 0.dp
                 ShellLensHeight = 0.dp
                 ShellLensAmount = 0.dp
                 ControlLensHeight = 0.dp
                 ControlLensAmount = 0.dp
-                highlightScale = 0.28f
-                innerShadowScale = 0.18f
-                shadowScale = 0.7f
+                highlightScale = 0.38f
+                innerShadowScale = 0.26f
+                shadowStrength = 0.9f
             }
-            // 纯平：完全不透明，没有边光没有暗边，只有一层很轻的投影
+            // 纯平：完全不透明 + 无描边无阴影，和纸面的区别就是"没有任何边缘装饰"
             PackMaterial.Flat -> {
                 SurfaceAlpha = 1f
                 SurfaceBlur = 0.dp
@@ -133,7 +151,7 @@ object LiquidGlassTokens {
                 ControlLensAmount = 0.dp
                 highlightScale = 0f
                 innerShadowScale = 0f
-                shadowScale = 0.45f
+                shadowStrength = 0f
             }
         }
     }

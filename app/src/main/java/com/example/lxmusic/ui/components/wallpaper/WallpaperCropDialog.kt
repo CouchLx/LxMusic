@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components.wallpaper
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -214,7 +216,7 @@ fun WallpaperCropDialog(
                                 onClick = onDismiss,
                                 enabled = !isSaving
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "取消", tint = Color.White)
+                                Icon(LxIcons.Close, contentDescription = "取消", tint = Color.White)
                             }
 
                             Text(
@@ -231,7 +233,7 @@ fun WallpaperCropDialog(
                                 },
                                 enabled = !isSaving
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "重置", tint = Color.White.copy(0.85f))
+                                Icon(LxIcons.Refresh, contentDescription = "重置", tint = Color.White.copy(0.85f))
                             }
                         }
 

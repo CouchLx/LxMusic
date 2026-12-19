@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.example.lxmusic.ui.design.LxFilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -79,7 +79,7 @@ fun SortBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 sortOptions.forEach { (type, label) ->
-                    FilterChip(
+                    LxFilterChip(
                         selected = currentSortType == type,
                         onClick = { onSortTypeChange(type) },
                         label = { Text(label) },
@@ -96,13 +96,13 @@ fun SortBottomSheet(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
-                FilterChip(
+                LxFilterChip(
                     selected = !reverseSort,
                     onClick = { onReverseChange(false) },
                     label = { Text("正序(A-Z)") },
                     colors = chipColors(selected = !reverseSort)
                 )
-                FilterChip(
+                LxFilterChip(
                     selected = reverseSort,
                     onClick = { onReverseChange(true) },
                     label = { Text("倒序(Z-A)") },
@@ -125,7 +125,7 @@ fun SortBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 groupOptions.forEach { (type, label) ->
-                    FilterChip(
+                    LxFilterChip(
                         selected = currentGroupType == type,
                         onClick = { onGroupTypeChange(type) },
                         label = { Text(label) },

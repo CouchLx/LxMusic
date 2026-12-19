@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -32,7 +34,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -84,7 +86,7 @@ fun SoundSettingsPage(
 ) {
     val sound by playerViewModel.soundState.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val device = remember(context) { detectOutputDevice(context) }
+    val device = detectOutputDevice(context)
 
     AudioSettingsPageScaffold(
         title = "声音设置",
@@ -144,14 +146,14 @@ fun SoundSettingsPage(
             item {
                 AudioSettingsCard(
                     title = "音量",
-                    icon = Icons.Default.VolumeUp,
+                    icon = LxIcons.VolumeUp,
                     trailing = {
                         IconButton(onClick = {
                             playerViewModel.setVolume(1f)
                             onBalanceChange(0f)
                         }) {
                             Icon(
-                                imageVector = Icons.Default.RestartAlt,
+                                imageVector = LxIcons.RestartAlt,
                                 contentDescription = "重置音量与声道平衡",
                                 tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.size(18.dp)
@@ -165,9 +167,9 @@ fun SoundSettingsPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val volumeIcon = when {
-                            sound.volume > 0.5f -> Icons.Default.VolumeUp
-                            sound.volume > 0.05f -> Icons.Default.VolumeDown
-                            else -> Icons.Default.VolumeMute
+                            sound.volume > 0.5f -> LxIcons.VolumeUp
+                            sound.volume > 0.05f -> LxIcons.VolumeDown
+                            else -> LxIcons.VolumeMute
                         }
                         Icon(
                             imageVector = volumeIcon,
@@ -175,7 +177,7 @@ fun SoundSettingsPage(
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
-                        Slider(
+                        LxSlider(
                             value = sound.volume,
                             onValueChange = { playerViewModel.setVolume(it) },
                             valueRange = 0f..1f,
@@ -197,7 +199,7 @@ fun SoundSettingsPage(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Slider(
+                        LxSlider(
                             value = localBalance,
                             onValueChange = { localBalance = it },
                             onValueChangeFinished = { onBalanceChange(localBalance) },
@@ -229,7 +231,7 @@ fun SoundSettingsPage(
             item {
                 AudioSettingsCard(
                     title = "速度与音调",
-                    icon = Icons.Default.Speed,
+                    icon = LxIcons.Speed,
                     trailing = {
                         AudioChip(
                             text = if (sound.fixedPitch) "音调跟随速度" else "独立变调",
@@ -239,7 +241,7 @@ fun SoundSettingsPage(
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
                         IconButton(onClick = { playerViewModel.resetSpeedAndPitch() }) {
                             Icon(
-                                imageVector = Icons.Default.RestartAlt,
+                                imageVector = LxIcons.RestartAlt,
                                 contentDescription = "重置速度与音调",
                                 tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.size(18.dp)
@@ -257,12 +259,12 @@ fun SoundSettingsPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Speed,
+                            imageVector = LxIcons.Speed,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
-                        Slider(
+                        LxSlider(
                             value = localSpeed,
                             onValueChange = { localSpeed = it },
                             onValueChangeFinished = { playerViewModel.setSpeed(localSpeed) },
@@ -277,12 +279,12 @@ fun SoundSettingsPage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Tune,
+                            imageVector = LxIcons.Tune,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp)
                         )
-                        Slider(
+                        LxSlider(
                             value = if (sound.fixedPitch) sound.speed else localPitch,
                             onValueChange = { localPitch = it },
                             onValueChangeFinished = { playerViewModel.setPitch(localPitch) },
@@ -318,7 +320,7 @@ fun SoundSettingsPage(
 
             // ===== 高级设置 =====
             item {
-                AudioSettingsCard(title = "高级设置", icon = Icons.Default.Tune) {
+                AudioSettingsCard(title = "高级设置", icon = LxIcons.Tune) {
                     AudioSwitchRow(
                         title = "跳过静音",
                         subtitle = "自动跳过音频中的空白片段",
@@ -347,6 +349,7 @@ fun SoundSettingsPage(
 
 private data class OutputDeviceInfo(val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
+@Composable
 private fun detectOutputDevice(context: Context): OutputDeviceInfo {
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
@@ -359,30 +362,30 @@ private fun detectOutputDevice(context: Context): OutputDeviceInfo {
             ?: devices.firstOrNull { it.type == type }?.let { fallback }
 
     nameOf(AudioDeviceInfo.TYPE_USB_DEVICE, "USB 音频设备")?.let {
-        return OutputDeviceInfo(it, Icons.Default.SettingsInputComponent)
+        return OutputDeviceInfo(it, LxIcons.SettingsInputComponent)
     }
     nameOf(AudioDeviceInfo.TYPE_USB_HEADSET, "USB 耳机")?.let {
-        return OutputDeviceInfo(it, Icons.Default.Headset)
+        return OutputDeviceInfo(it, LxIcons.Headset)
     }
     nameOf(AudioDeviceInfo.TYPE_USB_ACCESSORY, "USB 音频设备")?.let {
-        return OutputDeviceInfo(it, Icons.Default.SettingsInputComponent)
+        return OutputDeviceInfo(it, LxIcons.SettingsInputComponent)
     }
     nameOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "蓝牙音频设备")?.let {
-        return OutputDeviceInfo(it, Icons.Default.SurroundSound)
+        return OutputDeviceInfo(it, LxIcons.SurroundSound)
     }
     nameOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, "蓝牙通话设备")?.let {
-        return OutputDeviceInfo(it, Icons.Default.SurroundSound)
+        return OutputDeviceInfo(it, LxIcons.SurroundSound)
     }
     nameOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, "有线耳机")?.let {
-        return OutputDeviceInfo(it, Icons.Default.Headphones)
+        return OutputDeviceInfo(it, LxIcons.Headphones)
     }
     nameOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, "有线耳机")?.let {
-        return OutputDeviceInfo(it, Icons.Default.Headset)
+        return OutputDeviceInfo(it, LxIcons.Headset)
     }
     nameOf(AudioDeviceInfo.TYPE_HDMI, "HDMI 输出")?.let {
-        return OutputDeviceInfo(it, Icons.Default.SettingsInputComponent)
+        return OutputDeviceInfo(it, LxIcons.SettingsInputComponent)
     }
-    return OutputDeviceInfo("手机扬声器", Icons.Default.VolumeUp)
+    return OutputDeviceInfo("手机扬声器", LxIcons.VolumeUp)
 }
 
 private fun formatAudioDetail(format: Format?): String {

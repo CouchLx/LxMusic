@@ -1,4 +1,6 @@
-﻿package com.example.lxmusic.ui.pages
+package com.example.lxmusic.ui.pages
+
+import com.example.lxmusic.ui.icons.LxIcons
 
 import android.content.Context
 import android.content.Intent
@@ -70,17 +72,18 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.WaterDrop
 import com.example.lxmusic.ui.components.AppUpdateDialog
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxRadioButton
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
+import com.example.lxmusic.ui.design.LxTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -187,24 +190,23 @@ private fun saveThemePresets(prefs: android.content.SharedPreferences, presets: 
 
 /**
  * 设置分组卡片：将一组相关的设置项外层包裹在一个圆角卡片中（类似 iOS / Material 3 Inset Grouped）
+ *
+ * 走全站统一的 `LxGlassCard`：设置页、我的页、工坊用的是同一个组件，
+ * 所以「设置页的玻璃卡片」和「我的页的玻璃卡片」不可能再长得不一样。
  */
 @Composable
 internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // 分组卡片材质由外壳 token 统一提供（现代化：白卡/24dp/2dp 阴影；原生：着色块/20dp/无阴影）
+    // 分组卡片材质由外壳 token 统一提供（玻璃 / 纸面 / 纯平），两套皮肤都生效
     val chromeTokens = com.example.lxmusic.ui.theme.lxChromeTokens()
-    Surface(
+    com.example.lxmusic.ui.theme.LxGlassCard(
         shape = chromeTokens.groupShape,
-        color = chromeTokens.groupColor,
-        shadowElevation = chromeTokens.groupElevation,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        material = com.example.lxmusic.ui.effect.LiquidGlassTokens.cardMaterial,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            content = content
-        )
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
 }
 
@@ -231,11 +233,15 @@ internal fun SettingsGroupItemRow(
                 .padding(horizontal = 18.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val modernIcon = com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+                com.example.lxmusic.ui.theme.LxSkin.Modern
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary
+                // 现代化：图标默认用中性色，只有主操作/选中态才用强调色
+                tint = if (modernIcon) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.width(LxSpacing.l))
             Column(modifier = Modifier.weight(1f)) {
@@ -267,7 +273,7 @@ internal fun SettingsGroupItemRow(
                 }
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = LxIcons.KeyboardArrowRight,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -294,7 +300,7 @@ internal fun ModernSegmentedPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -308,7 +314,7 @@ internal fun ModernSegmentedPill(
                 val isSelected = key == selectedKey
                 Surface(
                     onClick = { onSelect(key) },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -395,7 +401,7 @@ internal fun BackgroundPresetCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = LxIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp)
@@ -439,7 +445,7 @@ internal fun BackgroundPresetCard(
                     maxLines = 2
                 )
             }
-            RadioButton(
+            LxRadioButton(
                 selected = selected,
                 onClick = onClick,
                 enabled = enabled
@@ -472,7 +478,7 @@ private fun MeshParamSliderRow(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        Slider(
+        LxSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
@@ -706,7 +712,7 @@ fun SettingsPage(
                         // —— 第 1 组：视听体验（外观与个性化 / 播放界面与动效 / 声音与播放） ——
                         SettingsGroupCard {
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Palette,
+                                icon = LxIcons.Palette,
                                 title = "外观与个性化",
                                 subtitle = "主题色彩、深浅模式、动效与背景壁纸",
                                 statusBadge = appearanceBadge,
@@ -714,7 +720,7 @@ fun SettingsPage(
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.Default.MusicNote,
+                                icon = LxIcons.MusicNote,
                                 title = "播放界面与动效",
                                 subtitle = "黑胶唱机、动效氛围、歌词排版与播放控制",
                                 statusBadge = playerStageBadge,
@@ -722,7 +728,7 @@ fun SettingsPage(
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                icon = LxIcons.PlaylistPlay,
                                 title = "声音与播放",
                                 subtitle = "播放音质、淡入淡出、响度均衡与输出偏好",
                                 statusBadge = audioQualityBadge,
@@ -736,14 +742,14 @@ fun SettingsPage(
                         // —— 第 2 组：系统与交互（通用与交互 / USB 独占模式） ——
                         SettingsGroupCard {
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Settings,
+                                icon = LxIcons.Settings,
                                 title = "通用与交互",
                                 subtitle = "首页模块排序、触觉反馈、高刷新率",
                                 onClick = { onSettingsSubPageChange("general") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Usb,
+                                icon = LxIcons.Usb,
                                 title = "USB 独占模式",
                                 subtitle = "原生驱动直连 USB DAC，绕过系统混音输出",
                                 statusBadge = if (settingsPrefs.getBoolean("usb_exclusive_playback", false)) "已开启" else "已关闭",
@@ -757,28 +763,28 @@ fun SettingsPage(
                         // —— 第 3 组：数据与关于（存储与缓存 / 音乐源插件 / 激活与在线服务 / 关于应用） ——
                         SettingsGroupCard {
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Storage,
+                                icon = LxIcons.Storage,
                                 title = "存储与缓存",
                                 subtitle = "歌曲缓存占用、缓存上限与清理临时数据",
                                 onClick = { onSettingsSubPageChange("storage") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.Default.MusicNote,
+                                icon = LxIcons.MusicNote,
                                 title = "音乐源插件",
                                 subtitle = "导入 JS 音源脚本（兼容落雪音乐格式）",
                                 onClick = { onSettingsSubPageChange("plugins") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Cloud,
+                                icon = LxIcons.Cloud,
                                 title = "激活与在线服务",
                                 subtitle = "激活码、在线服务连接与自建后端",
                                 onClick = { onSettingsSubPageChange("proxy") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
-                                icon = Icons.Default.Info,
+                                icon = LxIcons.Info,
                                 title = "关于应用",
                                 subtitle = "版本信息、开源仓库与检查更新",
                                 onClick = { onSettingsSubPageChange("about") },
@@ -811,7 +817,7 @@ fun SettingsPage(
                             
                             // 退出登录确认对话框
                             if (showLogoutDialog) {
-                                AlertDialog(
+                                LxAlertDialog(
                                     onDismissRequest = { showLogoutDialog = false },
                                     title = { Text("确认退出登录") },
                                     text = { Text("退出后将清除酷狗账号的收藏歌单与喜欢记录；本地「我的收藏」和自建歌单会保留。确定要退出吗？") },
@@ -1056,30 +1062,8 @@ fun SettingsPage(
             Spacer(modifier = Modifier.height(navBarDp + 80.dp))
         } // 内层滚动 Column
 
-        // 当处于「自定义个性化」或「外观」页面时，在屏幕右下角永远固定常驻大号悬浮加号按钮（不随滑动变化）
-        if ((settingsSubPage == "customize" || settingsSubPage == "appearance") && onAddWallpaperAction != null) {
-            FloatingActionButton(
-                onClick = { onAddWallpaperAction?.invoke() },
-                shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 8.dp,
-                    pressedElevation = 12.dp
-                ),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp, end = 20.dp)
-                    .size(56.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "添加壁纸",
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
+        // 壁纸添加入口已移入「背景壁纸与相册」卡片的「添加壁纸」按钮，
+        // 不再在屏幕右下角常驻悬浮加号（会遮住材质预览/主色行）。
     }
 }
 
@@ -1119,15 +1103,12 @@ internal fun SettingsAppearanceContent(
     onBackgroundImageChange: (String?) -> Unit = {},
     onRegisterPickAction: (((() -> Unit) -> Unit))? = null
 ) {
-    // 主题风格：以 SettingsRepository 为唯一来源（主题包可能整套切换皮肤），
-    // 本地只是跟随镜像 —— 否则从工坊里切了皮肤，这里两个 chip 还是旧值。
-    val chromeSkin = com.example.lxmusic.ui.theme.LocalLxChrome.current.skin
-    var themeMode by remember {
-        mutableStateOf(if (chromeSkin == com.example.lxmusic.ui.theme.LxSkin.Modern) "modern" else "dynamic")
-    }
-    LaunchedEffect(chromeSkin) {
-        themeMode = if (chromeSkin == com.example.lxmusic.ui.theme.LxSkin.Modern) "modern" else "dynamic"
-    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // 皮肤（原生 / 现代化）由主题包决定，切换入口在「主题工坊 · 皮肤套餐」；
+    // 这里只读模型 —— 外观页对两套皮肤显示完全相同的选项，只有材质不同。
+    val isModernSkin =
+        com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+            com.example.lxmusic.ui.theme.LxSkin.Modern
 
     // 自定义色板（存 prefs，逗号分隔）
     var customPalette by remember {
@@ -1145,8 +1126,47 @@ internal fun SettingsAppearanceContent(
     val currentSeedHex = themeSeedColor.removePrefix("#").uppercase()
 
     // 动态取色本地状态
+    val appearanceRepo = remember { com.example.lxmusic.data.SettingsRepository.get(context) }
     var dynamicColorLocal by remember {
-        mutableStateOf(settingsPrefs.getBoolean("dynamic_color", true))
+        mutableStateOf(appearanceRepo.dynamicColor)
+    }
+    LaunchedEffect(appearanceRepo.dynamicColor) {
+        dynamicColorLocal = appearanceRepo.dynamicColor
+    }
+
+    // ==================== 主题包 × 配色 的互斥处理 ====================
+    // 主题包生效时以包里的种子色为准，这里算出的就是「实际生效的颜色」
+    com.example.lxmusic.ui.design.ThemePackStore.revision
+    val activeAppearancePack = remember(
+        appearanceRepo.themePackId,
+        com.example.lxmusic.ui.design.ThemePackStore.revision,
+    ) {
+        com.example.lxmusic.ui.design.ThemePackStore
+            .find(context, appearanceRepo.themePackId)
+    }
+    val effectiveSeedHex = remember(activeAppearancePack?.seedHex, themeSeedColor) {
+        activeAppearancePack?.seedHex ?: themeSeedColor
+    }
+
+    // 以前点色块会直接把 themePackId 清空（MainActivity 里的互斥），用户看到的是
+    // "主题包突然失效"，也不理解圆角/材质为什么一起回默认。现在先弹窗问一句。
+    var pendingSeedHex by remember { mutableStateOf<String?>(null) }
+    var pendingFollowCover by remember { mutableStateOf(false) }
+
+    val applySeed: (String) -> Unit = { hex ->
+        dynamicColorLocal = false
+        settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
+        onDynamicColorChange(false)
+        onThemeSeedColorChange(hex)
+    }
+    val applyFollowCover: (Boolean) -> Unit = { enabled ->
+        dynamicColorLocal = enabled
+        settingsPrefs.edit().putBoolean("dynamic_color", enabled).apply()
+        onDynamicColorChange(enabled)
+    }
+    // 所有"改种子色"的入口（色块 / 色相 / 亮度 / 强度 / 种子色弹窗）统一走这里
+    val requestSeed: (String) -> Unit = { hex ->
+        if (activeAppearancePack != null) pendingSeedHex = hex else applySeed(hex)
     }
 
     val paletteStyleDescriptions = remember {
@@ -1167,92 +1187,22 @@ internal fun SettingsAppearanceContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
-        // ==================== 1. 主题风格（原生 / 现代化） ====================
-        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
-            Text(
-                text = "主题风格",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            SettingsGroupCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val isDynamic = themeMode == "dynamic"
-                    Surface(
-                        onClick = {
-                            themeMode = "dynamic"
-                            // 走回调而不是只写 prefs：MainActivity 的界面状态读的是
-                            // SettingsRepository.themeMode，只写 prefs 会导致「选项变了、页面没变」
-                            onThemeModeChange("dynamic")
-                            onFloatingBottomBarChange(false)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isDynamic) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "原生主题",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isDynamic) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isDynamic) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    val isModern = themeMode == "modern"
-                    Surface(
-                        onClick = {
-                            themeMode = "modern"
-                            onThemeModeChange("modern")
-                            onFloatingBottomBarChange(true)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isModern) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "现代化主题",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isModern) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isModern) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // ==================== 2/3. 外观与配色 ====================
-        // 现代化主题：走 dsh-Go 同款外观页（预览 + 明暗三卡 + 配色选盘）。
-        // 原生主题：完全走原来的实现，一行不动。
-        if (themeMode == "modern") {
+        // ==================== 2/3. 外观与配色（两套皮肤共用同一套选项） ====================
+        // 皮肤只决定「材质」（白卡 / 主题色块）；选项、顺序、行为完全一致。
             ModernAppearanceSections(
                 darkMode = themeDarkMode,
                 onDarkModeChange = { mode ->
                     settingsPrefs.edit().putString("theme_dark_mode", mode).apply()
                     onThemeDarkModeChange(mode)
                 },
-                seedHex = themeSeedColor,
-                onSeedChange = { hex ->
-                    dynamicColorLocal = false
-                    settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
-                    onDynamicColorChange(false)
-                    onThemeSeedColorChange(hex)
-                },
+                seedHex = effectiveSeedHex,
+                onSeedChange = requestSeed,
                 followCover = dynamicColorLocal,
                 onFollowCoverChange = { enabled ->
-                    dynamicColorLocal = enabled
-                    settingsPrefs.edit().putBoolean("dynamic_color", enabled).apply()
-                    onDynamicColorChange(enabled)
+                    // 打开「跟随封面取色」同样会退出主题包（封面主色会盖掉包的配色），
+                    // 所以也要先确认；关掉的时候不涉及主题包，直接生效。
+                    if (enabled && activeAppearancePack != null) pendingFollowCover = true
+                    else applyFollowCover(enabled)
                 },
                 onCustomClick = { showSeedDialog = true },
                 animateColors = themeColorAnimation,
@@ -1260,12 +1210,24 @@ internal fun SettingsAppearanceContent(
                     settingsPrefs.edit().putBoolean("theme_color_animation", enabled).apply()
                     onThemeColorAnimationChange(enabled)
                 },
+                paletteStyleLabel = paletteStyleDescriptions[themePaletteStyle] ?: themePaletteStyle,
+                onPaletteStyleClick = { showStyleDialog = true },
+                skin = if (isModernSkin) "modern" else "dynamic",
+                onSkinChange = { mode ->
+                    val modern = mode == "modern"
+                    onThemeModeChange(mode)
+                    // 切皮肤时把悬浮底栏 / 毛玻璃一起带到该皮肤的默认形态，
+                    // 否则会出现「原生皮肤 + 悬浮胶囊」这种四不像组合。
+                    onFloatingBottomBarChange(modern)
+                    onLiquidGlassChange(modern)
+                    com.example.lxmusic.data.LiquidGlassSettings(context).saveEnabled(modern)
+                },
             )
-        } else {
-        // ==================== 2. 外观模式（深色 / 浅色 / 跟随系统） ====================
+
+        // ==================== 4. 悬浮底栏与材质 ====================
         Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
             Text(
-                text = "外观模式",
+                text = "悬浮底栏与材质",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -1273,80 +1235,7 @@ internal fun SettingsAppearanceContent(
             )
 
             SettingsGroupCard {
-                val darkModeOptions = listOf(
-                    Triple("light", "浅色", Icons.Default.LightMode),
-                    Triple("dark", "深色", Icons.Default.DarkMode),
-                    Triple("auto", "跟随系统", Icons.Default.SettingsBrightness)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(LxSpacing.s),
-                    horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
-                ) {
-                    darkModeOptions.forEach { (value, label, icon) ->
-                        val selected = themeDarkMode == value
-                        Surface(
-                            onClick = {
-                                settingsPrefs.edit().putString("theme_dark_mode", value).apply()
-                                onThemeDarkModeChange(value)
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = label,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-
-                val isSystemDark = isSystemInDarkTheme()
-                val modeDescription = when (themeDarkMode) {
-                    "auto" -> "已开启跟随系统：当前系统为${if (isSystemDark) "深色" else "浅色"}模式，将随系统自动自适应"
-                    "light" -> "已固定为浅色模式（不随系统深浅色变化）"
-                    "dark" -> "已固定为深色模式（不随系统深浅色变化）"
-                    else -> "跟随系统外观设置"
-                }
-
-                Text(
-                    text = modeDescription,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                )
-            }
-        }
-
-        // ==================== 3. 色彩与风格 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
-            Text(
-                text = "色彩与风格",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            SettingsGroupCard {
-                // (1) 动态取色开关
+                // (1) 毛玻璃（内部实现仍叫 liquidGlass）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1354,7 +1243,7 @@ internal fun SettingsAppearanceContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AutoAwesome,
+                        imageVector = LxIcons.WaterDrop,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.primary
@@ -1363,234 +1252,7 @@ internal fun SettingsAppearanceContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "动态取色",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(LxSpacing.s))
-                            Text(
-                                text = "专辑封面",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clip(LxRadius.xs)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Text(
-                            text = "自动按当前歌曲专辑封面提取主色；关闭后可自定义种子色",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(LxSpacing.s))
-                    Switch(
-                        checked = dynamicColorLocal,
-                        onCheckedChange = { enabled ->
-                            dynamicColorLocal = enabled
-                            settingsPrefs.edit().putBoolean("dynamic_color", enabled).apply()
-                            onDynamicColorChange(enabled)
-                        }
-                    )
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-
-                // (2) 主题颜色（种子色）入口
-                val isSeedColorEnabled = !dynamicColorLocal
-                val seedColor = remember(currentSeedHex) {
-                    runCatching { Color(("#$currentSeedHex").toColorInt()) }.getOrDefault(Color(0xFF0061A4))
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (isSeedColorEnabled) 1f else 0.45f)
-                        .clickable(enabled = isSeedColorEnabled) {
-                            showSeedDialog = true
-                        }
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(LxSpacing.l))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "主题颜色（种子色）",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            if (!isSeedColorEnabled) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = "已锁定",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (isSeedColorEnabled) {
-                                "基于种子色生成整套 Material 3 配色，背景与组件自适应"
-                            } else {
-                                "动态取色已开启（跟随专辑封面）；关闭动态取色后可自定义"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(LxSpacing.s))
-
-                    // 当前种子色预览圆球
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(seedColor)
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "#$currentSeedHex",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (isSeedColorEnabled) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-
-                // (3) 取色风格选择
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showStyleDialog = true }
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(LxSpacing.l))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "取色风格算法",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = paletteStyleDescriptions[themePaletteStyle] ?: themePaletteStyle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-
-                // (4) 颜色平滑过渡动画
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Animation,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(LxSpacing.l))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "颜色平滑过渡动画",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "切换主题或切歌色彩变化时，全界面颜色进行 420ms 柔和过渡",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(LxSpacing.s))
-                    Switch(
-                        checked = themeColorAnimation,
-                        onCheckedChange = { enabled ->
-                            settingsPrefs.edit().putBoolean("theme_color_animation", enabled).apply()
-                            onThemeColorAnimationChange(enabled)
-                        }
-                    )
-                }
-            }
-        }
-
-        }
-
-        // ==================== 4. 悬浮底栏与质感折射 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
-            Text(
-                text = "悬浮底栏与质感折射",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            SettingsGroupCard {
-                // (1) 液态玻璃
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WaterDrop,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(LxSpacing.l))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "液态玻璃",
+                                text = "毛玻璃",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1606,19 +1268,28 @@ internal fun SettingsAppearanceContent(
                             )
                         }
                         Text(
-                            text = "底栏 / 播放条 / 顶栏启用实时背景折射与模糊（Android 12+ 模糊，13+ 才有折射）",
+                            text = "由「外观 → 材质 → 底栏与播放条材质」自动控制；玻璃材质默认开启实时模糊",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(modifier = Modifier.width(LxSpacing.s))
-                    Switch(
-                        checked = liquidGlass,
-                        onCheckedChange = { onLiquidGlassChange(it) }
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = if (liquidGlass) "已开启" else "已关闭",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (liquidGlass) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "自动",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
 
-                if (themeMode == "modern") {
+                if (isModernSkin) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -1632,7 +1303,7 @@ internal fun SettingsAppearanceContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.TouchApp,
+                            imageVector = LxIcons.TouchApp,
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = MaterialTheme.colorScheme.primary
@@ -1651,7 +1322,7 @@ internal fun SettingsAppearanceContent(
                             )
                         }
                         Spacer(modifier = Modifier.width(LxSpacing.s))
-                        Switch(
+                        LxSwitch(
                             checked = followThemeColor,
                             onCheckedChange = { onFollowThemeColorChange(it) }
                         )
@@ -1670,7 +1341,7 @@ internal fun SettingsAppearanceContent(
                     navBarSectionExpanded = expanded
                     settingsPrefs.edit().putBoolean("nav_bar_section_expanded", expanded).apply()
                 },
-                isModernTheme = themeMode == "modern",
+                isModernTheme = isModernSkin,
                 navBarOpacity = navBarOpacity,
                 onNavBarOpacityChange = onNavBarOpacityChange,
                 playerBarOpacity = playerBarOpacity,
@@ -1758,7 +1429,8 @@ internal fun SettingsAppearanceContent(
                 onColorSelected = { hex ->
                     showSeedDialog = false
                     settingsPrefs.edit().putString("theme_seed_color", hex).apply()
-                    onThemeSeedColorChange(hex)
+                    // 走 requestSeed：主题包生效时会先弹窗确认，而不是静默退包
+                    requestSeed(hex)
                 },
                 onAddColor = { hex ->
                     if (customPalette.none { it.equals(hex, ignoreCase = true) }) {
@@ -1771,15 +1443,92 @@ internal fun SettingsAppearanceContent(
             )
         }
 
+        // ==================== 主题包 × 配色 的确认弹窗 ====================
+        // 选「复制成我的主题再改色」时会复制当前包并只换配色，圆角 / 材质 / 皮肤全部保留。
+        activeAppearancePack?.let { pack ->
+            pendingSeedHex?.let { hex ->
+                LxAlertDialog(
+                    onDismissRequest = { pendingSeedHex = null },
+                    containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
+                    title = { Text("改配色会退出主题包", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "当前配色来自主题包「${pack.name}」。选一种方式继续：",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            PackConflictOption(
+                                title = "退出主题包，用这个颜色",
+                                desc = "圆角 / 材质 / 组件形态回到默认；皮肤保持当前设置",
+                                onClick = {
+                                    pendingSeedHex = null
+                                    applySeed(hex)
+                                },
+                            )
+                            PackConflictOption(
+                                title = "复制成我的主题再改色",
+                                desc = "保留包的圆角 / 材质 / 皮肤，只换配色（推荐）",
+                                highlight = true,
+                                onClick = {
+                                    pendingSeedHex = null
+                                    com.example.lxmusic.ui.settings.duplicatePackWithSeed(
+                                        context, appearanceRepo, pack, hex,
+                                    )
+                                    dynamicColorLocal = false
+                                    settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
+                                    onDynamicColorChange(false)
+                                },
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { pendingSeedHex = null }) { Text("取消") }
+                    },
+                )
+            }
+
+            if (pendingFollowCover) {
+                LxAlertDialog(
+                    onDismissRequest = { pendingFollowCover = false },
+                    containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
+                    title = { Text("开启跟随封面会退出主题包", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "「跟随封面取色」会用当前歌曲的封面主色替换配色，主题包「${pack.name}」会因此失效。" +
+                                    "圆角 / 材质 / 组件形态会回到默认。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            PackConflictOption(
+                                title = "退出主题包并跟随封面",
+                                desc = "配色随歌曲封面变化",
+                                onClick = {
+                                    pendingFollowCover = false
+                                    applyFollowCover(true)
+                                },
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { pendingFollowCover = false }) { Text("取消") }
+                    },
+                )
+            }
+        }
+
         // 取色风格对话框
         if (showStyleDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showStyleDialog = false },
                 containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Tune,
+                            imageVector = LxIcons.Tune,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
@@ -1814,7 +1563,7 @@ internal fun SettingsAppearanceContent(
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    RadioButton(
+                                    LxRadioButton(
                                         selected = isSelected,
                                         onClick = {
                                             showStyleDialog = false
@@ -1894,7 +1643,7 @@ internal fun SettingsGeneralContent(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Tune, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(LxIcons.Tune, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.width(LxSpacing.m))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -1908,7 +1657,7 @@ internal fun SettingsGeneralContent(
                 )
             }
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                LxIcons.KeyboardArrowRight,
                 null,
                 Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1931,7 +1680,7 @@ internal fun SettingsGeneralContent(
         mutableStateOf(settingsPrefs.getBoolean("preview_push_page_bar", true))
     }
     SettingsSwitchItem(
-        icon = Icons.Default.Animation,
+        icon = LxIcons.Animation,
         title = "预览化推页栏",
         description = "开启后主页歌曲推荐将采用滑动露边预览的推页栏卡片样式",
         checked = previewPushPageBarLocal,
@@ -1946,7 +1695,7 @@ internal fun SettingsGeneralContent(
     // 触感反馈
     var hapticEnabledLocal by remember { mutableStateOf(hapticEnabled) }
     SettingsSwitchItem(
-        icon = Icons.Default.TouchApp,
+        icon = LxIcons.TouchApp,
         title = "触感反馈",
         description = "点击、拖动等操作时提供轻微震动反馈",
         checked = hapticEnabledLocal,
@@ -1962,7 +1711,7 @@ internal fun SettingsGeneralContent(
     // 高刷新率
     var highRefreshLocal by remember { mutableStateOf(preferHighRefreshRate) }
     SettingsSwitchItem(
-        icon = Icons.Default.AutoAwesome,
+        icon = LxIcons.AutoAwesome,
         title = "高刷新率",
         description = "在支持的屏幕上优先使用高刷新率（120Hz 等），更流畅但更耗电",
         checked = highRefreshLocal,
@@ -1978,7 +1727,7 @@ internal fun SettingsGeneralContent(
     // 收藏到酷狗官方列表（默认关闭；开启后收藏/喜欢写入酷狗账号的喜欢歌单）
     var favoriteToKugouLocal by remember { mutableStateOf(favoriteToKugou) }
     SettingsSwitchItem(
-        icon = Icons.Default.Favorite,
+        icon = LxIcons.Favorite,
         title = "收藏到酷狗官方列表",
         description = "开启后「喜欢/收藏」歌曲写入酷狗账号的喜欢歌单，关闭恢复本地收藏",
         checked = favoriteToKugouLocal,
@@ -1994,7 +1743,7 @@ internal fun SettingsGeneralContent(
     // 收藏的歌曲同步到本地收藏（依赖上方官方收藏开启，关闭时置灰不可点）
     var syncLocalFavoriteLocal by remember { mutableStateOf(favoriteSyncLocal) }
     SettingsSwitchItem(
-        icon = Icons.Default.FavoriteBorder,
+        icon = LxIcons.FavoriteBorder,
         title = "收藏的歌曲同步到本地收藏",
         description = "开启官方收藏后，喜欢/收藏的歌曲同时加入本地“我的收藏”",
         checked = syncLocalFavoriteLocal && favoriteToKugouLocal,
@@ -2122,7 +1871,7 @@ internal fun SettingsGeneralContent(
 
     // 导出确认弹窗：先让用户看清导出内容，再走系统文件选择器
     exportConfirmStats?.let { stats ->
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { exportConfirmStats = null },
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("导出本地收藏数据") },
@@ -2158,7 +1907,7 @@ internal fun SettingsGeneralContent(
 
     // 导入预览弹窗：二选一（合并共存 / 清空替换）
     importPreview?.let { backup ->
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { importPreview = null },
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("导入本地收藏数据") },
@@ -2232,7 +1981,7 @@ internal fun SettingsGeneralContent(
     }
 
     if (importApplying) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = {},
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("正在导入") },
@@ -2290,7 +2039,7 @@ internal fun SettingsGeneralContent(
     }
 
     SettingsSwitchItem(
-        icon = Icons.Default.Backup,
+        icon = LxIcons.Backup,
         title = "定时自动备份",
         description = "按设定周期自动把本地收藏导出到 下载/LxMusic 文件夹，防止数据丢失",
         checked = autoBackupEnabled,
@@ -2354,7 +2103,7 @@ internal fun SettingsGeneralContent(
     )
 
     if (showBackupIntervalDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showBackupIntervalDialog = false },
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("自动备份周期") },
@@ -2386,7 +2135,7 @@ internal fun SettingsGeneralContent(
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = autoBackupDays == days, onClick = null)
+                                LxRadioButton(selected = autoBackupDays == days, onClick = null)
                                 Spacer(modifier = Modifier.width(LxSpacing.s))
                                 Text(label, style = MaterialTheme.typography.bodyLarge)
                             }
@@ -2548,7 +2297,7 @@ internal fun SettingsProxyContent() {
     }
 
     if (showBackendDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showBackendDialog = false },
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("自定义后端地址") },
@@ -2639,9 +2388,9 @@ internal fun SettingsProxyContent() {
                         .clip(CircleShape)
                         .background(
                             when {
-                                vipStatus.canUseVip -> Color(0xFF4CAF50)
-                                vipStatus.isActivated && !vipStatus.isDeviceBound -> Color(0xFFFF9800)
-                                else -> Color(0xFF9E9E9E)
+                                vipStatus.canUseVip -> LxTheme.colors.success
+                                vipStatus.isActivated && !vipStatus.isDeviceBound -> LxTheme.colors.warning
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
                 )
@@ -2650,8 +2399,8 @@ internal fun SettingsProxyContent() {
                     text = if (!onlineConfigured) "此版本未配置在线服务（可导入音源使用）" else vipStatus.message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = when {
-                        vipStatus.canUseVip -> Color(0xFF4CAF50)
-                        vipStatus.isActivated && !vipStatus.isDeviceBound -> Color(0xFFFF9800)
+                        vipStatus.canUseVip -> LxTheme.colors.success
+                        vipStatus.isActivated && !vipStatus.isDeviceBound -> LxTheme.colors.warning
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
@@ -2687,7 +2436,7 @@ internal fun SettingsProxyContent() {
                     // 未激活或未绑定：显示激活按钮
                     Button(
                         onClick = { showActivateDialog = true },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                         modifier = Modifier.weight(1f)
                     ) { Text("激活 VIP") }
                 } else {
@@ -2709,7 +2458,7 @@ internal fun SettingsProxyContent() {
                             }
                         },
                         enabled = !isRefreshing,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (isRefreshing) {
@@ -2725,7 +2474,7 @@ internal fun SettingsProxyContent() {
                     }
                     OutlinedButton(
                         onClick = { showUnbindDialog = true },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                         modifier = Modifier.weight(1f)
                     ) { Text("解绑", color = MaterialTheme.colorScheme.error) }
                 }
@@ -2748,7 +2497,7 @@ internal fun SettingsProxyContent() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(
+                    LxSwitch(
                         checked = autoUpdate,
                         onCheckedChange = {
                             autoUpdate = it
@@ -2775,7 +2524,7 @@ internal fun SettingsProxyContent() {
 
     // 激活对话框
     if (showActivateDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showActivateDialog = false; activateError = null },
                 containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("激活 VIP 服务") },
@@ -2866,7 +2615,7 @@ internal fun SettingsProxyContent() {
 
     // 激活成功后未登录：引导去登录
     if (showLoginHint) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showLoginHint = false },
             containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("激活成功") },
@@ -2890,7 +2639,7 @@ internal fun SettingsProxyContent() {
 
     // 解绑确认对话框
     if (showUnbindDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showUnbindDialog = false },
                 containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
             title = { Text("确认解绑") },
@@ -2950,7 +2699,7 @@ internal fun SettingsAboutContent() {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.MusicNote,
+                            imageVector = LxIcons.MusicNote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(36.dp)
@@ -3024,7 +2773,7 @@ internal fun SettingsAboutContent() {
                     )
                 }
                 Spacer(modifier = Modifier.width(LxSpacing.m))
-                Switch(
+                LxSwitch(
                     checked = autoCheckUpdate,
                     onCheckedChange = {
                         autoCheckUpdate = it
@@ -3080,7 +2829,7 @@ internal fun SettingsAboutContent() {
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Default.SystemUpdate,
+                        imageVector = LxIcons.SystemUpdate,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
@@ -3136,7 +2885,7 @@ internal fun SettingsAboutContent() {
                     )
                 }
                 Icon(
-                    imageVector = Icons.Default.Group,
+                    imageVector = LxIcons.Group,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
@@ -3178,7 +2927,7 @@ internal fun SettingsAboutContent() {
                     )
                 }
                 Icon(
-                    imageVector = Icons.Default.OpenInBrowser,
+                    imageVector = LxIcons.OpenInBrowser,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -3227,7 +2976,7 @@ internal fun SettingsAboutContent() {
                     )
                 }
                 Icon(
-                    imageVector = Icons.Default.OpenInBrowser,
+                    imageVector = LxIcons.OpenInBrowser,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -3486,7 +3235,7 @@ internal fun SettingsPlayerStageContent(
                         listOf(Color(0xFF9AA5B1), Color(0xFF5B6672))
                     ),
                     previewImage = wallpaperUri,
-                    previewIcon = Icons.Default.Palette,
+                    previewIcon = LxIcons.Palette,
                     onClick = { selectBgPreset("wallpaper") }
                 )
 
@@ -3521,7 +3270,7 @@ internal fun SettingsPlayerStageContent(
                             horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("柔和", style = MaterialTheme.typography.bodySmall)
-                            Slider(
+                            LxSlider(
                                 value = playerCoverBlurAmount,
                                 onValueChange = onPlayerCoverBlurAmountChange,
                                 valueRange = 0f..100f,
@@ -3547,7 +3296,7 @@ internal fun SettingsPlayerStageContent(
                             horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("明亮", style = MaterialTheme.typography.bodySmall)
-                            Slider(
+                            LxSlider(
                                 value = playerCoverBlurDarken,
                                 onValueChange = onPlayerCoverBlurDarkenChange,
                                 valueRange = 0f..0.8f,
@@ -3594,7 +3343,7 @@ internal fun SettingsPlayerStageContent(
                             horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("透明", style = MaterialTheme.typography.bodySmall)
-                            Slider(
+                            LxSlider(
                                 value = playerBgOpacity,
                                 onValueChange = onPlayerBgOpacityChange,
                                 valueRange = 0.1f..1f,
@@ -3856,6 +3605,12 @@ internal fun SettingsPlayerStageContent(
                             }
                         }
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "只有带官方逐字时间轴（YRC/QRC/KRC/TTML）的歌词才启用逐字/液态动效；普通 LRC 会自动按整行高亮显示。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 HorizontalDivider(
@@ -3888,7 +3643,7 @@ internal fun SettingsPlayerStageContent(
                             horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             Text("轻", style = MaterialTheme.typography.bodySmall)
-                            Slider(
+                            LxSlider(
                                 value = playerLyricBlurAmount,
                                 onValueChange = onPlayerLyricBlurAmountChange,
                                 valueRange = 0f..30f,
@@ -4025,7 +3780,7 @@ internal fun PlayerSettingSwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(
+        LxSwitch(
             checked = checked && enabled,
             onCheckedChange = { onCheckedChange(it) },
             enabled = enabled
@@ -4108,7 +3863,7 @@ fun SettingsPlaybackContent(
                                 KuGouApi.audioQuality = qualityValue
                                 settingsPrefs.edit().putString("audio_quality", qualityValue).apply()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
                             border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
                             modifier = Modifier.weight(1f)
@@ -4235,7 +3990,7 @@ fun SettingsPlaybackContent(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                                         .background(MaterialTheme.colorScheme.primary)
                                         .clickable { onPlaybackVolumeBalanceChange(0f) }
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -4249,7 +4004,7 @@ fun SettingsPlaybackContent(
                         horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         Text("左", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Slider(
+                        LxSlider(
                             value = playbackVolumeBalance,
                             onValueChange = onPlaybackVolumeBalanceChange,
                             valueRange = -1f..1f,
@@ -4343,7 +4098,7 @@ fun SettingsPlaybackContent(
                     )
                     Spacer(modifier = Modifier.width(LxSpacing.xs))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = LxIcons.KeyboardArrowRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
@@ -4352,7 +4107,7 @@ fun SettingsPlaybackContent(
             }
 
             if (showIdleDialog) {
-                AlertDialog(
+                LxAlertDialog(
                     onDismissRequest = { showIdleDialog = false },
                     title = { Text("暂停后退出播放服务", fontWeight = FontWeight.Bold) },
                     text = {
@@ -4386,7 +4141,7 @@ fun SettingsPlaybackContent(
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        RadioButton(
+                                        LxRadioButton(
                                             selected = selected,
                                             onClick = {
                                                 settingsPrefs.edit()
@@ -4464,7 +4219,7 @@ fun SettingsPlaybackContent(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Slider(
+                        LxSlider(
                             value = playbackFadeInMs.toFloat(),
                             onValueChange = { onPlaybackFadeInMsChange(it.toInt()) },
                             valueRange = 0f..3000f,
@@ -4515,7 +4270,7 @@ fun SettingsPlaybackContent(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Slider(
+                        LxSlider(
                             value = playbackCrossfadeInMs.toFloat(),
                             onValueChange = { onPlaybackCrossfadeInMsChange(it.toInt()) },
                             valueRange = 0f..3000f,
@@ -4542,7 +4297,7 @@ fun SettingsPlaybackContent(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Slider(
+                        LxSlider(
                             value = playbackCrossfadeOutMs.toFloat(),
                             onValueChange = { onPlaybackCrossfadeOutMsChange(it.toInt()) },
                             valueRange = 0f..3000f,
@@ -4556,3 +4311,44 @@ fun SettingsPlaybackContent(
     }
 }
 
+
+/**
+ * 「主题包 × 配色」弹窗里的一个选项：标题 + 一行说明，整块可点。
+ * 被推荐的那项用主题色描边 + 主题色标题。
+ */
+@androidx.compose.runtime.Composable
+private fun PackConflictOption(
+    title: String,
+    desc: String,
+    onClick: () -> Unit,
+    highlight: Boolean = false,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
+            .background(
+                if (highlight) accent.copy(alpha = 0.08f) else Color.Transparent
+            )
+            .then(
+                if (highlight) Modifier.border(1.dp, accent.copy(alpha = 0.55f), com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
+                else Modifier
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (highlight) accent else MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = desc,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

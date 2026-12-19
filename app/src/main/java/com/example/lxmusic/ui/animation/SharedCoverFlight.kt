@@ -368,15 +368,16 @@ private fun Rect.isFiniteBounds(): Boolean = isFinite && !isEmpty
 
 val LocalSharedCoverFlight = staticCompositionLocalOf<SharedCoverFlightState?> { null }
 
-private const val DragOpenProgressThreshold = 0.14f  // 与参考项目一致（分母已改为播放条顶边距离）
-private const val DragOpenFlingVelocity = -900f
-private const val DragCancelFlingVelocity = 600f
+// 与 CurrentMusicX PlayerSheetDragController 对齐：
+//  · 展开时（从播放条上拉）：甩手阈值 600dp/s，或拖过 14% 行程即展开；
+//  · 收起时：甩手阈值 600dp/s，或当前进度 <= 82%（即下拉超过 18%）就收起。
+private const val DragOpenProgressThreshold = 0.14f
+private const val DragFlingVelocity = 600f
 
 /** 松手速度使用 dp/s，避免相同手势随屏幕密度改变展开判定 */
 fun shouldOpenNowPlayingFromDrag(progress: Float, velocityY: Float): Boolean = when {
-    velocityY > DragCancelFlingVelocity -> false
-    velocityY < DragOpenFlingVelocity && progress > 0.04f -> true
-    else -> progress > DragOpenProgressThreshold
+    kotlin.math.abs(velocityY) > DragFlingVelocity -> velocityY < 0f
+    else -> progress >= DragOpenProgressThreshold
 }
 
 private fun lerp(start: Rect, stop: Rect, fraction: Float): Rect = Rect(

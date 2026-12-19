@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,7 +97,7 @@ fun ThemeModeToggleButton(
         ) {
             // 月亮图标：浅色模式下完全展示（alpha=1, scale=1.0），深色模式下缩小并逆时针旋转淡出
             Icon(
-                imageVector = Icons.Outlined.DarkMode,
+                imageVector = LxIcons.DarkMode,
                 contentDescription = if (isDark) "切换为浅色模式" else "切换为深色模式",
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -111,7 +113,7 @@ fun ThemeModeToggleButton(
 
             // 太阳图标：深色模式下完全展示（alpha=1, scale=1.0），浅色模式下缩小并顺时针旋转淡出
             Icon(
-                imageVector = Icons.Outlined.LightMode,
+                imageVector = LxIcons.LightMode,
                 contentDescription = if (isDark) "切换为浅色模式" else "切换为深色模式",
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier

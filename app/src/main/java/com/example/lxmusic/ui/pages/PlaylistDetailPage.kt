@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -58,10 +60,10 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SelectAll
 import coil.compose.AsyncImage
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
+import com.example.lxmusic.ui.design.LxCheckbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -386,7 +388,7 @@ fun PlaylistDetailPage(
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(modifier = Modifier.height(LxSpacing.l))
@@ -444,7 +446,7 @@ fun PlaylistDetailPage(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 6.dp)
                                     ) {
-                                        Checkbox(
+                                        LxCheckbox(
                                             checked = isAllSelected,
                                             onCheckedChange = { checked ->
                                                 selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
@@ -507,7 +509,7 @@ fun PlaylistDetailPage(
                                     enabled = !isLoadingAll,
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(if (isLoadingAll) "加载中..." else "播放全部", fontWeight = FontWeight.SemiBold)
                                 }
@@ -527,7 +529,7 @@ fun PlaylistDetailPage(
                                     shape = CircleShape
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Checklist,
+                                        imageVector = LxIcons.Checklist,
                                         contentDescription = "批量管理",
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -644,7 +646,7 @@ fun PlaylistDetailPage(
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.QueueMusic,
+                            imageVector = LxIcons.QueueMusic,
                             contentDescription = "下一首播放",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -674,7 +676,7 @@ fun PlaylistDetailPage(
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LibraryMusic,
+                            imageVector = LxIcons.LibraryMusic,
                             contentDescription = "收藏到歌单",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -786,7 +788,7 @@ fun PlaylistDetailPage(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LibraryMusic,
+                                            imageVector = LxIcons.LibraryMusic,
                                             contentDescription = null,
                                             modifier = Modifier.size(24.dp),
                                             tint = MaterialTheme.colorScheme.primary
@@ -800,7 +802,7 @@ fun PlaylistDetailPage(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Icon(
-                                            imageVector = Icons.Default.ChevronRight,
+                                            imageVector = LxIcons.ChevronRight,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1182,7 +1184,7 @@ fun SearchPlaylistDetailPage(
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(modifier = Modifier.height(LxSpacing.l))
@@ -1259,7 +1261,7 @@ fun SearchPlaylistDetailPage(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 6.dp)
                                     ) {
-                                        Checkbox(
+                                        LxCheckbox(
                                             checked = isAllSelected,
                                             onCheckedChange = { checked ->
                                                 selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
@@ -1322,7 +1324,7 @@ fun SearchPlaylistDetailPage(
                                     enabled = !isLoadingAll,
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(if (isLoadingAll) "加载中..." else "播放全部", fontWeight = FontWeight.SemiBold)
                                 }
@@ -1343,7 +1345,7 @@ fun SearchPlaylistDetailPage(
                                         enabled = !isCollecting
                                     ) {
                                         Icon(
-                                            if (playlistCollected) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            if (playlistCollected) LxIcons.Favorite else LxIcons.FavoriteBorder,
                                             contentDescription = if (playlistCollected) "取消收藏歌单" else "收藏歌单",
                                             tint = if (playlistCollected) Color(0xFFE57373) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1358,7 +1360,7 @@ fun SearchPlaylistDetailPage(
                                         shape = CircleShape
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Checklist,
+                                            imageVector = LxIcons.Checklist,
                                             contentDescription = "批量管理",
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -1416,7 +1418,7 @@ fun SearchPlaylistDetailPage(
                                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -1518,7 +1520,7 @@ fun SearchPlaylistDetailPage(
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.QueueMusic,
+                            imageVector = LxIcons.QueueMusic,
                             contentDescription = "下一首播放",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -1548,7 +1550,7 @@ fun SearchPlaylistDetailPage(
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LibraryMusic,
+                            imageVector = LxIcons.LibraryMusic,
                             contentDescription = "收藏到歌单",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -1645,7 +1647,7 @@ fun SearchPlaylistDetailPage(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LibraryMusic,
+                                            imageVector = LxIcons.LibraryMusic,
                                             contentDescription = null,
                                             modifier = Modifier.size(24.dp),
                                             tint = MaterialTheme.colorScheme.primary
@@ -1659,7 +1661,7 @@ fun SearchPlaylistDetailPage(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Icon(
-                                            imageVector = Icons.Default.ChevronRight,
+                                            imageVector = LxIcons.ChevronRight,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1860,7 +1862,7 @@ fun CollectionDetailPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
-                    imageVector = if (type == "liked" || type == "favorites") Icons.Default.Favorite else Icons.Default.LibraryMusic,
+                    imageVector = if (type == "liked" || type == "favorites") LxIcons.Favorite else LxIcons.LibraryMusic,
                     contentDescription = null,
                     modifier = Modifier.size(56.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1907,7 +1909,7 @@ fun CollectionDetailPage(
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (type == "liked" || type == "favorites") Icons.Default.Favorite else Icons.Default.LibraryMusic,
+                                        imageVector = if (type == "liked" || type == "favorites") LxIcons.Favorite else LxIcons.LibraryMusic,
                                         contentDescription = null,
                                         modifier = Modifier.size(64.dp),
                                         tint = if (type == "liked") Color(0xFFE57373) else MaterialTheme.colorScheme.primary
@@ -1982,7 +1984,7 @@ fun CollectionDetailPage(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 6.dp)
                                     ) {
-                                        Checkbox(
+                                        LxCheckbox(
                                             checked = isAllSelected,
                                             onCheckedChange = { checked ->
                                                 selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
@@ -2036,7 +2038,7 @@ fun CollectionDetailPage(
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("播放全部", fontWeight = FontWeight.SemiBold)
                                 }
@@ -2057,7 +2059,7 @@ fun CollectionDetailPage(
                                     shape = CircleShape
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Checklist,
+                                        imageVector = LxIcons.Checklist,
                                         contentDescription = "批量管理",
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -2138,7 +2140,7 @@ fun CollectionDetailPage(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.QueueMusic,
+                            imageVector = LxIcons.QueueMusic,
                             contentDescription = "下一首播放",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -2168,7 +2170,7 @@ fun CollectionDetailPage(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LibraryMusic,
+                            imageVector = LxIcons.LibraryMusic,
                             contentDescription = "移动到歌单",
                             tint = if (hasSelection) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -2192,7 +2194,7 @@ fun CollectionDetailPage(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            imageVector = LxIcons.Delete,
                             contentDescription = "删除",
                             tint = if (hasSelection) MaterialTheme.colorScheme.error
                                    else MaterialTheme.colorScheme.error.copy(alpha = 0.38f),
@@ -2228,7 +2230,7 @@ fun CollectionDetailPage(
 
     // 批量删除确认对话框
     if (showDeleteConfirm) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
@@ -2364,7 +2366,7 @@ fun CollectionDetailPage(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.LibraryMusic,
+                                        imageVector = LxIcons.LibraryMusic,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                         tint = MaterialTheme.colorScheme.primary
@@ -2378,7 +2380,7 @@ fun CollectionDetailPage(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Icon(
-                                        imageVector = Icons.Default.ChevronRight,
+                                        imageVector = LxIcons.ChevronRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -2394,7 +2396,7 @@ fun CollectionDetailPage(
 
     // 重命名歌单弹窗
     if (showRenameDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
@@ -2459,7 +2461,7 @@ fun CollectionDetailPage(
                 ) {
                     Surface(
                         modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         val displayCover = playlistCoverUrl ?: songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
@@ -2473,7 +2475,7 @@ fun CollectionDetailPage(
                         } else {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.LibraryMusic,
+                                    LxIcons.LibraryMusic,
                                     contentDescription = null,
                                     modifier = Modifier.size(26.dp),
                                     tint = MaterialTheme.colorScheme.primary
@@ -2522,12 +2524,12 @@ fun CollectionDetailPage(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.DriveFileRenameOutline,
+                                imageVector = LxIcons.DriveFileRenameOutline,
                                 contentDescription = "重命名歌单",
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -2548,7 +2550,7 @@ fun CollectionDetailPage(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Default.ChevronRight,
+                            imageVector = LxIcons.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2574,12 +2576,12 @@ fun CollectionDetailPage(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                                 .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Image,
+                                imageVector = LxIcons.Image,
                                 contentDescription = "设置歌单封面图片",
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.secondary
@@ -2600,7 +2602,7 @@ fun CollectionDetailPage(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Default.ChevronRight,
+                            imageVector = LxIcons.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2668,7 +2670,7 @@ fun CollectionDetailPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.RestartAlt,
+                            imageVector = LxIcons.RestartAlt,
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = MaterialTheme.colorScheme.primary
@@ -2689,7 +2691,7 @@ fun CollectionDetailPage(
                         }
                         if (playlistCoverUrl == null || playlistCoverUrl == defaultCover) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = LxIcons.Check,
                                 contentDescription = "当前选中",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -2764,7 +2766,7 @@ fun CollectionDetailPage(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = LxIcons.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier.size(14.dp)

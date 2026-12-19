@@ -1,4 +1,5 @@
 ﻿package com.example.lxmusic.ui.shelf
+import com.example.lxmusic.ui.icons.LxIcons
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,10 +32,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -285,7 +286,7 @@ internal fun PlaylistRecordShelf(
             horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
         ) {
             ShelfCircle(label = "搜索歌曲", onClick = { searchOpen = true }) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = Color.White)
+                Icon(LxIcons.Search, null, Modifier.size(20.dp), tint = Color.White)
             }
             Column(
                 Modifier.weight(1f).padding(top = 2.dp),
@@ -317,7 +318,7 @@ internal fun PlaylistRecordShelf(
                 )
             }
             ShelfCircle(label = "返回歌曲列表", onClick = onClose) {
-                Icon(Icons.Rounded.Close, null, Modifier.size(21.dp), tint = Color.White)
+                Icon(LxIcons.Close, null, Modifier.size(21.dp), tint = Color.White)
             }
         }
 
@@ -340,7 +341,7 @@ internal fun PlaylistRecordShelf(
                 onClick = { selected?.let { onToggleLike?.invoke(it) } }
             ) {
                 Icon(
-                    imageVector = if (selected?.let(isLiked) == true) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    imageVector = if (selected?.let(isLiked) == true) LxIcons.Favorite else LxIcons.FavoriteBorder,
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                     tint = Color(0xFFFF4D6D)
@@ -357,17 +358,17 @@ internal fun PlaylistRecordShelf(
                     renderer.pick(index)
                 }
             ) {
-                Icon(Icons.Rounded.Shuffle, null, Modifier.size(21.dp), tint = Color(0xFF0E1420))
+                Icon(LxIcons.Shuffle, null, Modifier.size(21.dp), tint = Color(0xFF0E1420))
                 Text("帮我挑一首", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0E1420))
             }
             ShelfCircle(label = "唱片架选项", onClick = { optionsOpen = true }, size = footerSize) {
-                Icon(Icons.Rounded.Tune, null, Modifier.size(24.dp), tint = Color.White)
+                Icon(LxIcons.Tune, null, Modifier.size(24.dp), tint = Color.White)
             }
         }
     }
 
     if (optionsOpen) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { optionsOpen = false },
             title = { Text("唱片架") },
             text = {
@@ -416,7 +417,7 @@ internal fun PlaylistRecordShelf(
     }
 
     if (searchOpen) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { searchOpen = false },
             title = { Text("搜索唱片") },
             text = {
@@ -488,7 +489,7 @@ private fun ShelfSwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        LxSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

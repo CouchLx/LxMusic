@@ -8,6 +8,8 @@
 
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 /*
  * 播放器单页面（合并原 PlayerPage + LyricsPage）：
  * 顶栏 / 进度条 / 控制栏固定不动，中间区域卡片式翻页（0=封面卡 1=歌词卡）。
@@ -18,6 +20,7 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -30,6 +33,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -57,6 +61,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -86,8 +91,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -148,6 +154,7 @@ import com.example.lxmusic.ui.lyrics.NeriAdvancedLyricsView
 import com.example.lxmusic.ui.lyrics.MeiloxLiquidLyricsView
 import com.example.lxmusic.ui.lyrics.SyncedLyricsView
 import com.example.lxmusic.ui.lyrics.hasInstrumentalPlaceholder
+import com.example.lxmusic.ui.lyrics.hasOfficialWordTimedLyrics
 import com.example.lxmusic.ui.lyrics.parseNeteaseLyricsAuto
 import com.example.lxmusic.ui.lyrics.rememberLyricSeekHapticFeedback
 import com.example.lxmusic.ui.lyrics.resolveLyricPreviewTimeMs
@@ -160,6 +167,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.lxmusic.ui.components.resolveCoverModel
+import com.example.lxmusic.ui.player.PlayerFlightPiece
+import com.example.lxmusic.ui.player.PlayerFlightText
+import com.example.lxmusic.ui.player.PlayerPagerArtworkOverlay
+import com.example.lxmusic.ui.player.PlayerPagerArtworkState
+import com.example.lxmusic.ui.player.PlayerPagerRole
+import com.example.lxmusic.ui.player.playerFlightEndpoint
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
 
@@ -238,6 +252,9 @@ fun PlayerStage(
     playerCompactControls: Boolean = true,
     playerMinimalistControls: Boolean = true,
     playerShowTopFavorite: Boolean = true,
+    // 歌词页「隐藏歌词界面控制面板」（播放器菜单-歌词设置，实时生效并持久化）
+    playerLyricsHideControls: Boolean = false,
+    onPlayerLyricsHideControlsChange: (Boolean) -> Unit = {},
     // 歌词显示（播放器菜单-歌词设置，实时生效并持久化）
     // 两套独立：lyric* = 歌词页（歌词卡）；coverLyric* = 主页（封面卡歌词预览条），互不互通
     lyricFontSize: Float = 35f,
@@ -269,7 +286,10 @@ fun PlayerStage(
     // 私人漫游（仅网易云平台传入）：作为封面页左侧那一页，封面右划一格就到
     roamingController: com.example.lxmusic.data.roaming.PersonalRoamingController? = null,
     roamingLoggedIn: Boolean = false,
-    onRoamingLogin: () -> Unit = {}
+    onRoamingLogin: () -> Unit = {},
+    // 动态背景（由 MainActivity 传入）：要画在侧页布局的前景层里，这样拖侧页时
+    // 背景跟着播放器页面一起缩放/位移；封面页与歌词页共用这一层动态背景。
+    backdrop: @Composable () -> Unit = {}
 ) {
     // 页码：封面 0 / 歌词 1。私人漫游不再是 pager 的一页，改成封面页右滑拉出的侧页
     // （移植参考项目的 PlayerSidePageLayout：跟手拖动 + 前景缩小右移 + 侧页从底下露出）
@@ -370,6 +390,8 @@ fun PlayerStage(
         lyricText?.let { parseNeteaseLyricsAuto(it) }?.takeIf { it.isNotEmpty() }
             ?: emptyList()
     }
+    // 封面卡歌词预览条是否可启用逐字：只有官方逐字时间轴才开，普通 LRC 退化为整行高亮
+    val hasOfficialWordLyrics = remember(lyricText) { hasOfficialWordTimedLyrics(lyricText) }
     val lyricPreviewTimeMs = resolveLyricPreviewTimeMs(
         isDraggingSlider = isSeeking,
         sliderPreviewPositionMs = sliderPosition.toLong(),
@@ -417,6 +439,19 @@ fun PlayerStage(
     }
     // 音频参数文本（仅专辑页显示）：采样率 + 位深 + 格式（如 "44.1kHz 16bit FLAC" 或 "44.1kHz 320k MP3"）；
     val audioInfoText = if (pagerState.currentPage == coverPageIndex) currentAudioInfo else null
+
+    // ===== 封面页 ↔ 歌词页共享飞行（CurrentMusicX PlayerPagerArtwork 移植，混合端点版）=====
+    // 黑胶唱片样式是整页自绘（转盘/唱针），不参与共享封面飞行；其它封面形态正常参与。
+    val isAnyVinylCover = isRoundAlbum && (isVinylStyle || isVinylPointer || isVinylBase)
+    val pagerArtworkState = remember { PlayerPagerArtworkState() }
+    pagerArtworkState.enabled = !isAnyVinylCover
+    // 只在两页之间（0<progress<1）判定飞行中：在 graphicsLayer 里读，不触发整页重组
+    val pagerFlightActive: () -> Boolean = remember(pagerState, pagerArtworkState) {
+        {
+            val p = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            pagerArtworkState.enabled && pagerArtworkState.ready && p > 0.0005f && p < 0.9995f
+        }
+    }
 
     // ===== 横屏适配（参考 folia 宽屏双栏）：左栏=信息+封面 | 右栏=进度+歌词+控制 =====
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
@@ -514,6 +549,8 @@ fun PlayerStage(
                     rawLyrics = currentOrTargetLyricText,
                     translatedLyrics = currentOrTargetTranslations,
                     emptyStateText = if (isInstrumentalLyric) "纯音乐" else "暂无歌词",
+                    // 这里只传设置开关；视图内部会按目标歌 rawLyrics 是否为官方逐字再判定，
+                    // 无官方逐字时自动退整行高亮（切歌过渡时也不会沿用上一首状态）
                     karaokeEnabled = playerLyricsWordEffect,
                     lyricBlurEnabled = playerLyricBlur,
                     lyricBlurAmount = playerLyricBlurAmount,
@@ -526,12 +563,13 @@ fun PlayerStage(
     }
 
     // 进度条区域坐标：漫游侧页的手势要避开它（否则拖进度条会被当成「右滑开漫游」）
-    var progressAreaCoordinates by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-    val progressAreaModifier = Modifier.onGloballyPositioned { progressAreaCoordinates = it }
+    // 底部控制区坐标（两页各一份，随页面滑动；侧页手势用当前页的排除区）
+    var coverBottomArea by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var lyricsBottomArea by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
     // 进度条区（歌词卡紧凑模式进度条）：竖屏嵌在控制栏顶部、横屏独立在右栏顶部，提到分支外共用
     val compactProgressSection: @Composable () -> Unit = {
-        Box(progressAreaModifier) {
+        Box {
         PlayerProgressSection(
             isSeekingState = isSeekingState,
             sliderPositionState = sliderPositionState,
@@ -557,9 +595,62 @@ fun PlayerStage(
     }
 
     // ===== 横屏双栏布局（左：信息+封面；右：进度+歌词+控制；参考 folia 宽屏沉浸歌词） =====
+    // ===== 底部控制区（进度条 + 时间 + 控制栏）=====
+    // 用户要求：切页时底部控件跟着页面一起横向滑动（不再固定在底部、切完歌词页才消失）。
+    // 所以它改成了每一页内容的一部分：封面页 / 歌词页各画一份（滑走滑入都由 Pager 带动）。
+    val playerBottomControls: @Composable (onPlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit) -> Unit = { onPlaced ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned(onPlaced)
+        ) {
+            PlayerProgressSection(
+                isSeekingState = isSeekingState,
+                sliderPositionState = sliderPositionState,
+                pendingPreviewState = pendingPreviewState,
+                progressRatio = progressRatio,
+                totalDuration = totalDuration,
+                currentPosition = currentPosition,
+                durationState = durationState,
+                lyricHaptic = lyricHaptic,
+                playerLyricsSeekPreview = playerLyricsSeekPreview,
+                playerWaveformSlider = playerWaveformSlider,
+                playerMinimalistControls = playerMinimalistControls,
+                deepBackdrop = deepBackdrop,
+                primaryColor = primaryColor,
+                uiTint = uiTint,
+                uiTintVariant = uiTintVariant,
+                isPlaying = isPlaying,
+                isWaiting = progressState.isWaiting,
+                onSeek = onSeek,
+                audioInfo = audioInfoText
+            )
+            Spacer(modifier = Modifier.height(if (playerMinimalistControls) 8.dp else 12.dp))
+            PlayerFullControls(
+                compactProgressSection = compactProgressSection,
+                isLyricsCompact = false,
+                isPlaying = isPlaying,
+                playMode = playMode,
+                onPlayModeChange = onPlayModeChange,
+                onPrevious = onPrevious,
+                onNext = onNext,
+                onPlayPause = onPlayPause,
+                onPlaylistClick = onPlaylistClick,
+                deepBackdrop = deepBackdrop,
+                primaryColor = primaryColor,
+                uiTint = uiTint,
+                uiTintVariant = uiTintVariant,
+                playerMinimalistControls = playerMinimalistControls
+            )
+            Spacer(modifier = Modifier.height(LxSpacing.s))
+        }
+    }
+
     if (isLandscape) {
         // 右栏翻页状态（页0=歌曲信息+进度+控制；页1=歌词）；点击左侧封面可切页
         val landscapePagerState = rememberPagerState(pageCount = { 2 })
+        Box(Modifier.fillMaxSize()) {
+        backdrop()
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -592,7 +683,7 @@ fun PlayerStage(
                     lyricFontSize = coverLyricFontSize,
                     lyricFontWeight = coverLyricFontWeightValue,
                     lyricTextAlign = coverLyricTextAlign,
-                    karaokeEnabled = playerLyricsWordEffect,
+                    karaokeEnabled = playerLyricsWordEffect && hasOfficialWordLyrics,
                     lyricBlurEnabled = playerLyricBlur,
                     lyricBlurAmount = playerLyricBlurAmount,
                     isPlaying = isPlaying,
@@ -669,7 +760,7 @@ fun PlayerStage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        imageVector = if (isFavorite) LxIcons.Favorite else LxIcons.FavoriteBorder,
                                         contentDescription = if (isFavorite) "取消喜欢" else "喜欢",
                                         modifier = Modifier.size(24.dp),
                                         tint = if (isFavorite) Color(0xFFE57373) else uiTintVariant
@@ -686,7 +777,7 @@ fun PlayerStage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.MoreVert,
+                                        imageVector = LxIcons.MoreVert,
                                         contentDescription = stringResource(R.string.action_more),
                                         modifier = Modifier.size(24.dp),
                                         tint = uiTint
@@ -753,33 +844,37 @@ fun PlayerStage(
                 }
             }
         }
+        }
     }
 
     if (!isLandscape) {
-    // 私人漫游页：封面页右滑整页翻过去（普通翻页，播放器不缩放不变色）
+    // 侧页（还原 CurrentMusicX PlayerSidePageLayout 手感）：
+    //  封面页向右滑 → 私人漫游（没有漫游数据源时不允许）
+    //  歌词页向左滑 → 歌曲详情（歌曲介绍）
     val sidePageState = remember { com.example.lxmusic.ui.roaming.PlayerSidePageState(scope) }
-    // 漫游页打开时，返回键先翻回播放器（而不是直接收起整个播放器）
+    // 侧页打开时，返回键先翻回播放器（而不是直接收起整个播放器）
     androidx.activity.compose.BackHandler(enabled = sidePageState.active) {
         sidePageState.close()
     }
     com.example.lxmusic.ui.roaming.PlayerSidePageLayout(
         state = sidePageState,
-        enabled = roamingEnabled,
+        enabled = true,
         openingDirection = {
-            // 用「位置」判断而不是 isScrollInProgress：
-            // pager 即使在边界也会在拖动中报告 scrolling=true，那会把右滑全拦掉。
-            // 只停稳在封面页（offset=0）才允许往右翻出漫游页。
-            if (pagerState.currentPage == coverPageIndex &&
-                kotlin.math.abs(pagerState.currentPageOffsetFraction) <= 0.02f
-            ) 1f else 0f
+            // 与参考一致：位置不在停稳态（正在横滑）→ 不允许开侧页；
+            // （「封面页滑到歌词页末尾不继续滑出侧页」由 PlayerSidePageLayout 的 gestureStartDirection 处理）
+            // 封面页向右（+1，私人漫游，没登录数据源时 0）；歌词页向左（-1，歌曲详情）
+            when {
+                kotlin.math.abs(pagerState.currentPageOffsetFraction) > 0.001f -> 0f
+                pagerState.currentPage == coverPageIndex -> if (roamingController != null) 1f else 0f
+                else -> -1f
+            }
         },
-        // 进度条区域排除：从进度条上起手的横向拖动归进度条自己，不能翻到漫游页
-        excludedArea = { progressAreaCoordinates },
+        pagerScrolling = { pagerState.isScrollInProgress },
+        // 底部进度条/控制栏区域排除：从那里起手的横向拖动不翻侧页
+        excludedArea = { if (pagerState.currentPage == coverPageIndex) coverBottomArea else lyricsBottomArea },
         side = {
-            // 酷狗平台没有私人漫游（roamingController = null）：这里必须判空，
-            // 否则侧页一旦被组合（常驻组合）就会 NPE 闪退
             val controller = roamingController
-            if (controller != null) {
+            if (controller != null && sidePageState.direction > 0f) {
                 com.example.lxmusic.ui.roaming.PlayerRoamingPage(
                     controller = controller,
                     isLoggedIn = roamingLoggedIn,
@@ -789,9 +884,17 @@ fun PlayerStage(
                     tint = uiTint,
                     tintVariant = uiTintVariant
                 )
+            } else {
+                com.example.lxmusic.ui.roaming.PlayerSideContent(
+                    song = song,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     ) {
+    // 动态背景放进侧页前景层（跟播放器页面一起缩放位移）；封面页 / 歌词页共用。
+    Box(Modifier.fillMaxSize()) {
+    backdrop()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -806,47 +909,70 @@ fun PlayerStage(
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                val titleStyle = MaterialTheme.typography.titleLarge
-                val artistStyle = MaterialTheme.typography.bodyMedium
-                Text(
-                    text = song.title,
-                    style = titleStyle,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Start,
-                    color = uiTint,
+            // 顶栏左侧（与右侧喜欢 / 更多同一行）：
+            //  · 封面页 = 原来的歌名/歌手（大字），横滑去歌词页时随进度淡出；
+            //  · 歌词页 = 小封面 + 歌名/歌手，封面归位（进度 0.7→1）时渐显。
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val coverTitleStyle = MaterialTheme.typography.titleLarge
+                val coverArtistStyle = MaterialTheme.typography.bodyMedium
+                Column(
                     modifier = Modifier
-                        .onGloballyPositioned { c ->
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val p = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                            alpha = coverAlpha() * (1f - (p * 2.2f).coerceIn(0f, 1f))
+                        },
+                ) {
+                    Text(
+                        text = song.title,
+                        style = coverTitleStyle,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Start,
+                        color = uiTint,
+                        modifier = Modifier.onGloballyPositioned { c ->
                             onTitleTarget?.invoke(
                                 if (!c.isAttached) null else PlayerTextFlightTarget(
                                     bounds = c.boundsInRoot(),
-                                    fontSizeSp = titleStyle.fontSize.value,
+                                    fontSizeSp = coverTitleStyle.fontSize.value,
                                     color = uiTint
                                 )
                             )
-                        }
-                        .graphicsLayer { alpha = coverAlpha() }
-                )
-                Text(
-                    text = song.artist.ifEmpty { "未知歌手" },
-                    style = artistStyle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Start,
-                    color = uiTintVariant,
-                    modifier = Modifier
-                        .onGloballyPositioned { c ->
+                        },
+                    )
+                    Text(
+                        text = song.artist.ifEmpty { "未知歌手" },
+                        style = coverArtistStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Start,
+                        color = uiTintVariant,
+                        modifier = Modifier.onGloballyPositioned { c ->
                             onArtistTarget?.invoke(
                                 if (!c.isAttached) null else PlayerTextFlightTarget(
                                     bounds = c.boundsInRoot(),
-                                    fontSizeSp = artistStyle.fontSize.value,
+                                    fontSizeSp = coverArtistStyle.fontSize.value,
                                     color = uiTintVariant
                                 )
                             )
-                        }
-                        .graphicsLayer { alpha = coverAlpha() }
+                        },
+                    )
+                }
+                LyricsPageHeader(
+                    song = song,
+                    flightState = pagerArtworkState,
+                    pagerProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                    uiTint = uiTint,
+                    uiTintVariant = uiTintVariant,
+                    isRoundAlbum = isRoundAlbum,
+                    onCoverClick = { scope.launch { pagerState.animateScrollToPage(coverPageIndex) } },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             // 睡眠定时进行中：在喜欢按钮左侧显示秒表图标 + 实时倒计时（延长态显示 +分:秒），
@@ -869,7 +995,7 @@ fun PlayerStage(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Timer,
+                        imageVector = LxIcons.Timer,
                         contentDescription = "睡眠定时",
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -899,7 +1025,7 @@ fun PlayerStage(
                         modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
-                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            imageVector = if (isFavorite) LxIcons.Favorite else LxIcons.FavoriteBorder,
                             contentDescription = if (isFavorite) "取消喜欢" else "喜欢",
                             modifier = Modifier.size(24.dp),
                             tint = if (isFavorite) Color(0xFFE57373) else uiTintVariant
@@ -918,7 +1044,7 @@ fun PlayerStage(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
-                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                imageVector = if (isFavorite) LxIcons.Favorite else LxIcons.FavoriteBorder,
                                 contentDescription = if (isFavorite) "取消喜欢" else "喜欢",
                                 modifier = Modifier.size(24.dp),
                                 tint = if (isFavorite) Color(0xFFE57373) else uiTintVariant
@@ -968,7 +1094,7 @@ fun PlayerStage(
                 }
             ) {
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = LxIcons.MoreVert,
                     contentDescription = stringResource(R.string.action_more),
                     tint = uiTint
                 )
@@ -978,32 +1104,99 @@ fun PlayerStage(
         Spacer(modifier = Modifier.height(LxSpacing.l))
         }
 
-        // ===== 中间卡片翻页区（唯一可变区域） =====
-        HorizontalPager(
-            state = pagerState,
+        // ===== 中间翻页区（照 CurrentMusicX PlayerScreen：2 页全幅横滑，不再做离屏卡片缩放补丁）=====
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            beyondViewportPageCount = 1
+                .weight(1f)
+                .onGloballyPositioned { pagerArtworkState.setReferenceRoot(it) }
+        ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+            // 与参考一致：禁用过度滚动光效、固定 240ms LinearOutSlowIn 吸附动画；
+            // 侧页打开期间 Pager 不响应横滑（除非这一次滑动就是 Pager 自己在拖）
+            overscrollEffect = null,
+            userScrollEnabled = !sidePageState.active || sidePageState.pagerDragging,
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                snapAnimationSpec = tween(240, easing = LinearOutSlowInEasing)
+            )
         ) { page ->
-            val cardPage = page
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // 跟手拖动时：离屏卡片轻微缩放 + 淡出。
-                    .graphicsLayer {
-                        val info = pagerState.layoutInfo.visiblePagesInfo
-                            .firstOrNull { it.index == cardPage } ?: return@graphicsLayer
-                        val viewport = pagerState.layoutInfo.viewportSize.width.toFloat().coerceAtLeast(1f)
-                        val p = abs(info.offset / viewport).coerceIn(0f, 1f)
-                        scaleX = (1f - 0.08f * p).coerceAtLeast(0.85f)
-                        scaleY = (1f - 0.08f * p).coerceAtLeast(0.85f)
-                        alpha = (1f - 0.12f * p).coerceAtLeast(0.8f)
+            when (page) {
+                lyricsPageIndex -> Box(Modifier.fillMaxSize()) {
+                    // 歌词页：歌词 + 自己的底部区域（随页面一起滑动）
+                    Column(Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) { lyricsStage() }
+                        if (playerLyricsHideControls) {
+                            // 隐藏歌词控制面板：左下角小「词」按钮（样式照参考截图），
+                            // 点它直达「歌词设置」页，可在里面关掉隐藏模式
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { lyricsBottomArea = it }
+                                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 22.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            playerMenuSubPage = "lyrics"
+                                            showPlayerMenu = true
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(uiTint.copy(alpha = 0.10f))
+                                            .border(
+                                                1.dp,
+                                                uiTintVariant.copy(alpha = 0.55f),
+                                                RoundedCornerShape(7.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = "词",
+                                            color = uiTint,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "歌词设置",
+                                        color = uiTintVariant,
+                                        fontSize = 12.sp,
+                                        letterSpacing = 0.6.sp,
+                                    )
+                                }
+                            }
+                        } else {
+                            playerBottomControls { lyricsBottomArea = it }
+                        }
                     }
-            ) {
-                when (cardPage) {
-                    lyricsPageIndex -> lyricsStage()
-                    coverPageIndex -> PlayerCoverCard(
+                }
+                else -> Box(
+                    Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { pagerArtworkState.setCoverPage(it) }
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                    PlayerCoverCard(
                         song = song,
                         isRoundAlbum = isRoundAlbum,
                         isRotating = isRotating,
@@ -1020,7 +1213,7 @@ fun PlayerStage(
                         lyricFontSize = coverLyricFontSize,
                         lyricFontWeight = coverLyricFontWeightValue,
                         lyricTextAlign = coverLyricTextAlign,
-                        karaokeEnabled = playerLyricsWordEffect,
+                        karaokeEnabled = playerLyricsWordEffect && hasOfficialWordLyrics,
                         lyricBlurEnabled = playerLyricBlur,
                         lyricBlurAmount = playerLyricBlurAmount,
                         isPlaying = isPlaying,
@@ -1029,71 +1222,31 @@ fun PlayerStage(
                         onSeekTo = onSeek,
                         onOpenLyrics = { scope.launch { pagerState.animateScrollToPage(lyricsPageIndex) } },
                         onCoverTarget = onCoverTarget,
-                        coverAlpha = coverAlpha
+                        coverAlpha = coverAlpha,
+                        pagerFlightState = pagerArtworkState,
+                        pagerFlightHidden = pagerFlightActive,
+                        onTitleTarget = onTitleTarget,
+                        onArtistTarget = onArtistTarget,
                     )
-                    else -> lyricsStage()
+                    }
+                    playerBottomControls { coverBottomArea = it }
+                    }
                 }
             }
         }
-        // ===== 底部区域：主页进度条独立在控制栏上方；歌词卡时进度条滑入控制栏顶部紧贴播放键 =====
-        // 整个底部区域（进度条/时间/控制键）都从漫游侧页手势里排除：
-        // 否则拖进度条、拖时间标签都会被当成「右滑开漫游」
-        Column(Modifier.fillMaxWidth().then(progressAreaModifier)) {
-        val isLyricsCompact = pagerState.currentPage == lyricsPageIndex && playerCompactControls
-        // 主页：进度条独立在控制栏上方（歌词卡时淡出让位）
-        androidx.compose.animation.AnimatedVisibility(
-            visible = !isLyricsCompact,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(150))
-        ) {
-            PlayerProgressSection(
-                isSeekingState = isSeekingState,
-                sliderPositionState = sliderPositionState,
-                pendingPreviewState = pendingPreviewState,
-                progressRatio = progressRatio,
-                totalDuration = totalDuration,
-                currentPosition = currentPosition,
-                durationState = durationState,
-                lyricHaptic = lyricHaptic,
-                playerLyricsSeekPreview = playerLyricsSeekPreview,
-                playerWaveformSlider = playerWaveformSlider,
-                playerMinimalistControls = playerMinimalistControls,
-                deepBackdrop = deepBackdrop,
-                primaryColor = primaryColor,
-                uiTint = uiTint,
-                uiTintVariant = uiTintVariant,
-                isPlaying = isPlaying,
-                isWaiting = progressState.isWaiting,
-                onSeek = onSeek,
-                audioInfo = audioInfoText
-            )
-        }
-        // 间隙：歌词卡时收缩，让进度条更贴控制栏
-        val bottomGap by animateDpAsState(
-            targetValue = if (isLyricsCompact) 4.dp else (if (playerMinimalistControls) 8.dp else 12.dp),
-            animationSpec = spring(dampingRatio = 0.8f),
-            label = "bottomGap"
+        // 共享封面/歌名/歌手浮层（仅两页之间绘制，坐标与页面坐标一致）
+        PlayerPagerArtworkOverlay(
+            state = pagerArtworkState,
+            coverModel = song.resolveCoverModel(),
+            progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+            rotationDegrees = { if (isRoundAlbum && isRotating) rotationAngle() else 0f },
+            startCorner = if (isRoundAlbum) 999.dp else 16.dp,
+            endCorner = if (isRoundAlbum) 999.dp else 8.dp,
+            modifier = Modifier.fillMaxSize(),
         )
-        Spacer(modifier = Modifier.height(bottomGap))
-        PlayerFullControls(
-            compactProgressSection = compactProgressSection,
-            isLyricsCompact = isLyricsCompact,
-            isPlaying = isPlaying,
-            playMode = playMode,
-            onPlayModeChange = onPlayModeChange,
-            onPrevious = onPrevious,
-            onNext = onNext,
-            onPlayPause = onPlayPause,
-            onPlaylistClick = onPlaylistClick,
-            deepBackdrop = deepBackdrop,
-            primaryColor = primaryColor,
-            uiTint = uiTint,
-            uiTintVariant = uiTintVariant,
-            playerMinimalistControls = playerMinimalistControls
-        )
-        Spacer(modifier = Modifier.height(LxSpacing.s))
         }
         }
+    }
     }
     }
 
@@ -1117,7 +1270,11 @@ fun PlayerStage(
             onLyricFontWeightChange = if (onCoverPage) onCoverLyricFontWeightChange else onLyricFontWeightChange,
             onLyricFontWeightPersist = if (onCoverPage) onCoverLyricFontWeightPersist else onLyricFontWeightPersist,
             lyricAlignment = if (onCoverPage) coverLyricAlignment else lyricAlignment,
-            onLyricAlignmentChange = if (onCoverPage) onCoverLyricAlignmentChange else onLyricAlignmentChange
+            onLyricAlignmentChange = if (onCoverPage) onCoverLyricAlignmentChange else onLyricAlignmentChange,
+            // 「隐藏歌词界面控制面板」只在歌词页的歌词设置里出现
+            showHideControlsOption = !onCoverPage,
+            lyricsHideControls = playerLyricsHideControls,
+            onLyricsHideControlsChange = onPlayerLyricsHideControlsChange,
         )
     }
 }
@@ -1418,9 +1575,9 @@ private fun PlayerFullControls(
                 ) {
                     Icon(
                         imageVector = when (playMode) {
-                            1 -> Icons.Default.Shuffle
-                            2 -> Icons.Default.RepeatOne
-                            else -> Icons.Default.Repeat
+                            1 -> LxIcons.Shuffle
+                            2 -> LxIcons.RepeatOne
+                            else -> LxIcons.Repeat
                         },
                         contentDescription = stringResource(R.string.action_play_mode),
                         modifier = Modifier.size(24.dp),
@@ -1442,7 +1599,7 @@ private fun PlayerFullControls(
                     .padding(start = 60.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.SkipPrevious,
+                    imageVector = LxIcons.SkipPrevious,
                     contentDescription = stringResource(R.string.action_previous),
                     modifier = Modifier.size(32.dp),
                     tint = uiTint
@@ -1458,7 +1615,7 @@ private fun PlayerFullControls(
                     .padding(end = 60.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.SkipNext,
+                    imageVector = LxIcons.SkipNext,
                     contentDescription = stringResource(R.string.action_next),
                     modifier = Modifier.size(32.dp),
                     tint = uiTint
@@ -1476,7 +1633,7 @@ private fun PlayerFullControls(
                     onClick = onPlaylistClick
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Menu,
+                        imageVector = LxIcons.Menu,
                         contentDescription = "播放列表",
                         modifier = Modifier.size(24.dp),
                         tint = uiTintVariant
@@ -1496,12 +1653,96 @@ private fun PlayerFullControls(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (isPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                     contentDescription = if (isPlaying) "暂停" else "播放",
                     modifier = Modifier.size(36.dp),
                     tint = MaterialTheme.colorScheme.onPrimary
                 )
             }
+        }
+    }
+}
+
+// ==================== 卡片 1：歌词页头部（小封面 + 歌名/歌手，参考版面） ====================
+
+@Composable
+private fun LyricsPageHeader(
+    song: SongInfo,
+    flightState: PlayerPagerArtworkState,
+    pagerProgress: () -> Float,
+    uiTint: Color,
+    uiTintVariant: Color,
+    isRoundAlbum: Boolean,
+    onCoverClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val coverModel = remember(song.filePath, song.albumArtUri) { song.resolveCoverModel() }
+        // 歌词页顶部封面：停到歌词页才显示（滑动途中由共享封面浮层接管）；
+        // 点它回封面页（对应封面页点大封面进歌词页）
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .playerFlightEndpoint(flightState, PlayerPagerRole.LYRICS, PlayerFlightPiece.COVER)
+                .graphicsLayer { alpha = if (pagerProgress() > 0.9995f) 1f else 0f }
+                .clip(if (isRoundAlbum) CircleShape else LxRadius.sm)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onCoverClick() },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (coverModel != null) {
+                Image(
+                    painter = rememberAsyncImagePainter(model = coverModel),
+                    contentDescription = "专辑封面",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = uiTintVariant.copy(alpha = 0.5f),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        // 歌名/歌手不飞：随封面归位（进度 0.7→1）渐显，和封面一起出现
+        val textAlpha: () -> Float = {
+            val p = pagerProgress().coerceIn(0f, 1f)
+            ((p - .7f) / .3f).coerceIn(0f, 1f)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                color = uiTint,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = textAlpha() },
+            )
+            Text(
+                text = song.artist.ifEmpty { "未知歌手" },
+                color = uiTintVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = textAlpha() },
+            )
         }
     }
 }
@@ -1543,7 +1784,10 @@ private fun PlayerCoverCard(
     coverAlpha: () -> Float = { 1f },
     // 顶栏文字落点（歌名 / 歌手）：展开时文字从播放条飞到这里
     onTitleTarget: ((PlayerTextFlightTarget?) -> Unit)? = null,
-    onArtistTarget: ((PlayerTextFlightTarget?) -> Unit)? = null
+    onArtistTarget: ((PlayerTextFlightTarget?) -> Unit)? = null,
+    // 封面页 ↔ 歌词页共享飞行（CurrentMusicX PlayerPagerArtwork 混合端点版）
+    pagerFlightState: PlayerPagerArtworkState? = null,
+    pagerFlightHidden: () -> Boolean = { false },
 ) {
     // 方形封面圆角（px）：上报给展开动画的封面飞行层
     val coverCornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
@@ -1619,12 +1863,7 @@ private fun PlayerCoverCard(
                         contentKey = { it.filePath },
                         label = "albumAnim"
                     ) { targetSong ->
-                        val targetModel: Any = when {
-                            targetSong.albumArtUri != null && (targetSong.albumArtUri.startsWith("/") || targetSong.albumArtUri.startsWith("file://")) ->
-                                File(targetSong.albumArtUri.removePrefix("file://"))
-                            targetSong.albumArtUri != null -> Uri.parse(targetSong.albumArtUri)
-                            else -> File(targetSong.filePath)
-                        }
+                        val targetModel: Any? = targetSong.resolveCoverModel()
                         val targetPainter = rememberAsyncImagePainter(model = targetModel)
                         // 封面加载完成前显示音符占位；完成时做一次淡入淡出，
                         // 避免打开播放器瞬间「音符 → 封面」硬切闪一下
@@ -1670,10 +1909,18 @@ private fun PlayerCoverCard(
                                         .sharedCoverTarget(
                                             cornerRadius = if (isRoundAlbum) 999.dp else 16.dp
                                         )
+                                        .then(
+                                            if (pagerFlightState != null) Modifier.playerFlightEndpoint(
+                                                pagerFlightState, PlayerPagerRole.COVER, PlayerFlightPiece.COVER
+                                            ) else Modifier
+                                        )
                                         .clip(
                                             if (isRoundAlbum) CircleShape else LxRadius.lg
                                         )
-                                        .graphicsLayer { alpha = coverAlpha() },
+                                        // 展开/收起 morph 与 页内翻页飞行 两种情况下都隐藏原生封面
+                                        .graphicsLayer {
+                                            alpha = coverAlpha() * (if (pagerFlightHidden()) 0f else 1f)
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                 // 旋转只放在内层：外层节点负责上报飞行目标，
@@ -1711,7 +1958,7 @@ private fun PlayerCoverCard(
                                     // 默认图标
                                     if (coverAlpha < 1f) {
                                         Icon(
-                                            imageVector = Icons.Default.MusicNote,
+                                            imageVector = LxIcons.MusicNote,
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .size(80.dp)
@@ -1728,6 +1975,7 @@ private fun PlayerCoverCard(
             }
         }
 
+        // 封面下方：歌名 + 歌手（参考版面；同时是「封面页 ↔ 歌词页」共享文字飞行的封面端）
         if (showLyricPreview) {
         Spacer(modifier = Modifier.height(LxSpacing.m))
 
@@ -2058,7 +2306,7 @@ private fun PlayerMenuRow(
         }
         Spacer(modifier = Modifier.width(LxSpacing.s))
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = LxIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -2095,7 +2343,11 @@ private fun PlayerMenuSheet(
     onLyricFontWeightChange: (Float) -> Unit,
     onLyricFontWeightPersist: (Float) -> Unit = {},
     lyricAlignment: String,
-    onLyricAlignmentChange: (String) -> Unit
+    onLyricAlignmentChange: (String) -> Unit,
+    // 仅歌词页显示：隐藏歌词界面控制面板（开关）
+    showHideControlsOption: Boolean = false,
+    lyricsHideControls: Boolean = false,
+    onLyricsHideControlsChange: (Boolean) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     // null = 主菜单；"lyrics" = 歌词设置子页；"sleep" = 睡眠定时节（子页退出直接关闭菜单）
@@ -2130,27 +2382,27 @@ private fun PlayerMenuSheet(
                 // 四个入口收进同一张圆角卡，用分隔线隔开：
                 // 原来每项各自一张卡片且首尾紧贴，观感拥挤（用户反馈"太紧凑"）
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
                         PlayerMenuRow(
-                            icon = Icons.Default.Settings,
+                            icon = LxIcons.Settings,
                             title = "歌词设置",
                             subtitle = "$targetLabel：字体大小、粗细与排版",
                             onClick = { subPage = "lyrics" }
                         )
                         PlayerMenuDivider()
                         PlayerMenuRow(
-                            icon = Icons.Default.Timer,
+                            icon = LxIcons.Timer,
                             title = "睡眠定时",
                             subtitle = "定时暂停播放，可自动延长到整首播完",
                             onClick = { subPage = "sleep" }
                         )
                         PlayerMenuDivider()
                         PlayerMenuRow(
-                            icon = Icons.Default.VolumeUp,
+                            icon = LxIcons.VolumeUp,
                             title = "声音设置",
                             subtitle = "音量、声道平衡、速度与音调、输出选项",
                             onClick = {
@@ -2160,7 +2412,7 @@ private fun PlayerMenuSheet(
                         )
                         PlayerMenuDivider()
                         PlayerMenuRow(
-                            icon = Icons.Default.Equalizer,
+                            icon = LxIcons.Equalizer,
                             title = "均衡器",
                             subtitle = "多段均衡、低音增强、环绕声与专业模式",
                             onClick = {
@@ -2194,7 +2446,7 @@ private fun PlayerMenuSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = LxIcons.ArrowBack,
                             contentDescription = "退出",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -2211,7 +2463,7 @@ private fun PlayerMenuSheet(
                 // 三项设置收进同一张卡，用分隔线隔开；数值挪到标题行右侧、与滑杆拉开间距。
                 // 原来是「4dp 间距 + 滑杆后 48dp 值」的紧凑堆叠，观感拥挤。
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2232,7 +2484,7 @@ private fun PlayerMenuSheet(
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            Slider(
+                            LxSlider(
                                 value = lyricFontSize,
                                 onValueChange = {
                                     latestFontSize = it
@@ -2259,7 +2511,7 @@ private fun PlayerMenuSheet(
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            Slider(
+                            LxSlider(
                                 value = lyricFontWeight,
                                 onValueChange = {
                                     latestFontWeight = it
@@ -2284,7 +2536,7 @@ private fun PlayerMenuSheet(
                                     .forEach { (value, label) ->
                                         val selected = lyricAlignment == value
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                                             color = if (selected) {
                                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                             } else {
@@ -2311,6 +2563,34 @@ private fun PlayerMenuSheet(
                                             }
                                         }
                                     }
+                            }
+                        }
+                        if (showHideControlsOption) {
+                            PlayerMenuDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onLyricsHideControlsChange(!lyricsHideControls) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "隐藏歌词界面控制面板",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "开启后歌词页底部隐藏进度条和播放按键，只保留「显示控制面板」入口；顶栏收藏/更多保留",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Switch(
+                                    checked = lyricsHideControls,
+                                    onCheckedChange = onLyricsHideControlsChange,
+                                )
                             }
                         }
                     }

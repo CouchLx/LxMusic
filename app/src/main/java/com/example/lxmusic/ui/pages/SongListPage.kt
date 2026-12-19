@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -146,7 +148,7 @@ fun SongListPage(
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(modifier = Modifier.height(LxSpacing.l))
@@ -171,7 +173,7 @@ fun SongListPage(
                             shape = LxRadius.xxl,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                            Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("播放全部")
                         }
@@ -222,7 +224,7 @@ fun SongListPage(
                                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(LxSpacing.m))

@@ -44,6 +44,9 @@ object CrossSourceLyric {
     /** 每次最多探测几个候选（每个候选 2 个请求：search/lyric + lyric），避免拖慢 */
     private const val MAX_CANDIDATES = 4
 
+    /** 跨源结果：krc 非空=命中；krc 为空且 definitive=true 表示确实搜过且没有匹配（可据此结案） */
+    data class CrossSourceResult(val krc: String?, val definitive: Boolean)
+
     /**
      * 按歌名+歌手去酷狗找逐字 KRC。
      *
@@ -53,22 +56,34 @@ object CrossSourceLyric {
      * @return 校验通过的 KRC 文本；找不到/校验不过返回 null
      */
     suspend fun fetchKugouVerbatim(song: SongInfo, referenceLyric: String?): String? =
+        fetchKugouVerbatimDetailed(song, referenceLyric).krc
+
+    /**
+     * 带三态判定的跨源查询：网络异常时 definitive=false，调用方不得据此把歌曲标记为「无逐字」。
+     */
+    suspend fun fetchKugouVerbatimDetailed(song: SongInfo, referenceLyric: String?): CrossSourceResult =
         withContext(Dispatchers.IO) {
             val referenceLines = referenceLineKeys(referenceLyric)
             if (referenceLines.size < MIN_MATCHED_LINES) {
                 // 没有可用的参考行文本（无歌词/纯音乐/只有职员行）→ 无从校验，不做跨源
-                return@withContext null
+                return@withContext CrossSourceResult(null, true)
             }
             val queries = buildQueries(song.title, song.artist)
-            if (queries.isEmpty()) return@withContext null
+            if (queries.isEmpty()) return@withContext CrossSourceResult(null, true)
 
             val seenHashes = mutableSetOf<String>()
             var inspected = 0
+            var sawError = false
 
             for (query in queries) {
-                val songs = runCatching {
+                val searchResp = try {
                     KuGouApi.service.search(keywords = query, page = 1, pageSize = 15, type = "song")
-                }.getOrNull()?.data?.lists.orEmpty()
+                } catch (e: Exception) {
+                    sawError = true
+                    Log.w(TAG, "跨源搜索失败：$query (${e.message})")
+                    null
+                }
+                val songs = searchResp?.data?.lists.orEmpty()
                 if (songs.isEmpty()) continue
 
                 // 先按时长筛，再按"时长最接近"探测，命中概率最高
@@ -85,11 +100,15 @@ object CrossSourceLyric {
                     .map { it.first }
 
                 for (candidate in durationMatched) {
-                    if (inspected >= MAX_CANDIDATES) return@withContext null
+                    if (inspected >= MAX_CANDIDATES) {
+                        return@withContext CrossSourceResult(null, !sawError)
+                    }
                     if (!seenHashes.add(candidate.hash)) continue
                     inspected++
 
-                    val krc = fetchKrc(candidate.hash)
+                    val fetched = fetchKrc(candidate.hash)
+                    if (fetched.second) sawError = true
+                    val krc = fetched.first
                     if (krc.isNullOrBlank()) continue
 
                     val ratio = textMatchRatio(referenceLines, krc)
@@ -100,11 +119,11 @@ object CrossSourceLyric {
                     )
                     if (ratio >= MIN_TEXT_MATCH_RATIO) {
                         Log.d(TAG, "跨源逐字命中：${song.title} - ${song.artist} → 酷狗 ${candidate.hash}")
-                        return@withContext krc
+                        return@withContext CrossSourceResult(krc, true)
                     }
                 }
             }
-            null
+            CrossSourceResult(null, !sawError)
         }
 
     /** 搜索关键词：歌名+歌手优先，其次清洗后的歌名（去掉 Live/伴奏/括号副标题） */
@@ -124,17 +143,23 @@ object CrossSourceLyric {
         return queries.take(2)
     }
 
-    /** 酷狗：hash → search/lyric 拿 id+accesskey → lyric?fmt=krc&decode=true */
-    private suspend fun fetchKrc(hash: String): String? {
-        val candidate = runCatching {
+    /** 酷狗：hash → search/lyric 拿 id+accesskey → lyric?fmt=krc&decode=true；second=是否发生网络错误 */
+    private suspend fun fetchKrc(hash: String): Pair<String?, Boolean> {
+        val candidate = try {
             KuGouApi.service.searchLyric(hash)
-        }.getOrNull()?.candidates?.firstOrNull()
-        val id = candidate?.id?.takeIf { it.isNotBlank() } ?: return null
-        val accessKey = candidate.accesskey?.takeIf { it.isNotBlank() } ?: return null
-        val krc = runCatching {
+        } catch (e: Exception) {
+            Log.w(TAG, "酷狗 searchLyric 失败：$hash (${e.message})")
+            return null to true
+        }?.candidates?.firstOrNull()
+        val id = candidate?.id?.takeIf { it.isNotBlank() } ?: return null to false
+        val accessKey = candidate?.accesskey?.takeIf { it.isNotBlank() } ?: return null to false
+        val krc = try {
             KuGouApi.service.getLyric(id, accessKey, fmt = "krc", decode = "true")
-        }.getOrNull()?.decodeContent ?: return null
-        return krc.takeIf { it.isNotBlank() && isKrcLyrics(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "酷狗 KRC 拉取失败：$hash (${e.message})")
+            return null to true
+        }?.decodeContent ?: return null to false
+        return krc.takeIf { it.isNotBlank() && isKrcLyrics(it) } to false
     }
 
     /** 参考歌词 → 归一化后的行文本集合 */

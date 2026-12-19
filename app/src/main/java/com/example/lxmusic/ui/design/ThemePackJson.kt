@@ -14,19 +14,20 @@ import org.json.JSONObject
  * 示例：
  * {
  *   "schema": 1,
- *   "id": "sakura-note",
- *   "name": "樱色手账",
- *   "description": "樱粉、纸面质感与更圆的卡片",
- *   "palette": { "seed": "#C45C7A" },
- *   "shapes": { "cornerScale": 1.25 },
- *   "material": "paper"
+ *   "id": "amber-paper",
+ *   "name": "暖陶纸面",
+ *   "description": "暖棕强调色 · 纸面细边",
+ *   "palette": { "seed": "#B45309" },
+ *   "shapes": { "cornerScale": 1.0 },
+ *   "material": "paper",
+ *   "chromeMaterial": "glass"
  * }
  */
 class ThemePackException(message: String) : IllegalArgumentException(message)
 
 object ThemePackJson {
 
-    private val topKeys = setOf("schema", "id", "name", "description", "palette", "shapes", "material", "components", "author", "version", "skin")
+    private val topKeys = setOf("schema", "id", "name", "description", "palette", "shapes", "material", "chromeMaterial", "components", "author", "version", "skin")
     private val paletteKeys = setOf("seed")
     private val shapesKeys = setOf("cornerScale")
     private val componentKeys = setOf("coverStyle", "tagStyle")
@@ -81,6 +82,14 @@ object ThemePackJson {
             else -> throw ThemePackException("material 只能是 glass / paper / flat")
         }
 
+        val chromeMaterial = when (root.optString("chromeMaterial", "")) {
+            "", "auto" -> null
+            "glass" -> PackMaterial.Glass
+            "paper" -> PackMaterial.Paper
+            "flat" -> PackMaterial.Flat
+            else -> throw ThemePackException("chromeMaterial 只能是 glass / paper / flat / auto")
+        }
+
         val components = root.optJSONObject("components") ?: JSONObject()
         components.keys().forEach { key ->
             if (key !in componentKeys) throw ThemePackException("components 里不认识的字段：$key")
@@ -114,6 +123,7 @@ object ThemePackJson {
             seedHex = seed,
             cornerScale = cornerScale,
             material = material,
+            chromeMaterial = chromeMaterial,
             coverStyle = coverStyle,
             tagStyle = tagStyle,
             skin = skin,
@@ -133,6 +143,13 @@ object ThemePackJson {
             PackMaterial.Paper -> "paper"
             PackMaterial.Flat -> "flat"
         })
+        if (pack.chromeMaterial != null && pack.chromeMaterial != pack.material) {
+            root.put("chromeMaterial", when (pack.chromeMaterial) {
+                PackMaterial.Glass -> "glass"
+                PackMaterial.Paper -> "paper"
+                PackMaterial.Flat -> "flat"
+            })
+        }
         if (pack.skin != PackSkin.Follow) {
             root.put(
                 "skin",
@@ -179,10 +196,10 @@ object ThemePackJson {
           "id": "my-theme",
           "name": "我的主题",
           "description": "一句话描述这套主题",
-          "palette": { "seed": "#C45C7A" },
+          "palette": { "seed": "#B45309" },
           "shapes": { "cornerScale": 1.0 },
-          "material": "glass",
-          "components": { "coverStyle": "rounded", "tagStyle": "pill" }
+          "material": "paper",
+          "chromeMaterial": "glass"
         }
     """.trimIndent()
 }

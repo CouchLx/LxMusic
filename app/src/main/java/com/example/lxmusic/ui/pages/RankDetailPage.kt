@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -327,7 +329,7 @@ fun RankDetailPage(
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(modifier = Modifier.height(LxSpacing.l))
@@ -365,7 +367,7 @@ fun RankDetailPage(
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             enabled = !isLoadingAll
                         ) {
-                            Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+                            Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(if (isLoadingAll) "加载中..." else "播放全部")
                         }
@@ -384,7 +386,7 @@ fun RankDetailPage(
                             prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
                         }) {
                             Icon(
-                                Icons.Default.FilterList,
+                                LxIcons.FilterList,
                                 contentDescription = "隐藏排序",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -424,7 +426,7 @@ fun RankDetailPage(
                                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
                                     Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -565,7 +567,7 @@ fun RankSongCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.MusicNote,
+                            LxIcons.MusicNote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -598,7 +600,7 @@ fun RankSongCard(
                             }
                         } else {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                LxIcons.PlayArrow,
                                 contentDescription = "暂停",
                                 modifier = Modifier.size(24.dp),
                                 tint = Color.White
@@ -661,7 +663,7 @@ fun RankSongCard(
                     ) {
                         if (isSelected) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = LxIcons.Check,
                                 contentDescription = "已选择",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onPrimary
@@ -676,7 +678,7 @@ fun RankSongCard(
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
-                        Icons.Default.MoreVert,
+                        LxIcons.MoreVert,
                         contentDescription = "更多",
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

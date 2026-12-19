@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,10 +73,10 @@ fun LocalMusicSidePanel(
                 .padding(vertical = 4.dp)
         ) {
             val navItems = listOf(
-                DrawerItem(0, R.string.drawer_songs, Icons.Default.MusicNote),
-                DrawerItem(1, R.string.drawer_albums, Icons.Default.Album),
-                DrawerItem(2, R.string.drawer_artists, Icons.Default.Person),
-                DrawerItem(3, R.string.drawer_folders, Icons.Default.Folder)
+                DrawerItem(0, R.string.drawer_songs, LxIcons.MusicNote),
+                DrawerItem(1, R.string.drawer_albums, LxIcons.Album),
+                DrawerItem(2, R.string.drawer_artists, LxIcons.Person),
+                DrawerItem(3, R.string.drawer_folders, LxIcons.Folder)
             )
             navItems.forEach { item ->
                 PanelRow(
@@ -96,13 +98,13 @@ fun LocalMusicSidePanel(
         ) {
             PanelRow(
                 label = stringResource(R.string.drawer_scan),
-                icon = Icons.Default.Refresh,
+                icon = LxIcons.Refresh,
                 selected = false,
                 onClick = onScanClick
             )
             PanelRow(
                 label = stringResource(R.string.drawer_settings),
-                icon = Icons.Default.Settings,
+                icon = LxIcons.Settings,
                 selected = false,
                 onClick = onSettingsClick
             )

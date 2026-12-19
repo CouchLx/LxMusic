@@ -2,6 +2,8 @@
 
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -450,7 +452,7 @@ fun LocalMusicPage(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 96.dp + sysNavBarDp).size(44.dp)
             ) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "回到顶部", modifier = Modifier.size(22.dp))
+                Icon(LxIcons.KeyboardArrowUp, contentDescription = "回到顶部", modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -496,7 +498,7 @@ fun LocalMusicPage(
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -547,7 +549,7 @@ private fun LocalMusicStatsBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Shuffle,
+                    imageVector = LxIcons.Shuffle,
                     contentDescription = stringResource(R.string.local_shuffle_play),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -588,7 +590,7 @@ private fun LocalMusicStatsBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Sort,
+                    imageVector = LxIcons.Sort,
                     contentDescription = stringResource(R.string.local_sort),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -649,7 +651,7 @@ fun LocalMusicTopBar(
         navigationIcon = {
             IconButton(onClick = onMenuClick) {
                 Icon(
-                    imageVector = if (isMenuOpen) Icons.Default.Close else Icons.Default.Menu,
+                    imageVector = if (isMenuOpen) LxIcons.Close else LxIcons.Menu,
                     contentDescription = stringResource(R.string.local_menu)
                 )
             }
@@ -657,14 +659,14 @@ fun LocalMusicTopBar(
         actions = {
             IconButton(onClick = onLocateClick) {
                 Icon(
-                    imageVector = Icons.Default.MyLocation,
+                    imageVector = LxIcons.MyLocation,
                     contentDescription = "定位正在播放",
                     modifier = Modifier.size(22.dp)
                 )
             }
             IconButton(onClick = onSearchClick) {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = LxIcons.Search,
                     contentDescription = stringResource(R.string.title_search)
                 )
             }
@@ -703,9 +705,9 @@ private fun SongCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
+        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
         color = if (isCurrentSong)
             MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
         else
@@ -722,7 +724,7 @@ private fun SongCard(
             Box(
                 modifier = Modifier
                     .size(54.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             ) {
                 AlbumCover(filePath = song.filePath, albumArtUri = song.albumArtUri)
                 // 当前歌曲：变灰 + 动画/图标
@@ -751,7 +753,7 @@ private fun SongCard(
                             }
                         } else {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                LxIcons.PlayArrow,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = Color.White
@@ -797,7 +799,7 @@ private fun SongCard(
                 modifier = Modifier.size(40.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = LxIcons.MoreVert,
                     contentDescription = "更多",
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -822,13 +824,13 @@ private fun AlbumCover(filePath: String, albumArtUri: String? = null) {
 
     Surface(
         modifier = Modifier.size(54.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
         color = Color.Transparent
     ) {
         Box(contentAlignment = Alignment.Center) {
             // 底层：音乐图标
             Icon(
-                imageVector = Icons.Default.MusicNote,
+                imageVector = LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -884,7 +886,7 @@ private fun PermissionState(onRequestPermission: () -> Unit) {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Lock,
+                        imageVector = LxIcons.Lock,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -929,7 +931,7 @@ private fun EmptyState() {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.MusicOff,
+                        imageVector = LxIcons.MusicOff,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

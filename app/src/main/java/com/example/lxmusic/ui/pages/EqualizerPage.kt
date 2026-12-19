@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +32,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSlider
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -94,7 +96,7 @@ fun EqualizerPage(
         actions = {
             IconButton(onClick = { EqualizerController.resetAll() }) {
                 Icon(
-                    imageVector = Icons.Default.RestartAlt,
+                    imageVector = LxIcons.RestartAlt,
                     contentDescription = "全部重置",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -112,7 +114,7 @@ fun EqualizerPage(
             item {
                 AudioSettingsCard(
                     title = "均衡器",
-                    icon = Icons.Default.Equalizer,
+                    icon = LxIcons.Equalizer,
                     trailing = {
                         AudioChip(
                             text = state.engineLabel,
@@ -148,7 +150,7 @@ fun EqualizerPage(
             item {
                 AudioSettingsCard(
                     title = "预设与频段",
-                    icon = Icons.Default.GraphicEq,
+                    icon = LxIcons.GraphicEq,
                     trailing = {
                         TextButton(
                             onClick = { showPresetSheet = true },
@@ -218,7 +220,7 @@ fun EqualizerPage(
             // ===== 音效增强（按设备支持情况显示） =====
             if (state.bassBoost.supported) {
                 item {
-                    AudioSettingsCard(title = "低音增强", icon = Icons.Default.VolumeUp) {
+                    AudioSettingsCard(title = "低音增强", icon = LxIcons.VolumeUp) {
                         AudioSwitchRow(
                             title = "低音增强",
                             subtitle = "强化低频下潜与力度",
@@ -240,7 +242,7 @@ fun EqualizerPage(
 
             if (state.virtualizer.supported) {
                 item {
-                    AudioSettingsCard(title = "环绕声", icon = Icons.Default.SurroundSound) {
+                    AudioSettingsCard(title = "环绕声", icon = LxIcons.SurroundSound) {
                         AudioSwitchRow(
                             title = "环绕声",
                             subtitle = "虚拟环绕，扩展声场（耳机效果更明显）",
@@ -262,7 +264,7 @@ fun EqualizerPage(
 
             if (state.loudness.supported) {
                 item {
-                    AudioSettingsCard(title = "响度增强", icon = Icons.Default.Headphones) {
+                    AudioSettingsCard(title = "响度增强", icon = LxIcons.Headphones) {
                         AudioSwitchRow(
                             title = "响度增强",
                             subtitle = "整体提升音量，适合小音量环境收听",
@@ -285,7 +287,7 @@ fun EqualizerPage(
 
             // ===== 专业模式 =====
             item {
-                AudioSettingsCard(title = "专业模式", icon = Icons.Default.Tune) {
+                AudioSettingsCard(title = "专业模式", icon = LxIcons.Tune) {
                     AudioSwitchRow(
                         title = "开启专业模式",
                         subtitle = if (state.proSupported) {
@@ -354,7 +356,7 @@ private fun EqualizerBandSlider(
             maxLines = 1,
             modifier = Modifier.width(56.dp)
         )
-        Slider(
+        LxSlider(
             value = level,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
@@ -382,7 +384,7 @@ private fun SharedEffectSlider(
         horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Slider(
+        LxSlider(
             value = localValue,
             onValueChange = { localValue = it },
             onValueChangeFinished = { onValueChangeFinished(localValue) },
@@ -400,8 +402,8 @@ private fun CompressorCard(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
-    AudioSettingsCard(title = "压缩器", icon = Icons.Default.Equalizer, trailing = {
-        Switch(
+    AudioSettingsCard(title = "压缩器", icon = LxIcons.Equalizer, trailing = {
+        LxSwitch(
             checked = params.enabled,
             enabled = enabled,
             onCheckedChange = onToggle
@@ -464,8 +466,8 @@ private fun LimiterCard(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
-    AudioSettingsCard(title = "限制器", icon = Icons.Default.SurroundSound, trailing = {
-        Switch(
+    AudioSettingsCard(title = "限制器", icon = LxIcons.SurroundSound, trailing = {
+        LxSwitch(
             checked = params.enabled,
             enabled = enabled,
             onCheckedChange = onToggle

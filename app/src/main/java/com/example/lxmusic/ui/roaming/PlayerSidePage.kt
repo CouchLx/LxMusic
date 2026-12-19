@@ -3,19 +3,26 @@ package com.example.lxmusic.ui.roaming
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -26,7 +33,14 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -37,27 +51,30 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 /**
- * 播放器「私人漫游」页：**普通翻页**。
+ * 播放器「侧页」：**逐行移植自 CurrentMusicX PlayerSidePage.kt**（GPL-3.0-only）。
  *
- * 手势逻辑沿用 CurrentMusicX 的 PlayerSidePage.kt（GPL-3.0-only）：
- * **跟手拖动、松手吸附由这里统一处理**，pager 只负责自己的横向翻页（嵌套滚动：pager 先消费，
- * 滚不动的剩余量才翻到漫游页），所以不会两边抢手势。
- * 视觉上不再缩小/压暗播放器：两页整屏并排，只做水平位移，背景层完全静止。
+ * 之前工程里这份代码被改过（行程 1.0、阈值 45%/60%、去掉前景缩放/圆角/投影、自己加手势补丁），
+ * 手感与开源项目不一致。现在 1:1 还原参考实现：
+ *  · 侧页行程 SIDE_TRAVEL = .92 屏宽；松手按位置（>= 40%）或甩手（600dp/s）决定开合；
+ *  · 跟手时前景播放器缩小到 0.72、按方向加 12dp 圆角 + 12dp 投影，后景侧页从 0.86 放大进来并淡入；
+ *  · 手势：嵌套滚动负责「Pager 吃到头后把剩余量交给侧页」，pointerInput 负责直接拖侧页，
+ *    只在边缘往外滑才开，内部滑动归 Pager / 歌词滚动。
  */
-/** 一页的行程 = 一整屏宽度（普通翻页，不缩短行程）。 */
-internal const val PLAYER_SIDE_TRAVEL = 1f
+internal val PlayerSideProgress = SemanticsPropertyKey<Float>("PlayerSideProgress")
+internal const val SIDE_TRAVEL = .92f
+
+/** 兼容旧名（内容页按 SIDE_TRAVEL 让出露边）。 */
+const val PLAYER_SIDE_TRAVEL = SIDE_TRAVEL
 
 class PlayerSidePageState(private val scope: CoroutineScope) {
     private val animation = Animatable(0f)
     private var dragged by mutableStateOf<Float?>(null)
     private var settling: Job? = null
     private var targetOpen = false
-
     var direction by mutableFloatStateOf(1f)
         private set
     var pagerDragging by mutableStateOf(false)
         private set
-
     val progress get() = dragged ?: animation.value
     val active by derivedStateOf { dragged != null || progress > .0001f }
 
@@ -77,16 +94,7 @@ class PlayerSidePageState(private val scope: CoroutineScope) {
     fun end(velocity: Float, flingThreshold: Float, cancelled: Boolean = false) {
         if (dragged == null) return
         pagerDragging = false
-        // 位置判定按「露出多少」算：
-        //  关→开：要拖到接近一半（45% 屏宽）才确认，慢慢滑不会一碰就翻；
-        //  开→关：往回收 40% 左右（progress ≤ 0.60）才确认，避免关得太黏。
-        // 原来是 14% 屏宽（≈56dp）就翻页，太灵敏了。
-        val commitByPosition = if (targetOpen) progress <= .60f else progress >= .45f
-        settle(
-            if (cancelled) targetOpen
-            else if (abs(velocity) > flingThreshold) velocity * direction > 0
-            else commitByPosition
-        )
+        settle(if (cancelled) targetOpen else if (abs(velocity) > flingThreshold) velocity * direction > 0 else progress >= .4f)
     }
 
     fun close() = settle(false)
@@ -121,9 +129,10 @@ class PlayerSidePageState(private val scope: CoroutineScope) {
 }
 
 /**
- * 普通翻页（不缩放、不变形）：
- * 两页都按整屏测量并排摆放，拖动只改绘制层的 translationX ——
- * 播放器页整体右移一格，漫游页从左边一格外同步滑进来，背景不参与任何变换。
+ * 两页都按整屏测量；拖动只改绘制层（scale / translationX / shape / shadow），布局不动。
+ *
+ * @param openingDirection 允许开侧页的方向：+1 = 向右滑（封面页→私人漫游），-1 = 向左滑（歌词页→歌曲介绍），0 = 该页不允许。
+ * @param pagerScrolling 播放器 Pager 是否正在横滑（正在滑 Pager 时不允许从边界再拉侧页）。
  */
 @Composable
 fun PlayerSidePageLayout(
@@ -132,26 +141,26 @@ fun PlayerSidePageLayout(
     openingDirection: () -> Float,
     excludedArea: () -> LayoutCoordinates?,
     side: @Composable () -> Unit,
-    content: @Composable () -> Unit
+    pagerScrolling: () -> Boolean = { false },
+    content: @Composable () -> Unit,
 ) {
-    val gesturesEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
-    val allowedDirection by androidx.compose.runtime.rememberUpdatedState(openingDirection)
-    val excluded by androidx.compose.runtime.rememberUpdatedState(excludedArea)
+    val gesturesEnabled by rememberUpdatedState(enabled)
+    val allowedDirection by rememberUpdatedState(openingDirection)
+    val scrolling by rememberUpdatedState(pagerScrolling)
+    val excluded by rememberUpdatedState(excludedArea)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // 这次手势是否从「排除区」（进度条）起手：嵌套滚动这条路径也不能接管，
-    // 否则把进度条拖到头继续拖，剩余量会被当成「右滑开漫游」。
-    val gestureFromExcluded = remember { mutableStateOf(false) }
-    // 甩手阈值：对齐 pager（标准 pager 125dp/s 就翻），这里留一点防误触
-    // 轻甩阈值：原来 250dp/s 太容易触发（随手一划就翻页），提到 900dp/s
-    //（对齐参考项目 DragOpenFlingVelocity = 900dp/s），只认可明确用力的甩动
-    val fling = with(androidx.compose.ui.platform.LocalDensity.current) { 900.dp.toPx() }
-    val flingThreshold by androidx.compose.runtime.rememberUpdatedState(fling)
-
+    val fling = with(LocalDensity.current) { 600.dp.toPx() }
+    val flingThreshold by rememberUpdatedState(fling)
+    // 本次手势按下那一刻允许的方向（+1/-1/0），手势结束清零。
+    // 解决两个问题：
+    //  1) 从封面页一次左滑到歌词页时，剩余位移不会在歌词页继续触发「歌曲详情」侧页（滑过头）；
+    //  2) Pager 自身的 isScrollInProgress 在边界拖动时也可能变 true，不能再用手势中途的实时值打断侧页拖动。
+    val gestureStartDirection = remember { floatArrayOf(0f) }
     val edgeScroll = remember(state) {
         object : NestedScrollConnection {
-            // 先让 pager 滚，滚不动的剩余量接着驱动侧页
+            // 先让 pager 消费滑动，到边界后剩下的距离接着驱动侧页（同一次手势不断开）
             private fun drag(delta: Float): Offset {
-                val travel = (coordinates?.size?.width ?: 1) * PLAYER_SIDE_TRAVEL
+                val travel = (coordinates?.size?.width ?: 1) * SIDE_TRAVEL
                 val before = state.progress
                 state.drag(delta, travel)
                 val consumed = (state.progress - before) * travel * state.direction
@@ -160,16 +169,16 @@ fun PlayerSidePageLayout(
             }
 
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-                if (source == NestedScrollSource.UserInput && state.pagerDragging && !gestureFromExcluded.value)
-                    drag(available.x) else Offset.Zero
+                if (source == NestedScrollSource.UserInput && state.pagerDragging) drag(available.x) else Offset.Zero
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || !gesturesEnabled ||
-                    gestureFromExcluded.value ||
                     state.active && !state.pagerDragging
                 ) return Offset.Zero
-                val direction = allowedDirection()
-                if (available.x * direction <= 0f) return Offset.Zero
+                // 用「按下瞬间」的方向判断，而不是实时 allowedDirection：
+                // 否则从封面页滑到歌词页的手势末尾会被当成歌词页左滑，直接滑出歌曲详情侧页。
+                val direction = gestureStartDirection[0]
+                if (direction == 0f || available.x * direction <= 0f) return Offset.Zero
                 if (!state.pagerDragging) state.begin(direction, fromPager = true)
                 return drag(available.x)
             }
@@ -186,98 +195,105 @@ fun PlayerSidePageLayout(
             }
         }
     }
-
     Box(
         Modifier
             .fillMaxSize()
+            .semantics { this[PlayerSideProgress] = state.progress }
             .onGloballyPositioned { coordinates = it }
             .nestedScroll(edgeScroll)
             .pointerInput(state) {
                 val velocity = VelocityTracker()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val gestureDirection = allowedDirection()
-                    if (!gesturesEnabled || (!state.active && gestureDirection == 0f)) return@awaitEachGesture
-                    val initiallyOpen = state.active
-                    val root = coordinates ?: return@awaitEachGesture
-                    // 记录起手点是否落在排除区（进度条等）：命中的话整个手势都不接管
-                    val downInExcluded = excluded()?.takeIf { it.isAttached }?.let { area ->
-                        val point = area.localPositionOf(root, down.position)
-                        point.x in 0f..area.size.width.toFloat() &&
-                            point.y in 0f..area.size.height.toFloat()
-                    } == true
-                    gestureFromExcluded.value = downInExcluded
-                    if (!initiallyOpen && downInExcluded) return@awaitEachGesture
-                    velocity.resetTracking()
-                    velocity.addPosition(down.uptimeMillis, down.position)
-                    var moved = Offset.Zero
-                    var started = false
+                    val gestureDirection = if (scrolling()) 0f else allowedDirection()
+                    gestureStartDirection[0] = gestureDirection
                     try {
-                        while (true) {
-                            val change = awaitPointerEvent(PointerEventPass.Initial)
-                                .changes.firstOrNull { it.id == down.id } ?: break
-                            velocity.addPosition(change.uptimeMillis, change.position)
-                            if (change.isConsumed) break
-                            if (!change.pressed) {
-                                if (started) {
-                                    state.end(velocity.calculateVelocity().x, flingThreshold)
-                                    started = false
-                                    change.consume()
+                        if (!gesturesEnabled || (!state.active && gestureDirection == 0f)) return@awaitEachGesture
+                        val initiallyOpen = state.active
+                        val root = coordinates ?: return@awaitEachGesture
+                        if (!initiallyOpen && excluded()?.takeIf { it.isAttached }?.let { area ->
+                                val point = area.localPositionOf(root, down.position)
+                                point.x in 0f..area.size.width.toFloat() && point.y in 0f..area.size.height.toFloat()
+                            } == true
+                        ) return@awaitEachGesture
+                        velocity.resetTracking()
+                        velocity.addPosition(down.uptimeMillis, down.position)
+                        var moved = Offset.Zero
+                        var started = false
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent(PointerEventPass.Initial)
+                                    .changes.firstOrNull { it.id == down.id } ?: break
+                                velocity.addPosition(change.uptimeMillis, change.position)
+                                if (change.isConsumed) break
+                                if (!change.pressed) {
+                                    if (started) {
+                                        state.end(velocity.calculateVelocity().x, flingThreshold)
+                                        started = false
+                                        change.consume()
+                                    }
+                                    break
                                 }
-                                break
+                                val delta = change.positionChange()
+                                if (!started) {
+                                    moved += delta
+                                    if (abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) >= abs(moved.x)) break
+                                    if (abs(moved.x) <= viewConfiguration.touchSlop) continue
+                                    // 只有边缘往外滑才开侧页，往内滑属于 Pager。
+                                    // 注意这里只按「按下瞬间」判定的方向/是否正在滚 Pager，不在拖动中途再用
+                                    // Pager.isScrollInProgress 打断自己（拖边缘时 Pager 也会把自己标记成滚动中）。
+                                    if (!initiallyOpen && (moved.x * gestureDirection <= 0f ||
+                                            allowedDirection() != gestureDirection)
+                                    ) break
+                                    state.begin(gestureDirection)
+                                    started = true
+                                    state.drag(moved.x - sign(moved.x) * viewConfiguration.touchSlop, size.width * SIDE_TRAVEL)
+                                } else state.drag(delta.x, size.width * SIDE_TRAVEL)
+                                change.consume()
                             }
-                            val delta = change.positionChange()
-                            if (!started) {
-                                moved += delta
-                                if (abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) >= abs(moved.x)) break
-                                if (abs(moved.x) <= viewConfiguration.touchSlop) continue
-                                // 只有「往外滑」才开侧页，往内滑归 pager
-                                if (!initiallyOpen && (moved.x * gestureDirection <= 0f ||
-                                        allowedDirection() != gestureDirection)
-                                ) break
-                                state.begin(gestureDirection)
-                                started = true
-                                state.drag(
-                                    moved.x - sign(moved.x) * viewConfiguration.touchSlop,
-                                    size.width * PLAYER_SIDE_TRAVEL
-                                )
-                            } else state.drag(delta.x, size.width * PLAYER_SIDE_TRAVEL)
-                            change.consume()
+                        } finally {
+                            if (started) state.end(0f, flingThreshold, cancelled = true)
                         }
                     } finally {
-                        if (started) state.end(0f, flingThreshold, cancelled = true)
+                        gestureStartDirection[0] = 0f
                     }
                 }
             }
     ) {
-        // 漫游页：从左边一格外同步滑进来（和普通 pager 的上一页一样，内容跟着手指走）。
-        // **常驻组合**：这一页有 40+ 个场景图标，如果等 active 才挂进组合，
-        // 手指开始拖的那一帧要付一次很重的首次组合，观感就是「拖完卡一下才展开」。
-        // 关闭时整页被平移到屏幕左外，绘制被裁剪、也不参与命中测试。
-        // enabled=false（如酷狗平台没有私人漫游）时不组合侧页：
-        // 侧页内容按设计是常驻组合的，但那样会在没有数据源时也构造页面（NPE）。
-        if (enabled) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = -state.direction * size.width * (1f - state.progress)
-                    }
-            ) { side() }
+        // 侧页底：参考项目在自己的玻璃 backdrop 上采样；这里用深色纯底（页面内容自重）
+        Box(Modifier.matchParentSize().background(Color(0xFF19191B)))
+        if (state.active) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val p = state.progress
+                scaleX = .86f + .14f * p
+                scaleY = scaleX
+                translationX = -state.direction * size.width * .04f * (1f - p)
+                alpha = .65f + .35f * p
+            }) { side() }
         }
-        // 播放器页：整体右移一格。不缩放、不压暗、不投影，背景层完全不动。
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = state.direction * size.width * state.progress
-                }
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(if (state.active) Modifier.clearAndSetSemantics {} else Modifier)
-            ) { content() }
+        // 前景播放器：按方向缩放 + 位移 + 圆角 + 投影；松手后落位
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val p = state.progress
+            transformOrigin = TransformOrigin(if (state.direction > 0f) 0f else 1f, .5f)
+            scaleX = 1f - .28f * p
+            scaleY = scaleX
+            translationX = state.direction * size.width * SIDE_TRAVEL * p
+            shape = RoundedCornerShape((12f * p).dp)
+            clip = p > 0f
+            shadowElevation = 12.dp.toPx() * p
+        }) {
+            Box(Modifier.fillMaxSize().then(if (state.active) Modifier.clearAndSetSemantics {} else Modifier)) {
+                content()
+            }
+            // 侧页打开后点前景任意处收回（只盖在缩小的播放器前景上）
+            if (state.active) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clickable(enabled = enabled, role = Role.Button, onClick = state::close)
+                        .semantics { contentDescription = "返回播放页" }
+                )
+            }
         }
     }
 }

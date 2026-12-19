@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -73,7 +75,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
                 } else {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.LibraryMusic,
+                            imageVector = LxIcons.LibraryMusic,
                             contentDescription = null,
                             modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer

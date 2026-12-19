@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
@@ -43,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,7 +160,6 @@ fun MiniPlayerBar(
     val progressState by progress.collectAsState()
     val currentPosition = progressState.positionMs
     val totalDuration = progressState.durationMs
-    var swipeDirection by remember { mutableIntStateOf(0) }
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     // 横滑跟手位移（歌名信息跟手平移；0 = 归位）
@@ -205,18 +207,17 @@ fun MiniPlayerBar(
     // ===== NeriPlayer 共享封面飞行：源端 =====
     // 容器矩形 + 胶囊底色给 morph 当起点；封面用位图单独飞（缩放时仍然清晰）
     val coverFlightState = LocalSharedCoverFlight.current
-    val flightModel: Any = remember(song.albumArtUri, song.filePath) {
-        when {
-            song.albumArtUri != null && (song.albumArtUri.startsWith("/") || song.albumArtUri.startsWith("file://")) ->
-                File(song.albumArtUri.removePrefix("file://"))
-            song.albumArtUri != null -> Uri.parse(song.albumArtUri)
-            else -> File(song.filePath)
-        }
+    // 封面模型统一走 resolveCoverModel()：blank albumArtUri 不再被当成 Uri.EMPTY/File("netease://...")，
+    // 且按 filePath 重置飞行位图，避免上一首的封面在切歌瞬间被当成新歌封面使用。
+    val flightModel: Any? = remember(song.filePath, song.albumArtUri) {
+        song.resolveCoverModel()
     }
     var flightBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(flightModel) {
+    LaunchedEffect(song.filePath, flightModel) {
+        flightBitmap = null
+        val model = flightModel ?: return@LaunchedEffect
         val request = ImageRequest.Builder(context)
-            .data(flightModel).size(800).allowHardware(false).build()
+            .data(model).size(800).allowHardware(false).build()
         val result = context.imageLoader.execute(request)
         flightBitmap = (result as? SuccessResult)?.drawable?.toBitmap()?.asImageBitmap()
     }
@@ -389,10 +390,8 @@ fun MiniPlayerBar(
                                     if (shouldSwitch) {
                                         context.performHapticFeedback(HapticFeedbackEffect.Click)
                                         if (current < 0) {
-                                            swipeDirection = -1
                                             onNext()
                                         } else {
-                                            swipeDirection = 1
                                             onPrevious()
                                         }
                                     }
@@ -507,21 +506,14 @@ fun MiniPlayerBar(
                         )
                         .graphicsLayer { alpha = coverAlpha() }
                 ) {
-                AnimatedContent(
-                    targetState = song,
-                    transitionSpec = {
-                        fadeIn(tween(200)) togetherWith fadeOut(tween(150))
-                    },
-                    contentKey = { it.filePath },
-                    label = "albumAnim"
-                ) { targetSong ->
+                    // 直接跟随单一 song 状态渲染（不再做跨歌曲淡入淡出）：封面、歌名、歌手、
+                    // 播放状态必须同一帧切换，避免过渡动画里出现「旧封面 + 新文字 / 半新半旧」。
                     AlbumCoverSimple(
-                        filePath = targetSong.filePath,
-                        albumArtUri = targetSong.albumArtUri,
+                        filePath = song.filePath,
+                        albumArtUri = song.albumArtUri,
                         size = if (isFloatingBottomBar) 48.dp else 40.dp,
                         cornerRadius = if (isFloatingBottomBar) 12.dp else 8.dp
                     )
-                }
                 }
 
                 Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -555,63 +547,46 @@ fun MiniPlayerBar(
                             }
                     )
 
-                    // 歌名/歌手信息：垂直居中，跟手平移被推挤出视野
-                    AnimatedContent(
+                    // 歌名/歌手信息：垂直居中，跟手平移被推挤出视野；与封面同帧直接切换
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.CenterStart)
+                            .fillMaxHeight()
                             .graphicsLayer {
                                 translationX = currentDrag
+                                alpha = coverAlpha()
                             },
-                        targetState = song,
-                        transitionSpec = {
-                            if (swipeDirection <= 0) {
-                                slideInHorizontally { it / 2 } + fadeIn() togetherWith
-                                    slideOutHorizontally { -it / 2 } + fadeOut()
-                            } else {
-                                slideInHorizontally { -it / 2 } + fadeIn() togetherWith
-                                    slideOutHorizontally { it / 2 } + fadeOut()
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = if (isFloatingBottomBar) 14.5.sp else 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 18.sp
+                            ),
+                            color = titleColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.onGloballyPositioned { c ->
+                                onTitleTextBounds(if (c.isAttached) c.boundsInRoot() else null)
                             }
-                        },
-                        contentKey = { it.filePath },
-                        label = "textAnim"
-                    ) { targetSong ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                // 展开飞行期间文字让位给飞行层
-                                .graphicsLayer { alpha = coverAlpha() },
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = targetSong.title,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = if (isFloatingBottomBar) 14.5.sp else 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 18.sp
-                                ),
-                                color = titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.onGloballyPositioned { c ->
-                                    onTitleTextBounds(if (c.isAttached) c.boundsInRoot() else null)
-                                }
-                            )
-                            Spacer(modifier = Modifier.height(LxSpacing.xxs))
-                            Text(
-                                text = targetSong.artist,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 12.sp,
-                                    lineHeight = 15.sp
-                                ),
-                                color = artistColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.onGloballyPositioned { c ->
-                                    onSubtitleTextBounds(if (c.isAttached) c.boundsInRoot() else null)
-                                }
-                            )
-                        }
+                        )
+                        Spacer(modifier = Modifier.height(LxSpacing.xxs))
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp
+                            ),
+                            color = artistColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.onGloballyPositioned { c ->
+                                onSubtitleTextBounds(if (c.isAttached) c.boundsInRoot() else null)
+                            }
+                        )
                     }
 
                     // 左滑时：从右侧推入"下一首"
@@ -648,7 +623,7 @@ fun MiniPlayerBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (isPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                         contentDescription = if (isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_play),
                         modifier = Modifier.size(26.dp),
                         tint = titleColor
@@ -669,7 +644,7 @@ fun MiniPlayerBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Menu,
+                        imageVector = LxIcons.Menu,
                         contentDescription = stringResource(R.string.action_more),
                         modifier = Modifier.size(22.dp),
                         tint = titleColor
@@ -704,6 +679,29 @@ fun MiniPlayerBar(
 }
 
 /**
+ * 统一的封面加载模型：
+ * - 本地封面路径 / file:// → File
+ * - 网络 / content:// 等非空 URI → Uri
+ * - 没有封面（blank）时，本地音频回退到音频文件本身；在线歌曲（netease:// 等）返回 null，
+ *   避免把空串拼成 Uri.EMPTY、或把 "netease://id" 当成文件路径去加载（既加载失败，
+ *   又可能在复用 painter 时把上一首的封面残留在播放条上）。
+ */
+internal fun resolveCoverModel(filePath: String, albumArtUri: String?): Any? {
+    val cover = albumArtUri?.trim().orEmpty()
+    return when {
+        cover.startsWith("file://") -> File(cover.removePrefix("file://"))
+        cover.startsWith("/") -> File(cover)
+        cover.isNotBlank() -> Uri.parse(cover)
+        filePath.startsWith("file://") -> File(filePath.removePrefix("file://"))
+        filePath.startsWith("/") -> File(filePath)
+        else -> null
+    }
+}
+
+internal fun com.example.lxmusic.model.SongInfo.resolveCoverModel(): Any? =
+    resolveCoverModel(filePath, albumArtUri)
+
+/**
  * 简化的专辑封面组件
  */
 @Composable
@@ -713,36 +711,38 @@ private fun AlbumCoverSimple(
     size: Dp = 44.dp,
     cornerRadius: Dp = 10.dp
 ) {
-    val model: Any = when {
-        albumArtUri != null && (albumArtUri.startsWith("/") || albumArtUri.startsWith("file://")) ->
-            File(albumArtUri.removePrefix("file://"))
-        albumArtUri != null -> Uri.parse(albumArtUri)
-        else -> File(filePath)
-    }
-    val painter = rememberAsyncImagePainter(model = model)
+    // 按歌曲身份重建 painter：同一 composition 槽位切歌时不会带着上一首的加载状态/旧图。
+    key(filePath, albumArtUri) {
+        val model: Any? = remember(filePath, albumArtUri) {
+            resolveCoverModel(filePath, albumArtUri)
+        }
+        val painter = if (model != null) rememberAsyncImagePainter(model = model) else null
 
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(cornerRadius))
-            .drawBehind {
-                drawRect(Color.Transparent)
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        // 底层：音乐图标
-        Icon(
-            imageVector = Icons.Default.MusicNote,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        // 上层：异步封面
-        Image(
-            painter = painter,
-            contentDescription = "专辑封面",
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .drawBehind {
+                    drawRect(Color.Transparent)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            // 底层：音乐图标（无封面 / 加载中占位，绝不显示上一首的封面）
+            Icon(
+                imageVector = LxIcons.MusicNote,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // 上层：异步封面（仅在当前歌曲有封面模型时绘制）
+            if (painter != null) {
+                Image(
+                    painter = painter,
+                    contentDescription = "专辑封面",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
     }
 }

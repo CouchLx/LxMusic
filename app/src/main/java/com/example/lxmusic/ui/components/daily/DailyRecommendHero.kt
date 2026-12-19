@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components.daily
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -274,7 +276,7 @@ private fun LoadingRecommendationHero() {
                                 scaleY = scale
                                 rotationZ = tanh(relative * .55f) * 12f
                             }
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp))
                             .background(placeholderColor)
                     )
                 }
@@ -291,7 +293,7 @@ private fun LoadingRecommendationHero() {
                     .padding(top = 6.dp)
                     .width(150.dp)
                     .height(16.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                     .background(placeholderColor)
             )
             Box(
@@ -322,7 +324,7 @@ private fun EmptyRecommendationHero(
         verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
     ) {
         Icon(
-            imageVector = if (isLoggedIn) Icons.Rounded.Refresh else Icons.Rounded.Cloud,
+            imageVector = if (isLoggedIn) LxIcons.Refresh else LxIcons.Cloud,
             contentDescription = null,
             modifier = Modifier.size(34.dp),
             tint = colors.primary.copy(alpha = .55f)
@@ -551,7 +553,7 @@ private fun DeckArtwork(cover: String, modifier: Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Rounded.MusicNote,
+            imageVector = LxIcons.MusicNote,
             contentDescription = null,
             modifier = Modifier.size(28.dp),
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .16f)

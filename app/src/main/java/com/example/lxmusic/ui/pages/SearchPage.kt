@@ -2,6 +2,8 @@
 
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -158,7 +160,7 @@ fun MusicSourceSwitcher(
     Box(modifier) {
         Surface(
             onClick = { showMenu = true },
-            shape = RoundedCornerShape(14.dp),
+            shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
             color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
@@ -176,7 +178,7 @@ fun MusicSourceSwitcher(
                 )
                 Spacer(modifier = Modifier.width(LxSpacing.xxs))
                 Icon(
-                    Icons.Default.ArrowDropDown,
+                    LxIcons.ArrowDropDown,
                     contentDescription = "切换音源",
                     modifier = Modifier.size(16.dp),
                     tint = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer
@@ -194,7 +196,7 @@ fun MusicSourceSwitcher(
                     text = { Text(label, fontSize = 13.sp) },
                     trailingIcon = {
                         if (searchSource == key) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(LxIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     },
                     onClick = { showMenu = false; onSourceChange(key) }
@@ -311,7 +313,7 @@ fun SearchTopBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Search,
+                            LxIcons.Search,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -368,7 +370,7 @@ fun SearchTopBar(
                                 modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.Clear,
+                                    LxIcons.Clear,
                                     contentDescription = "清空",
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,7 +383,7 @@ fun SearchTopBar(
             navigationIcon = {
                 if (showBack) {
                     IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
+                        Icon(LxIcons.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
                     }
                 }
             },
@@ -412,7 +414,7 @@ fun SearchTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp
@@ -435,7 +437,7 @@ fun SearchTopBar(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        Icons.Default.Search,
+                                        LxIcons.Search,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -932,7 +934,7 @@ fun SearchPage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.QueueMusic,
+                                        LxIcons.QueueMusic,
                                         contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -992,7 +994,7 @@ fun SearchPage(
                                     }
                                 }
                                 Icon(
-                                    Icons.Default.PlayArrow,
+                                    LxIcons.PlayArrow,
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -1045,7 +1047,7 @@ fun SearchPage(
                                         Image(painter, null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                                     } else {
                                         Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -1111,7 +1113,7 @@ fun SearchPage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.Album,
+                                        LxIcons.Album,
                                         contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1160,7 +1162,7 @@ fun SearchPage(
                                     }
                                 }
                                 Icon(
-                                    Icons.Default.PlayArrow,
+                                    LxIcons.PlayArrow,
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -1209,7 +1211,7 @@ fun SearchPage(
                                         Image(painter, null, Modifier.size(56.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
                                         Box(Modifier.size(56.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -1320,7 +1322,7 @@ fun SearchPage(
                                             Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                         } else {
                                             Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                         Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -1373,7 +1375,7 @@ fun SearchPage(
                                             )
                                         } else {
                                             Icon(
-                                                Icons.Default.Delete, "删除",
+                                                LxIcons.Delete, "删除",
                                                 Modifier.size(16.dp).clickable { isDeletingHistory = true },
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1412,7 +1414,7 @@ fun SearchPage(
                                                 Text(keyword, fontSize = 13.sp)
                                                 if (isDeletingHistory) {
                                                     Spacer(modifier = Modifier.width(LxSpacing.xs))
-                                                    Icon(Icons.Default.Clear, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
+                                                    Icon(LxIcons.Clear, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.error)
                                                 }
                                             }
                                         }
@@ -1444,7 +1446,7 @@ fun SearchPage(
                                             label = "hotSearchRotation"
                                         )
                                         Icon(
-                                            Icons.Default.ExpandMore,
+                                            LxIcons.ExpandMore,
                                             null,
                                             Modifier.size(20.dp).graphicsLayer(rotationZ = rotation)
                                         )

@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -129,7 +131,7 @@ fun AppUpdateDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.SystemUpdate,
+                            imageVector = LxIcons.SystemUpdate,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(24.dp)
@@ -155,7 +157,7 @@ fun AppUpdateDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Icon(
-                                imageVector = Icons.Default.ArrowForward,
+                                imageVector = LxIcons.ArrowForward,
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(12.dp)
@@ -360,7 +362,7 @@ fun AppUpdateDialog(
                             enabled = !isDownloading
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Download,
+                                imageVector = LxIcons.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )

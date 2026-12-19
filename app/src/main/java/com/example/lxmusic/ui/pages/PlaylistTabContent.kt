@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -292,7 +294,7 @@ fun PlaylistTabContent(
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Icon(
-                        Icons.Default.GridView,
+                        LxIcons.GridView,
                         contentDescription = "全部分类",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -464,7 +466,7 @@ private fun CategoryChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
         color = if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = if (fill) Modifier.fillMaxWidth() else Modifier
@@ -545,7 +547,7 @@ private fun PlaylistCard(
                             color = Color.White
                         )
                         Icon(
-                            Icons.Default.PlayArrow,
+                            LxIcons.PlayArrow,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.9f),
                             modifier = Modifier.size(16.dp)

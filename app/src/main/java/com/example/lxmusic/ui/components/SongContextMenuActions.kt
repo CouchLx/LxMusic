@@ -1,5 +1,9 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.design.LxAlertDialog
+
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -269,7 +273,7 @@ fun SongContextMenuActions(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Queue, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(LxIcons.Queue, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(16.dp))
                 Text("下一首播放", style = MaterialTheme.typography.bodyLarge)
             }
@@ -363,7 +367,7 @@ fun SongContextMenuActions(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Default.Favorite, null, Modifier.size(24.dp),
+                LxIcons.Favorite, null, Modifier.size(24.dp),
                 tint = if (isCollected) Color(0xFFE57373) else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.width(16.dp))
@@ -398,7 +402,7 @@ fun SongContextMenuActions(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.LibraryMusic, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(LxIcons.LibraryMusic, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
             Text(
                 if (useKugouPlaylist) "添加到" else "添加到歌单",
@@ -406,7 +410,7 @@ fun SongContextMenuActions(
                 modifier = Modifier.weight(1f)
             )
             Icon(
-                if (if (useKugouPlaylist) showKugouPicker else showPlaylistPicker) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                if (if (useKugouPlaylist) showKugouPicker else showPlaylistPicker) LxIcons.ExpandLess else LxIcons.ExpandMore,
                 null, Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -449,7 +453,7 @@ fun SongContextMenuActions(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                Icon(LxIcons.LibraryMusic, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(12.dp))
                                 Text(pl.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 Box(
@@ -459,7 +463,7 @@ fun SongContextMenuActions(
                                         .background(MaterialTheme.colorScheme.primary),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.White)
+                                    Icon(LxIcons.Check, null, Modifier.size(16.dp), tint = Color.White)
                                 }
                             }
                         }
@@ -480,7 +484,7 @@ fun SongContextMenuActions(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(LxIcons.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Text("新建歌单", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -491,7 +495,7 @@ fun SongContextMenuActions(
 
     // 本地新建歌单对话框
     if (showNewLocalDialog) {
-        androidx.compose.material3.AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showNewLocalDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("新建歌单") },
@@ -552,7 +556,7 @@ fun SongContextMenuActions(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(LxIcons.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
                             Text("新建歌单", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         }
@@ -597,7 +601,7 @@ fun SongContextMenuActions(
                                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Icon(LxIcons.LibraryMusic, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                             Spacer(Modifier.width(12.dp))
                                             Text(
                                                 (pl.listname ?: "") + if (pl.is_default == 1) "（默认）" else "",
@@ -612,7 +616,7 @@ fun SongContextMenuActions(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (selected) {
-                                                    Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.White)
+                                                    Icon(LxIcons.Check, null, Modifier.size(16.dp), tint = Color.White)
                                                 }
                                             }
                                         }
@@ -627,7 +631,7 @@ fun SongContextMenuActions(
 
         // 新建酷狗歌单对话框
         if (showNewKugouDialog) {
-            androidx.compose.material3.AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showNewKugouDialog = false },
                 title = { Text("新建酷狗歌单") },
                 text = {

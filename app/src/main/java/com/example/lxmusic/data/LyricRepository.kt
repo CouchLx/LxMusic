@@ -59,6 +59,46 @@ object LyricRepository {
         java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     )
 
+    // ===== 「无逐字」结案证据 =====
+    // 只有三个通道都**明确应答**「没有逐字」时，才允许写入 verbatimUnavailableKeys：
+    // - 官方 /lyric/new 成功应答且无可用 yrc（yrcAbsentConfirmed）；
+    // - AMLL 两个镜像都明确 404/不存在（amllMissConfirmed）；
+    // - 酷狗跨源搜索无网络错误且无匹配（crossMissConfirmed）。
+    // 网络超时/502/风控等瞬时失败不会入这些集合，下次播放仍会重试逐字。
+    private val officialYrcKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val yrcAbsentConfirmedKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val amllMissConfirmedKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val crossMissConfirmedKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun recordOfficialYrcPresent(key: String) {
+        yrcAbsentConfirmedKeys.remove(key)
+        officialYrcKeys.add(key)
+        verbatimUnavailableKeys.remove(key)
+    }
+
+    private fun recordOfficialYrcAbsent(key: String) {
+        officialYrcKeys.remove(key)
+        yrcAbsentConfirmedKeys.add(key)
+    }
+
+    private fun recordOfficialYrcUnknown(key: String) {
+        officialYrcKeys.remove(key)
+        yrcAbsentConfirmedKeys.remove(key)
+    }
+
+    private fun recordAmllHit(key: String) {
+        amllMissConfirmedKeys.remove(key)
+        verbatimUnavailableKeys.remove(key)
+    }
+
+    private fun recordAmllMiss(key: String) {
+        amllMissConfirmedKeys.add(key)
+    }
+
+    private fun recordAmllUnknown(key: String) {
+        amllMissConfirmedKeys.remove(key)
+    }
+
     /** 是否已是最高精度逐字歌词（AMLL TTML / 网易云 YRC / QQ QRC / 酷狗 KRC） */
     fun isVerbatimLyric(content: String?): Boolean {
         if (content.isNullOrBlank()) return false
@@ -73,7 +113,19 @@ object LyricRepository {
 
     /** 标记：这首歌本次进程内已尝试过逐字升级但失败 */
     fun markVerbatimUnavailable(song: SongInfo) {
-        if (verbatimUnavailableKeys.add(getCacheKey(song))) {
+        val key = getCacheKey(song)
+        if (NeteaseApi.isNeteasePath(song.filePath)) {
+            // 网易云歌必须拿到三通道「明确无逐字」的证据才结案，
+            // 否则网络失败/超时/风控/通道未走完会被误标成永久无逐字（本次进程内）。
+            val confirmed = key in yrcAbsentConfirmedKeys &&
+                key in amllMissConfirmedKeys &&
+                key in crossMissConfirmedKeys
+            if (!confirmed) {
+                Log.d(TAG, "逐字缺失未确认（瞬时失败或通道未走完），本次不结案：${song.title} - ${song.artist}")
+                return
+            }
+        }
+        if (verbatimUnavailableKeys.add(key)) {
             Log.d(TAG, "逐字歌词不可用，本次进程内降级为整行歌词：${song.title} - ${song.artist}")
         }
     }
@@ -132,11 +184,23 @@ object LyricRepository {
     }
 
     /**
-     * 写入缓存（内存 + 异步磁盘）
+     * 写入缓存（内存 + 异步磁盘）。
+     * 降级保护：已缓存逐字歌词（官方 YRC / TTML / QRC / KRC）时，不允许后到的整行 LRC 覆盖。
+     * 主播放链路对同一首歌并发跑两条通路，逐字通路先完成、整行通路后完成时曾把缓存踩回 LRC。
      */
     suspend fun putCachedLyric(context: Context, song: SongInfo, lyric: String) = withContext(Dispatchers.IO) {
         if (lyric.isBlank()) return@withContext
         val key = getCacheKey(song)
+        val existing = memoryCache.get(key) ?: try {
+            val file = getDiskFile(context, key)
+            if (file.exists() && file.length() > 0) file.readText() else null
+        } catch (e: Exception) {
+            null
+        }
+        if (!existing.isNullOrBlank() && isVerbatimLyric(existing) && !isVerbatimLyric(lyric)) {
+            Log.d(TAG, "已有逐字歌词缓存，拒绝被整行歌词覆盖：${song.title} - ${song.artist}")
+            return@withContext
+        }
         memoryCache.put(key, lyric)
         try {
             val file = getDiskFile(context, key)
@@ -211,7 +275,10 @@ object LyricRepository {
             }
             return@withContext null
         }
-        // 插件优先：支持该平台的落雪源先尝试提供歌词（失败自动回退内置）
+        // 插件（落雪源）：先问插件，但**只有插件返回的是逐字歌词时**才立即采用。
+        // 插件只给整行 LRC 时绝不能截断内置链路——否则网易云官方 yrc / 酷狗 KRC
+        // 永远不会被请求，表现出来就是「大量网易云歌没有逐字、只剩整行 LRC」。
+        var pluginFallback: String? = null
         val pluginCtx = com.example.lxmusic.data.plugin.PluginContext.get()
         if (pluginCtx != null) {
             val platform = when {
@@ -241,17 +308,42 @@ object LyricRepository {
                     )
                 }.getOrNull()
                 fromPlugin?.second?.takeIf { it.isNotBlank() }?.let { putTranslationMemory(song, it) }
-                fromPlugin?.first?.takeIf { it.isNotBlank() }?.let { return@withContext it }
+                val pluginLyric = fromPlugin?.first?.takeIf { it.isNotBlank() }
+                if (pluginLyric != null) {
+                    if (isVerbatimLyric(pluginLyric)) return@withContext pluginLyric
+                    pluginFallback = pluginLyric
+                }
             }
         }
         try {
             if (NeteaseApi.isNeteasePath(song.filePath)) {
-                val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: return@withContext null
+                val id = NeteaseApi.neteaseSongIdOf(song.filePath)
+                if (id == null) {
+                    pluginFallback?.let { return@withContext it }
+                    return@withContext null
+                }
+                val key = getCacheKey(song)
                 // 走 /lyric/new 拿逐字 YRC（/lyric 永远没有 yrc），缺失时回退标准 LRC
                 val bundle = NeteaseLyricSource.fetch(id)
+                val official = bundle.lyric?.takeIf { it.isNotBlank() }
                 // 顺带缓存网易云翻译（tlyric/ytlrc），翻译通路 0 额外请求
                 bundle.translation?.let { putTranslationMemory(song, it) }
-                bundle.lyric?.takeIf { it.isNotBlank() }?.let { return@withContext it }
+                when {
+                    official != null && bundle.isVerbatim -> {
+                        recordOfficialYrcPresent(key)
+                        return@withContext official
+                    }
+                    bundle.yrcChecked -> recordOfficialYrcAbsent(key)
+                    else -> recordOfficialYrcUnknown(key)
+                }
+                // 官方没有 yrc：插件若给了逐字（TTML 等）优先于整行 LRC；
+                // 否则用官方标准 LRC，插件 LRC 仅作兜底（官方接口失败时）。
+                val pluginVerbatim = pluginFallback?.takeIf { isVerbatimLyric(it) }
+                val chosen = pluginVerbatim ?: official ?: pluginFallback
+                if (chosen != null) {
+                    if (isVerbatimLyric(chosen)) verbatimUnavailableKeys.remove(key)
+                    return@withContext chosen
+                }
             } else if (!song.filePath.startsWith("/")) {
                 val hash = song.filePath.split("|").firstOrNull()?.takeIf { it.isNotBlank() }
                 if (!hash.isNullOrBlank()) {
@@ -283,16 +375,19 @@ object LyricRepository {
                         if (!lrcText.isNullOrBlank()) return@withContext lrcText
                     }
                 }
+                pluginFallback?.let { return@withContext it }
+            } else {
+                pluginFallback?.let { return@withContext it }
             }
         } catch (e: Exception) {
             Log.w(TAG, "fetchNativeLyric failed: ${e.message}")
         }
-        null
+        pluginFallback
     }
 
     /**
-     * 平台对应的高精度逐字歌词：
-     * - 网易云：AMLL（按网易云 id）→ 网易云 YRC，不再按歌名去 QQ 搜索
+     * 平台对应的高精度逐字歌词（兜底通道）：
+     * - 网易云：官方 YRC 已存在则返回 null（不覆盖官方逐字）；官方无 YRC 时才取 AMLL TTML
      * - 酷狗：逐字 KRC 已在 fetchNativeLyric 按 hash 精确取到，这里不再跨平台搜索
      * - QQ / 酷我 / 插件源：本平台直连或插件在 fetchNativeLyric 处理
      * - 本地文件：仍用 AMLL 按歌名+歌手+时长匹配
@@ -302,10 +397,34 @@ object LyricRepository {
             when {
                 NeteaseApi.isNeteasePath(song.filePath) -> {
                     val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: return@withContext null
-                    // 只做 AMLL TTML（按网易云 id 精确匹配）。
-                    // 注意：这里不再拉 /lyric/new 的 YRC —— Native 通道（fetchNativeLyric）
-                    // 已经拿同一份 YRC，两条通道各拉一遍是纯重复请求（一次播放多 2 个往返）。
-                    AmllLyricFetcher.fetchAMLLByNeteaseId(id)
+                    val key = getCacheKey(song)
+                    // 官方 YRC 优先：NeteaseLyricSource 内部有进程缓存 + 并发合并，
+                    // 这里不会重复打 /lyric/new（Native 通路已拉过则直接命中缓存）。
+                    // 若官方有逐字，AMLL TTML（第三方）不得覆盖官方逐字。
+                    val official = NeteaseLyricSource.fetch(id)
+                    when {
+                        official.isVerbatim -> {
+                            recordOfficialYrcPresent(key)
+                            return@withContext null
+                        }
+                        official.yrcChecked -> recordOfficialYrcAbsent(key)
+                        else -> recordOfficialYrcUnknown(key)
+                    }
+                    val amll = AmllLyricFetcher.fetchAMLLByNeteaseIdResult(id)
+                    when (amll.status) {
+                        AmllLyricFetcher.AmllFetchStatus.HIT -> {
+                            recordAmllHit(key)
+                            amll.ttml?.takeIf { it.isNotBlank() }
+                        }
+                        AmllLyricFetcher.AmllFetchStatus.NOT_FOUND -> {
+                            recordAmllMiss(key)
+                            null
+                        }
+                        AmllLyricFetcher.AmllFetchStatus.ERROR -> {
+                            recordAmllUnknown(key)
+                            null
+                        }
+                    }
                 }
                 song.filePath.startsWith("/") -> {
                     val result = AmllLyricFetcher.searchAndFetchAMLL(
@@ -371,7 +490,22 @@ object LyricRepository {
      */
     suspend fun fetchCrossSourceVerbatim(song: SongInfo, referenceLyric: String?): String? {
         if (!supportsCrossSourceVerbatim(song)) return null
-        return CrossSourceLyric.fetchKugouVerbatim(song, referenceLyric)
+        val key = getCacheKey(song)
+        val result = runCatching {
+            CrossSourceLyric.fetchKugouVerbatimDetailed(song, referenceLyric)
+        }.getOrNull()
+        if (result == null) {
+            // 跨源通道异常：不算「确认无逐字」
+            crossMissConfirmedKeys.remove(key)
+            return null
+        }
+        if (!result.krc.isNullOrBlank()) {
+            crossMissConfirmedKeys.remove(key)
+            verbatimUnavailableKeys.remove(key)
+            return result.krc
+        }
+        if (result.definitive) crossMissConfirmedKeys.add(key) else crossMissConfirmedKeys.remove(key)
+        return null
     }
 
     /**

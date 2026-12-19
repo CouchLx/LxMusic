@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.settings
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +37,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -107,9 +111,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                 ?: throw ThemePackException("读不到文件内容")
             val name = uri.lastPathSegment
             val pack = ThemePackStore.install(context, bytes, name)
-            repo.themePackId = pack.id
-            repo.dynamicColor = false
-            applyPackSkin(context, repo, pack)
+            applyPack(context, repo, pack)
             Toast.makeText(context, "已导入并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
         }.onFailure { e ->
             Toast.makeText(context, "导入失败：${e.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
@@ -122,11 +124,9 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                 pack = pack,
                 selected = activeId == pack.id,
                 onClick = {
-                    // 选包 = 整套一起换：包含默认的「晨雾玻璃」也写实 id，
+                    // 选包 = 整套一起换：包含默认的「晨雾蓝」也写实 id，
                     // 否则会掉回用户自定义种子色，包名和实际配色对不上。
-                    repo.themePackId = pack.id
-                    repo.dynamicColor = false
-                    applyPackSkin(context, repo, pack)
+                    applyPack(context, repo, pack)
                 },
                 onMenu = { menuPack = pack },
             )
@@ -137,9 +137,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                 pack = pack,
                 selected = activeId == pack.id,
                 onClick = {
-                    repo.themePackId = pack.id
-                    repo.dynamicColor = false
-                    applyPackSkin(context, repo, pack)
+                    applyPack(context, repo, pack)
                 },
                 onMenu = { menuPack = pack },
             )
@@ -155,15 +153,15 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
         Spacer(Modifier.height(4.dp))
 
         ActionRow(
-            icon = Icons.Default.Add,
+            icon = LxIcons.Add,
             title = "新建主题包（工坊）",
-            subtitle = "调颜色、圆角、材质与组件形态，实时预览",
+            subtitle = "调颜色、卡片/外壳材质、封面与标签形态",
         ) {
             studioInitial = null
             studioOpen = true
         }
         ActionRow(
-            icon = Icons.Default.Create,
+            icon = LxIcons.Create,
             title = "用 JSON 编辑主题包",
             subtitle = "写一段 theme.json，保存即生效",
         ) {
@@ -171,18 +169,12 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
             editorError = null
         }
         ActionRow(
-            icon = Icons.Default.FileUpload,
+            icon = LxIcons.FileUpload,
             title = "导入主题包（.zip / .json）",
             subtitle = "从文件导入别人分享的包",
         ) {
             picker.launch(arrayOf("application/zip", "application/json", "text/plain", "*/*"))
         }
-        ActionRow(
-            icon = Icons.Default.Storefront,
-            title = "主题创意工坊",
-            subtitle = "浏览社区投稿的主题",
-            badge = "即将开放",
-        ) {}
     }
 
     if (studioOpen) {
@@ -195,7 +187,15 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
         ) {
             androidx.compose.material3.Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = LxTheme.colors.canvas,
+                // 现代化皮肤跟「外观与个性化」同底色；原生皮肤保持工坊原来的 canvas
+                color = if (
+                    com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+                    com.example.lxmusic.ui.theme.LxSkin.Modern
+                ) {
+                    androidx.compose.material3.MaterialTheme.colorScheme.background
+                } else {
+                    LxTheme.colors.canvas
+                },
             ) {
                 ThemePackStudio(
                     context = context,
@@ -203,9 +203,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                         activeId?.let { id -> ThemePackStore.find(context, id) }
                     },
                     onSaved = { pack ->
-                        repo.themePackId = pack.id
-                        repo.dynamicColor = false
-                        applyPackSkin(context, repo, pack)
+                        applyPack(context, repo, pack)
                         studioOpen = false
                         Toast.makeText(context, "已保存并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
                     },
@@ -274,7 +272,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
     // ---------- 删除二次确认（内置包不给删，用户包才问） ----------
     val deleting = deleteTarget
     if (deleting != null) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("删除主题包？") },
             text = { Text("「${deleting.name}」会从本机移除，已导出的 .zip 不受影响。") },
@@ -315,8 +313,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                     runCatching {
                         val pack = ThemePackJson.parse(draft)
                         ThemePackStore.install(context, draft.toByteArray(), null)
-                        repo.themePackId = pack.id
-                        repo.dynamicColor = false
+                        applyPack(context, repo, pack)
                         editorText = null
                         Toast.makeText(context, "已保存并启用「${pack.name}」", Toast.LENGTH_SHORT).show()
                     }.onFailure { e ->
@@ -363,10 +360,29 @@ private fun ThemePackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(4.dp))
+            // 不点菜单也能看出这个包会改什么：皮肤 / 材质 / 圆角（+组件）
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                packMetaChips(pack).forEach { chip ->
+                    Text(
+                        text = chip,
+                        style = LxTheme.type.label,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.textTertiary.copy(alpha = 0.10f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
         if (selected) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = LxIcons.Check,
                 contentDescription = "当前主题包",
                 tint = colors.accent,
                 modifier = Modifier.size(18.dp),
@@ -376,19 +392,49 @@ private fun ThemePackRow(
         // 一个"更多"键：编辑 / JSON / 导出 / 删除都在里面（和 dsh-Go 一致）
         Box(
             modifier = Modifier
-                .size(36.dp)
+                // 视觉 20dp，点击热区补到 44dp，避免点不中
+                .size(44.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onMenu),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = LxIcons.MoreVert,
                 contentDescription = "主题包操作",
                 tint = colors.textTertiary,
                 modifier = Modifier.size(20.dp),
             )
         }
     }
+}
+
+/** 主题包行里的参数小标签：皮肤 / 材质 / 圆角（非默认时补封面、标签）。 */
+private fun packMetaChips(pack: ThemePack): List<String> {
+    val chips = mutableListOf<String>()
+    chips += when (pack.skin) {
+        com.example.lxmusic.ui.design.PackSkin.Modern -> "现代化"
+        com.example.lxmusic.ui.design.PackSkin.Native -> "原生"
+        com.example.lxmusic.ui.design.PackSkin.Follow -> "跟随当前皮肤"
+    }
+    chips += when (pack.material) {
+        PackMaterial.Glass -> "玻璃"
+        PackMaterial.Paper -> "纸面"
+        PackMaterial.Flat -> "纯平"
+    }
+    chips += "圆角 ${"%.2f".format(pack.cornerScale)}×"
+    when (pack.coverStyle) {
+        LxCoverStyle.Circle -> chips += "圆形封面"
+        LxCoverStyle.Vinyl -> chips += "黑胶封面"
+        LxCoverStyle.Rounded -> chips += "圆角封面"
+        LxCoverStyle.Default -> Unit
+    }
+    when (pack.tagStyle) {
+        LxTagStyle.Pill -> chips += "胶囊标签"
+        LxTagStyle.Badge -> chips += "角标标签"
+        LxTagStyle.Text -> chips += "纯文字标签"
+        LxTagStyle.Default -> Unit
+    }
+    return chips
 }
 
 /**
@@ -440,7 +486,7 @@ private fun PackActionsSheet(
                                 style = LxTheme.type.label,
                                 color = colors.accent,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                                     .background(colors.accent.copy(alpha = 0.12f))
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
@@ -475,26 +521,26 @@ private fun PackActionsSheet(
             Spacer(Modifier.height(6.dp))
 
             ActionRow(
-                icon = Icons.Default.Create,
+                icon = LxIcons.Create,
                 title = if (isBuiltIn) "在创作器里另存一份" else "编辑主题包",
                 subtitle = if (isBuiltIn) "内置包不会改，保存后成为你自己的包" else "调颜色、圆角、材质与组件形态",
                 onClick = onEditStudio,
             )
             ActionRow(
-                icon = Icons.Default.Code,
+                icon = LxIcons.Code,
                 title = if (isBuiltIn) "查看 theme.json" else "用 JSON 编辑",
                 subtitle = "直接改字段，保存即生效",
                 onClick = onEditJson,
             )
             ActionRow(
-                icon = Icons.Default.FileDownload,
+                icon = LxIcons.FileDownload,
                 title = "导出主题包",
                 subtitle = "打包成 .zip 分享给别人",
                 onClick = onExport,
             )
             if (onDelete != null) {
                 ActionRow(
-                    icon = Icons.Default.Delete,
+                    icon = LxIcons.Delete,
                     title = "删除主题包",
                     subtitle = "从本机移除，不可恢复",
                     danger = true,
@@ -537,7 +583,7 @@ private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
     val colors = LxTheme.colors
     val bg = LxThemePacks.thumbnailBackground(pack, colors.isDark)
     val accent = LxThemePacks.accentOf(pack)
-    val shape = RoundedCornerShape(10.dp)
+    val shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp)
 
     Box(
         modifier = Modifier
@@ -612,7 +658,7 @@ private fun ActionRow(
                 style = LxTheme.type.label,
                 color = colors.textTertiary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                     .background(colors.textTertiary.copy(alpha = 0.10f))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             )
@@ -648,7 +694,7 @@ private fun ThemePackEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 220.dp, max = 380.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
                 .background(colors.surfaceElevated)
                 .padding(LxSpacing.m),
         ) {
@@ -695,7 +741,7 @@ private fun ThemePackEditor(
                     .clickable(onClick = onCancel),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Close, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
+                Icon(LxIcons.Close, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -705,6 +751,20 @@ private fun ThemePackEditor(
 // ---------------------------------------------------------------------------
 // 主题包自带的皮肤：启用包时一并切过去
 // ---------------------------------------------------------------------------
+
+/** 所有入口共用：启用包、关闭动态取色，并应用包携带的皮肤套餐。 */
+private fun applyPack(
+    context: android.content.Context,
+    repo: SettingsRepository,
+    pack: ThemePack,
+) {
+    repo.themePackId = pack.id
+    repo.dynamicColor = false
+    // 启用包后材质恢复「跟随主题包」：清掉之前的手动覆盖，由包的卡片/外壳材质决定。
+    repo.uiMaterial = ""
+    repo.chromeMaterial = ""
+    applyPackSkin(context, repo, pack)
+}
 
 /**
  * 把主题包的皮肤写进设置。
@@ -717,7 +777,7 @@ private fun ThemePackEditor(
  * · Native → themeMode=dynamic + 关玻璃 + 贴底底栏
  * · Follow → 不动用户选择
  */
-private fun applyPackSkin(
+internal fun applyPackSkin(
     context: android.content.Context,
     repo: SettingsRepository,
     pack: ThemePack,
@@ -740,4 +800,29 @@ private fun applyPackSkin(
 
         com.example.lxmusic.ui.design.PackSkin.Follow -> Unit
     }
+}
+
+/**
+ * 由现有包复制一份、只换种子色，保存并立即启用。
+ *
+ * 用在「配色」里改色时发现主题包正在生效：不再静默退出包，而是把包（含圆角 / 材质 /
+ * 皮肤 / 组件形态）复制成用户自己的包，只替换配色 —— 用户看到的就是"只改颜色，别的都没变"。
+ */
+internal fun duplicatePackWithSeed(
+    context: android.content.Context,
+    repo: SettingsRepository,
+    source: ThemePack,
+    seedHex: String,
+): ThemePack {
+    val copy = source.copy(
+        id = "studio-" + java.util.UUID.randomUUID().toString().replace("-", "").take(10),
+        name = "${source.name} · 我的",
+        description = "从「${source.name}」复制，只改了配色",
+        seedHex = seedHex.removePrefix("#").uppercase(),
+    )
+    ThemePackStore.save(context, copy)
+    repo.themePackId = copy.id
+    repo.dynamicColor = false
+    applyPackSkin(context, repo, copy)
+    return copy
 }

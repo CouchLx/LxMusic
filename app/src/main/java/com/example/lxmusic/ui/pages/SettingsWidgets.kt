@@ -1,6 +1,9 @@
 // 设置页共用的行 / 对话框 / 存储区块（原 SettingsNewContent.kt，已改名：此文件不是"新设置页"）
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+import com.example.lxmusic.ui.design.LxCheckbox
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,17 +21,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxRadioButton
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,7 +87,15 @@ internal fun SettingsSwitchItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
-                Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                val modernIcon = com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+                    com.example.lxmusic.ui.theme.LxSkin.Modern
+                Icon(
+                    icon,
+                    null,
+                    Modifier.size(24.dp),
+                    tint = if (modernIcon) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.primary
+                )
                 Spacer(modifier = Modifier.width(LxSpacing.l))
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -99,7 +110,7 @@ internal fun SettingsSwitchItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+            LxSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
     }
 }
@@ -143,7 +154,7 @@ internal fun SettingsChoiceItem(
             )
             Spacer(modifier = Modifier.width(LxSpacing.xs))
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                LxIcons.KeyboardArrowRight,
                 null,
                 Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -162,7 +173,7 @@ internal fun UiScaleDialog(
 ) {
     var sliderValue by remember(currentScale) { mutableFloatStateOf(currentScale) }
 
-    AlertDialog(
+    LxAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("UI 缩放") },
@@ -174,7 +185,7 @@ internal fun UiScaleDialog(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                 )
                 Spacer(modifier = Modifier.height(LxSpacing.s))
-                Slider(
+                LxSlider(
                     value = sliderValue,
                     onValueChange = { sliderValue = it },
                     // 与 Theme 的钳制范围保持一致（ScreenAdapter.MIN/MAX_UI_SCALE），
@@ -220,7 +231,7 @@ internal fun BottomBarHeightDialog(
 ) {
     var sliderValue by remember(currentScale) { mutableFloatStateOf(currentScale) }
 
-    AlertDialog(
+    LxAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("底栏高度") },
@@ -232,7 +243,7 @@ internal fun BottomBarHeightDialog(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                 )
                 Spacer(modifier = Modifier.height(LxSpacing.s))
-                Slider(
+                LxSlider(
                     value = sliderValue,
                     onValueChange = { sliderValue = it },
                     // 与底栏组件的钳制范围保持一致（ScreenAdapter.MIN/MAX_BOTTOM_BAR_HEIGHT_SCALE），
@@ -336,7 +347,7 @@ internal fun StorageCacheSection(
                     )
                 }
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                Slider(
+                LxSlider(
                     value = maxCacheMb,
                     onValueChange = { maxCacheMb = it },
                     onValueChangeFinished = {
@@ -404,18 +415,18 @@ internal fun StorageCacheSection(
                         onClick = { showDetailsDialog = true },
                         enabled = !isLoading,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp)
                     ) {
-                        Icon(Icons.Default.Info, null, Modifier.size(16.dp))
+                        Icon(LxIcons.Info, null, Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text("查看详情")
                     }
                     OutlinedButton(
                         onClick = { showClearDialog = true },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp)
                     ) {
-                        Icon(Icons.Default.DeleteForever, null, Modifier.size(16.dp))
+                        Icon(LxIcons.DeleteForever, null, Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
                         Text("清除缓存")
                     }
@@ -426,7 +437,7 @@ internal fun StorageCacheSection(
 
     // 详情对话框
     if (showDetailsDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showDetailsDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("存储详情") },
@@ -475,7 +486,7 @@ internal fun StorageCacheSection(
 
     // 清除缓存对话框
     if (showClearDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showClearDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("确认清除缓存") },
@@ -552,7 +563,7 @@ private fun CacheTypeRow(
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        androidx.compose.material3.Checkbox(
+        LxCheckbox(
             checked = checked,
             onCheckedChange = { onCheckedChange(it) }
         )
@@ -625,7 +636,7 @@ internal fun IdleShutdownDialog(
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit
 ) {
-    AlertDialog(
+    LxAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("暂停后退出播放服务") },
@@ -641,7 +652,7 @@ internal fun IdleShutdownDialog(
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
+                        LxRadioButton(
                             selected = minutes == current,
                             onClick = { onSelect(minutes) }
                         )

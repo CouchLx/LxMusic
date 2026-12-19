@@ -1,4 +1,5 @@
 ﻿package com.example.lxmusic.ui.components.topbar
+import com.example.lxmusic.ui.icons.LxIcons
 
 import com.example.lxmusic.ui.design.LxChrome
 
@@ -231,9 +232,9 @@ fun ModernHomeTopBar(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
             )
             val modes = listOf(
-                Triple(Icons.AutoMirrored.Filled.QueueMusic, "顺序", "按当前列表顺序播放"),
-                Triple(Icons.Default.Shuffle, "随机", "打乱列表顺序播放"),
-                Triple(Icons.Default.Favorite, "心动", "随机播放，遇见心动的歌")
+                Triple(LxIcons.QueueMusic, "顺序", "按当前列表顺序播放"),
+                Triple(LxIcons.Shuffle, "随机", "打乱列表顺序播放"),
+                Triple(LxIcons.Favorite, "心动", "随机播放，遇见心动的歌")
             )
             modes.forEachIndexed { mode, (icon, label, desc) ->
                 val isSelected = homePlayMode == mode
@@ -289,7 +290,7 @@ fun ModernHomeTopBar(
                     }
                     if (isSelected) {
                         Icon(
-                            Icons.Default.Check,
+                            LxIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(LxChrome.capsuleIcon)
@@ -395,7 +396,7 @@ fun ModernMineTopBar(
                         ) { onSettings() }
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Settings,
+                        imageVector = LxIcons.Settings,
                         contentDescription = stringResource(R.string.title_settings),
                         modifier = Modifier.size(LxChrome.capsuleIcon),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
@@ -501,7 +502,7 @@ private fun ModernPlayModeCapsule(
                     ) { onPlayAll() }
             ) {
                 Icon(
-                    imageVector = if (isThisPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (isThisPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                     contentDescription = if (isThisPlaying) "暂停" else stringResource(R.string.action_play_all),
                     modifier = Modifier.size(20.dp),
                     tint = capsuleAccent
@@ -528,7 +529,7 @@ private fun ModernPlayModeCapsule(
                     ) { onShowModeSheet() }
             ) {
                 Icon(
-                    imageVector = Icons.Default.ExpandMore,
+                    imageVector = LxIcons.ExpandMore,
                     contentDescription = "切换播放模式",
                     tint = capsuleContent,
                     modifier = Modifier.size(18.dp)
@@ -566,7 +567,7 @@ private fun ModernSearchCapsule(
                 ) { onSearch() }
         ) {
             Icon(
-                imageVector = Icons.Default.Search,
+                imageVector = LxIcons.Search,
                 contentDescription = stringResource(R.string.title_search),
                 modifier = Modifier.size(LxChrome.capsuleIcon),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
@@ -821,7 +822,7 @@ private fun ModernPlayEqIcon(
         }
     } else {
         Icon(
-            imageVector = Icons.Default.MusicNote,
+            imageVector = LxIcons.MusicNote,
             contentDescription = null,
             modifier = Modifier.size(17.dp),
             tint = tint.copy(alpha = 0.9f)

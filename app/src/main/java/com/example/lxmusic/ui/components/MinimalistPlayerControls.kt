@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -525,9 +527,9 @@ fun MinimalistFullControls(
             ) {
                 Icon(
                     imageVector = when (playMode) {
-                        1 -> Icons.Default.Shuffle
-                        2 -> Icons.Default.RepeatOne
-                        else -> Icons.Default.Repeat
+                        1 -> LxIcons.Shuffle
+                        2 -> LxIcons.RepeatOne
+                        else -> LxIcons.Repeat
                     },
                     contentDescription = stringResource(R.string.action_play_mode),
                     modifier = Modifier.size(24.dp),
@@ -587,7 +589,7 @@ fun MinimalistFullControls(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Menu,
+                    imageVector = LxIcons.Menu,
                     contentDescription = "播放列表",
                     modifier = Modifier.size(24.dp),
                     tint = uiTintVariant

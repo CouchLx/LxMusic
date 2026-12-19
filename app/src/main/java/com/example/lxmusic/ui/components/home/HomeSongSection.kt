@@ -149,7 +149,7 @@ private fun SongRowSkeleton() {
         Box(
             Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         )
         Column(Modifier.padding(start = 12.dp)) {
@@ -157,7 +157,7 @@ private fun SongRowSkeleton() {
                 Modifier
                     .width(160.dp)
                     .height(14.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(7.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             )
             Box(
@@ -165,7 +165,7 @@ private fun SongRowSkeleton() {
                     .padding(top = 6.dp)
                     .width(96.dp)
                     .height(11.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             )
         }

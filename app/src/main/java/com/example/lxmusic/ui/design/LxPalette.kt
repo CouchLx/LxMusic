@@ -123,137 +123,220 @@ object Oklch {
 }
 
 /**
- * 一套配色 = 一个色相 + 一个彩度，其余角色全部由这两个值推导。
+ * 现代化主题配色引擎 —— 「三原色」模型。
  *
- * 明度是写死的常量表（浅色 / 深色各一套），所以：
- *   · 换颜色只换"色相"，对比度、层级、明暗关系完全不变；
- *   · 彩度低到 0 附近自动退化成中性灰（石墨），不会出现"选黑却发紫"；
- *   · primary / container / on* / 背景 / 表面 / 描边 是同一套推导，不是各写各的。
+ * 页面里虽然有几十个 M3 语义槽位，但用户真正能感知的只有三类颜色：
+ *
+ *   1. 背景  canvas / surface / surfaceContainer*
+ *            **固定中性色表**，不再跟种子色染色：浅色是 #F6F6F7 画布 + 纯白 #FFFFFF 卡片，
+ *            深色是 #0E0F10 画布 + #17181A 卡片。选项块、按钮底也拿得到纯白
+ *            （surfaceContainerHigh = #FFFFFF），这是"白灰大厂风"的地基。
+ *
+ *   2. 按键  primary / primaryContainer / accentSoft
+ *            只由种子色的「色相 + 受控彩度」推导，整站唯一彩色。
+ *            彩度上限压到 0.12，避免霓虹色；明度固定，换色不破坏对比度与层级。
+ *
+ *   3. 图标/文字  onSurface / onSurfaceVariant / outline*
+ *            固定中性灰阶。secondary / tertiary 也**不再偏移色相**（旧实现把 tertiary
+ *            推到 h+42°，导致不同页面的标签、底板各自冒出一个新颜色）。
+ *
+ * 所以 Modern 皮肤下整屏 = 中性白灰 + 一个强调色；不会再出现"这页蓝、那页紫、
+ * 那块橙"的花哨感。原生主题继续走 materialkolor 的 M3 tonal 推导，互不影响。
  */
 object LxPalette {
+
+    // ---------- 背景（固定中性，不随种子染色） ----------
+    private val LightCanvas = Color(0xFFF6F6F7)
+    private val LightSurface = Color(0xFFFFFFFF)
+    private val LightSurfaceVariant = Color(0xFFF1F1F3)
+    private val LightSurfaceHighest = Color(0xFFF1F1F3)
+    private val LightSurfaceDim = Color(0xFFE9E9EB)
+
+    private val DarkCanvas = Color(0xFF0E0F10)
+    private val DarkSurface = Color(0xFF17181A)
+    private val DarkSurfaceVariant = Color(0xFF232428)
+    private val DarkSurfaceBright = Color(0xFF2A2B2E)
+    private val DarkSurfaceLowest = Color(0xFF0B0C0D)
+    private val DarkSurfaceContainer = Color(0xFF1B1C1E)
+    private val DarkSurfaceHigh = Color(0xFF202123)
+    private val DarkSurfaceHighest = Color(0xFF26272A)
+
+    // ---------- 图标 / 文字（固定中性灰阶） ----------
+    private val LightOnSurface = Color(0xFF17181A)
+    private val LightOnSurfaceVariant = Color(0xFF6B6E76)
+    private val LightOutline = Color(0xFFD7D8DD)
+    private val LightOutlineVariant = Color(0xFFE8E8EC)
+
+    private val DarkOnSurface = Color(0xFFF2F2F3)
+    private val DarkOnSurfaceVariant = Color(0xFFA6A9B0)
+    private val DarkOutline = Color(0xFF3A3C41)
+    private val DarkOutlineVariant = Color(0xFF2A2C30)
+
+    // ---------- 次选中/中性容器（旧实现是第二个色相，这里强制中性） ----------
+    private val LightNeutralContainer = Color(0xFFF0F0F2)
+    private val LightNeutralOnContainer = Color(0xFF2B2C2F)
+    private val LightNeutralSecondary = Color(0xFF5F636B)
+    private val LightNeutralTertiary = Color(0xFF6B6E76)
+
+    private val DarkNeutralContainer = Color(0xFF25262A)
+    private val DarkNeutralOnContainer = Color(0xFFE3E4E7)
+    private val DarkNeutralSecondary = Color(0xFFA6A9B0)
+    private val DarkNeutralTertiary = Color(0xFFA6A9B0)
 
     /** 种子色 → (色相, 彩度)。彩度会夹到可用区间，避免过饱和刺眼。 */
     fun specOf(seedHex: String): Pair<Float, Float> {
         val (_, c, h) = Oklch.fromHex(seedHex)
-        return h to c.coerceIn(0f, 0.14f)
+        return h to c.coerceIn(0f, MAX_ACCENT_CHROMA)
     }
+
+    private const val MAX_ACCENT_CHROMA = 0.12f
 
     fun scheme(seedHex: String, dark: Boolean): ColorScheme {
-        val (hue, chroma) = specOf(seedHex)
-        return scheme(hue, chroma, dark)
+        val (lightness, chroma, hue) = Oklch.fromHex(seedHex)
+        return scheme(hue, chroma, dark, lightness)
     }
 
-    fun scheme(hue: Float, rawChroma: Float, dark: Boolean): ColorScheme {
-        // 彩度太低时色相没有意义，直接当中性色处理（石墨/纯黑走这条）
-        val chroma = rawChroma.coerceIn(0f, 0.14f)
-        val h = if (chroma < 0.012f) hue else hue
-        val neutralChroma = if (chroma < 0.012f) 0.004f else (0.004f + chroma * 0.10f)
-        val h2 = (h + 42f) % 360f
-        val h3 = (h + 200f) % 360f
+    fun scheme(
+        hue: Float,
+        rawChroma: Float,
+        dark: Boolean,
+        seedLightness: Float = 0.52f,
+    ): ColorScheme {
+        // 彩度上限 0.12：足够辨认色相（蓝/绿/红），又不会变成荧光色。
+        // 低彩度种子（接近灰）不再强行补色，保持中性。
+        val chroma = rawChroma.coerceIn(0f, MAX_ACCENT_CHROMA)
+        val h = hue
 
-        fun c(scale: Float) = (chroma * scale)
+        // 亮度滑杆只温和影响主色明度，并夹在可读区间内；
+        // 它**不再**影响背景明度/彩度（背景永远是固定中性表）。
+        val lightnessDelta = (seedLightness - 0.52f).coerceIn(-0.20f, 0.20f)
+
+        val primaryLightness = if (dark) {
+            (0.75f + lightnessDelta * 0.20f).coerceIn(0.68f, 0.82f)
+        } else {
+            (0.50f + lightnessDelta * 0.18f).coerceIn(0.43f, 0.57f)
+        }
+        val primaryColor = Oklch.toColor(primaryLightness, chroma, h)
+        // 按实际对比度选前景色，保证按钮文字始终可读
+        val onPrimaryColor = if (Oklch.contrastRatio(primaryColor, Color.White) >= 4.5f) {
+            Color.White
+        } else {
+            Color(0xFF111111)
+        }
+
+        val softContainer = Oklch.toColor(
+            if (dark) 0.30f else 0.945f,
+            chroma * (if (dark) 0.45f else 0.25f),
+            h,
+        )
+        val onSoftContainer = Oklch.toColor(
+            if (dark) 0.90f else 0.36f,
+            chroma * (if (dark) 0.30f else 0.80f),
+            h,
+        )
 
         return if (!dark) {
             ColorScheme(
-                primary = Oklch.toColor(0.53f, chroma, h),
-                onPrimary = Color(0xFFFFFFFF),
-                primaryContainer = Oklch.toColor(0.92f, c(0.30f), h),
-                onPrimaryContainer = Oklch.toColor(0.32f, c(0.80f), h),
-                inversePrimary = Oklch.toColor(0.78f, c(0.75f), h),
-                secondary = Oklch.toColor(0.56f, c(0.58f), h),
-                onSecondary = Color(0xFFFFFFFF),
-                secondaryContainer = Oklch.toColor(0.93f, c(0.20f), h),
-                onSecondaryContainer = Oklch.toColor(0.34f, c(0.55f), h),
-                tertiary = Oklch.toColor(0.52f, c(0.75f), h2),
-                onTertiary = Color(0xFFFFFFFF),
-                tertiaryContainer = Oklch.toColor(0.93f, c(0.24f), h2),
-                onTertiaryContainer = Oklch.toColor(0.33f, c(0.60f), h2),
-                background = Oklch.toColor(0.972f, neutralChroma, h),
-                onBackground = Oklch.toColor(0.22f, neutralChroma * 2.2f, h),
-                surface = Oklch.toColor(0.988f, neutralChroma * 0.8f, h),
-                onSurface = Oklch.toColor(0.22f, neutralChroma * 2.2f, h),
-                surfaceVariant = Oklch.toColor(0.925f, neutralChroma * 2.6f, h),
-                onSurfaceVariant = Oklch.toColor(0.47f, neutralChroma * 3.0f, h),
-                surfaceTint = Oklch.toColor(0.53f, chroma, h),
-                inverseSurface = Oklch.toColor(0.28f, neutralChroma * 2.0f, h),
-                inverseOnSurface = Oklch.toColor(0.95f, neutralChroma, h),
-                error = Oklch.toColor(0.55f, 0.16f, 27f),
-                onError = Color(0xFFFFFFFF),
-                errorContainer = Oklch.toColor(0.93f, 0.05f, 27f),
-                onErrorContainer = Oklch.toColor(0.36f, 0.12f, 27f),
-                outline = Oklch.toColor(0.62f, neutralChroma * 3.0f, h),
-                outlineVariant = Oklch.toColor(0.86f, neutralChroma * 2.2f, h),
+                primary = primaryColor,
+                onPrimary = onPrimaryColor,
+                primaryContainer = softContainer,
+                onPrimaryContainer = onSoftContainer,
+                inversePrimary = Oklch.toColor(0.78f, chroma, h),
+                secondary = LightNeutralSecondary,
+                onSecondary = Color.White,
+                secondaryContainer = LightNeutralContainer,
+                onSecondaryContainer = LightNeutralOnContainer,
+                tertiary = LightNeutralTertiary,
+                onTertiary = Color.White,
+                tertiaryContainer = Color(0xFFF3F3F5),
+                onTertiaryContainer = LightNeutralOnContainer,
+                background = LightCanvas,
+                onBackground = LightOnSurface,
+                surface = LightSurface,
+                onSurface = LightOnSurface,
+                surfaceVariant = LightSurfaceVariant,
+                onSurfaceVariant = LightOnSurfaceVariant,
+                surfaceTint = primaryColor,
+                inverseSurface = Color(0xFF2A2B2E),
+                inverseOnSurface = Color(0xFFF4F4F5),
+                error = Color(0xFFD93A3A),
+                onError = Color.White,
+                errorContainer = Color(0xFFFDECEC),
+                onErrorContainer = Color(0xFF8A1F1F),
+                outline = LightOutline,
+                outlineVariant = LightOutlineVariant,
                 scrim = Color(0xFF000000),
-                surfaceBright = Oklch.toColor(0.995f, neutralChroma * 0.6f, h),
-                surfaceDim = Oklch.toColor(0.905f, neutralChroma * 1.6f, h),
-                surfaceContainerLowest = Oklch.toColor(1f, neutralChroma * 0.4f, h),
-                surfaceContainerLow = Oklch.toColor(0.962f, neutralChroma * 1.0f, h),
-                surfaceContainer = Oklch.toColor(0.945f, neutralChroma * 1.3f, h),
-                surfaceContainerHigh = Oklch.toColor(0.925f, neutralChroma * 1.6f, h),
-                surfaceContainerHighest = Oklch.toColor(0.90f, neutralChroma * 1.9f, h),
-                primaryFixed = Oklch.toColor(0.92f, c(0.30f), h),
-                primaryFixedDim = Oklch.toColor(0.83f, c(0.45f), h),
-                onPrimaryFixed = Oklch.toColor(0.25f, c(0.6f), h),
-                onPrimaryFixedVariant = Oklch.toColor(0.38f, c(0.7f), h),
-                secondaryFixed = Oklch.toColor(0.93f, c(0.20f), h),
-                secondaryFixedDim = Oklch.toColor(0.84f, c(0.30f), h),
-                onSecondaryFixed = Oklch.toColor(0.26f, c(0.4f), h),
-                onSecondaryFixedVariant = Oklch.toColor(0.40f, c(0.45f), h),
-                tertiaryFixed = Oklch.toColor(0.93f, c(0.24f), h2),
-                tertiaryFixedDim = Oklch.toColor(0.84f, c(0.34f), h2),
-                onTertiaryFixed = Oklch.toColor(0.26f, c(0.45f), h2),
-                onTertiaryFixedVariant = Oklch.toColor(0.40f, c(0.50f), h2),
+                surfaceBright = LightSurface,
+                surfaceDim = LightSurfaceDim,
+                surfaceContainerLowest = LightSurface,
+                surfaceContainerLow = LightSurface,
+                surfaceContainer = LightSurface,
+                // 关键：选项块 / 设置行常用 surfaceContainerHigh，现代化主题下就是纯白
+                surfaceContainerHigh = LightSurface,
+                surfaceContainerHighest = LightSurfaceHighest,
+                primaryFixed = softContainer,
+                primaryFixedDim = Oklch.toColor(0.86f, chroma * 0.45f, h),
+                onPrimaryFixed = onSoftContainer,
+                onPrimaryFixedVariant = Oklch.toColor(0.42f, chroma * 0.70f, h),
+                secondaryFixed = Color(0xFFE9E9EB),
+                secondaryFixedDim = Color(0xFFDCDCE0),
+                onSecondaryFixed = LightNeutralOnContainer,
+                onSecondaryFixedVariant = Color(0xFF4A4C52),
+                tertiaryFixed = Color(0xFFEDEDEF),
+                tertiaryFixedDim = Color(0xFFDFDFE2),
+                onTertiaryFixed = LightNeutralOnContainer,
+                onTertiaryFixedVariant = Color(0xFF4A4C52),
             )
         } else {
             ColorScheme(
-                primary = Oklch.toColor(0.79f, c(0.72f), h),
-                onPrimary = Oklch.toColor(0.26f, c(0.55f), h),
-                primaryContainer = Oklch.toColor(0.35f, c(0.55f), h),
-                onPrimaryContainer = Oklch.toColor(0.90f, c(0.22f), h),
-                inversePrimary = Oklch.toColor(0.53f, chroma, h),
-                secondary = Oklch.toColor(0.77f, c(0.40f), h),
-                onSecondary = Oklch.toColor(0.28f, c(0.35f), h),
-                secondaryContainer = Oklch.toColor(0.33f, c(0.32f), h),
-                onSecondaryContainer = Oklch.toColor(0.88f, c(0.16f), h),
-                tertiary = Oklch.toColor(0.78f, c(0.45f), h2),
-                onTertiary = Oklch.toColor(0.27f, c(0.40f), h2),
-                tertiaryContainer = Oklch.toColor(0.34f, c(0.35f), h2),
-                onTertiaryContainer = Oklch.toColor(0.89f, c(0.18f), h2),
-                background = Oklch.toColor(0.165f, neutralChroma * 2.0f, h),
-                onBackground = Oklch.toColor(0.92f, neutralChroma * 1.4f, h),
-                surface = Oklch.toColor(0.185f, neutralChroma * 1.8f, h),
-                onSurface = Oklch.toColor(0.92f, neutralChroma * 1.4f, h),
-                surfaceVariant = Oklch.toColor(0.30f, neutralChroma * 2.8f, h),
-                onSurfaceVariant = Oklch.toColor(0.78f, neutralChroma * 2.2f, h),
-                surfaceTint = Oklch.toColor(0.79f, c(0.72f), h),
-                inverseSurface = Oklch.toColor(0.92f, neutralChroma * 1.2f, h),
-                inverseOnSurface = Oklch.toColor(0.22f, neutralChroma * 2.2f, h),
-                error = Oklch.toColor(0.72f, 0.14f, 27f),
-                onError = Oklch.toColor(0.26f, 0.10f, 27f),
-                errorContainer = Oklch.toColor(0.36f, 0.13f, 27f),
-                onErrorContainer = Oklch.toColor(0.90f, 0.06f, 27f),
-                outline = Oklch.toColor(0.58f, neutralChroma * 3.0f, h),
-                outlineVariant = Oklch.toColor(0.32f, neutralChroma * 2.6f, h),
+                primary = primaryColor,
+                onPrimary = onPrimaryColor,
+                primaryContainer = softContainer,
+                onPrimaryContainer = onSoftContainer,
+                inversePrimary = Oklch.toColor(0.50f, chroma, h),
+                secondary = DarkNeutralSecondary,
+                onSecondary = Color(0xFF1A1B1D),
+                secondaryContainer = DarkNeutralContainer,
+                onSecondaryContainer = DarkNeutralOnContainer,
+                tertiary = DarkNeutralTertiary,
+                onTertiary = Color(0xFF1A1B1D),
+                tertiaryContainer = Color(0xFF2A2B2F),
+                onTertiaryContainer = DarkNeutralOnContainer,
+                background = DarkCanvas,
+                onBackground = DarkOnSurface,
+                surface = DarkSurface,
+                onSurface = DarkOnSurface,
+                surfaceVariant = DarkSurfaceVariant,
+                onSurfaceVariant = DarkOnSurfaceVariant,
+                surfaceTint = primaryColor,
+                inverseSurface = Color(0xFFF2F2F3),
+                inverseOnSurface = Color(0xFF1A1B1D),
+                error = Color(0xFFFF6B6B),
+                onError = Color(0xFF2A0E0E),
+                errorContainer = Color(0xFF3A1A1A),
+                onErrorContainer = Color(0xFFFFD9D9),
+                outline = DarkOutline,
+                outlineVariant = DarkOutlineVariant,
                 scrim = Color(0xFF000000),
-                surfaceBright = Oklch.toColor(0.28f, neutralChroma * 2.0f, h),
-                surfaceDim = Oklch.toColor(0.155f, neutralChroma * 1.8f, h),
-                surfaceContainerLowest = Oklch.toColor(0.13f, neutralChroma * 1.6f, h),
-                surfaceContainerLow = Oklch.toColor(0.195f, neutralChroma * 1.9f, h),
-                surfaceContainer = Oklch.toColor(0.215f, neutralChroma * 2.0f, h),
-                surfaceContainerHigh = Oklch.toColor(0.245f, neutralChroma * 2.2f, h),
-                surfaceContainerHighest = Oklch.toColor(0.275f, neutralChroma * 2.4f, h),
-                primaryFixed = Oklch.toColor(0.90f, c(0.22f), h),
-                primaryFixedDim = Oklch.toColor(0.79f, c(0.72f), h),
-                onPrimaryFixed = Oklch.toColor(0.25f, c(0.6f), h),
-                onPrimaryFixedVariant = Oklch.toColor(0.38f, c(0.7f), h),
-                secondaryFixed = Oklch.toColor(0.88f, c(0.16f), h),
-                secondaryFixedDim = Oklch.toColor(0.77f, c(0.40f), h),
-                onSecondaryFixed = Oklch.toColor(0.27f, c(0.4f), h),
-                onSecondaryFixedVariant = Oklch.toColor(0.40f, c(0.4f), h),
-                tertiaryFixed = Oklch.toColor(0.89f, c(0.18f), h2),
-                tertiaryFixedDim = Oklch.toColor(0.78f, c(0.45f), h2),
-                onTertiaryFixed = Oklch.toColor(0.27f, c(0.4f), h2),
-                onTertiaryFixedVariant = Oklch.toColor(0.40f, c(0.45f), h2),
+                surfaceBright = DarkSurfaceBright,
+                surfaceDim = DarkCanvas,
+                surfaceContainerLowest = DarkSurfaceLowest,
+                surfaceContainerLow = DarkSurface,
+                surfaceContainer = DarkSurfaceContainer,
+                surfaceContainerHigh = DarkSurfaceHigh,
+                surfaceContainerHighest = DarkSurfaceHighest,
+                primaryFixed = Oklch.toColor(0.90f, chroma * 0.30f, h),
+                primaryFixedDim = Oklch.toColor(0.79f, chroma * 0.60f, h),
+                onPrimaryFixed = Oklch.toColor(0.25f, chroma * 0.60f, h),
+                onPrimaryFixedVariant = Oklch.toColor(0.38f, chroma * 0.70f, h),
+                secondaryFixed = Color(0xFFE3E4E7),
+                secondaryFixedDim = Color(0xFFC9CBD0),
+                onSecondaryFixed = Color(0xFF1A1B1D),
+                onSecondaryFixedVariant = Color(0xFF3A3C41),
+                tertiaryFixed = Color(0xFFE3E4E7),
+                tertiaryFixedDim = Color(0xFFC9CBD0),
+                onTertiaryFixed = Color(0xFF1A1B1D),
+                onTertiaryFixedVariant = Color(0xFF3A3C41),
             )
         }
     }

@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -34,7 +36,7 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -243,7 +245,7 @@ fun PlaylistManagePage(
                             Box(
                                 modifier = Modifier
                                     .size(22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                                     .background(
                                         if (allSelected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.surfaceVariant
@@ -252,7 +254,7 @@ fun PlaylistManagePage(
                             ) {
                                 if (allSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = LxIcons.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
                                         tint = MaterialTheme.colorScheme.onPrimary
@@ -328,7 +330,7 @@ fun PlaylistManagePage(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = Icons.Default.LibraryMusic,
+                                imageVector = LxIcons.LibraryMusic,
                                 contentDescription = null,
                                 modifier = Modifier.size(56.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -404,7 +406,7 @@ fun PlaylistManagePage(
                                         ) {
                                             if (selected) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Check,
+                                                    imageVector = LxIcons.Check,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(15.dp),
                                                     tint = MaterialTheme.colorScheme.onPrimary
@@ -432,7 +434,7 @@ fun PlaylistManagePage(
                                                 )
                                             } else {
                                                 Icon(
-                                                    if (pl.listname == "我喜欢") Icons.Default.Favorite else Icons.Default.LibraryMusic,
+                                                    if (pl.listname == "我喜欢") LxIcons.Favorite else LxIcons.LibraryMusic,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(24.dp),
                                                     tint = MaterialTheme.colorScheme.primary
@@ -500,7 +502,7 @@ fun PlaylistManagePage(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.DragHandle,
+                                                imageVector = LxIcons.DragHandle,
                                                 contentDescription = "拖动排序",
                                                 modifier = Modifier.size(22.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -557,7 +559,7 @@ fun PlaylistManagePage(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         shape = LxRadius.lg
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, Modifier.size(18.dp))
+                        Icon(LxIcons.Delete, contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(if (deleting) "删除中…" else "删除 (${selection.size})")
                     }
@@ -568,7 +570,7 @@ fun PlaylistManagePage(
 
     // 删除确认对话框
     if (showDeleteDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("删除歌单") },

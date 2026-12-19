@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -180,7 +182,7 @@ fun PlaylistSheet(
                             )
                         } else {
                             IconButton(onClick = { deleteMode = true }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Delete, "删除", Modifier.size(20.dp),
+                                Icon(LxIcons.Delete, "删除", Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -211,7 +213,7 @@ fun PlaylistSheet(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Default.Album,
+                                LxIcons.Album,
                                 contentDescription = null,
                                 modifier = Modifier.size(21.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -233,7 +235,7 @@ fun PlaylistSheet(
                             )
                         }
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            LxIcons.KeyboardArrowRight,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -330,7 +332,7 @@ fun PlaylistSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                             // 封面
-                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))) {
+                            Box(Modifier.size(40.dp).clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))) {
                                 AlbumCover(filePath = song.filePath, albumArtUri = song.albumArtUri)
                             }
                             Spacer(Modifier.width(10.dp))
@@ -348,7 +350,7 @@ fun PlaylistSheet(
                             // 时长 / 删除模式显示 ❌
                             if (deleteMode) {
                                 Icon(
-                                    Icons.Default.Clear, "删除",
+                                    LxIcons.Clear, "删除",
                                     Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.error
                                 )

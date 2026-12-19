@@ -1,9 +1,11 @@
 package com.example.lxmusic.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.lxmusic.ui.design.LxTheme
 
 /*
  * LXMusic 设计 token —— 唯一来源
@@ -22,20 +24,27 @@ import androidx.compose.ui.unit.dp
  * 需要微调时优先 copy(fontWeight=…) 而不是 copy(fontSize=…)。
  */
 
-/** 圆角梯度（Shape，可直接给 shape= / clip() / 卡片）。 */
+/**
+ * 圆角梯度（Shape，可直接给 shape= / clip() / 卡片）。
+ *
+ * 全部从当前主题的 `LxTheme.shapes` 取：现代化皮肤下随主题包 `cornerScale` 统一缩放，
+ * 原生皮肤 cornerScale 恒为 1 → 与固定值完全一致。
+ * 新增代码建议直接用 `LxTheme.shapes.xxx`（container/card/item/small/xxl/pill），
+ * 老的 `LxRadius.*` 保留为兼容别名。
+ */
 object LxRadius {
-    /** 徽标、进度条、小标签 */
-    val xs: Shape = RoundedCornerShape(4.dp)
+    /** 徽标、进度条、小点 */
+    val xs: Shape @Composable get() = LxTheme.shapes.xs
     /** 列表行、封面、输入框 */
-    val sm: Shape = RoundedCornerShape(8.dp)
+    val sm: Shape @Composable get() = LxTheme.shapes.small
     /** 卡片、弹窗内容块（全项目最高频） */
-    val md: Shape = RoundedCornerShape(12.dp)
+    val md: Shape @Composable get() = LxTheme.shapes.item
     /** 浮起卡片、sheet 内的分区容器 */
-    val lg: Shape = RoundedCornerShape(16.dp)
+    val lg: Shape @Composable get() = LxTheme.shapes.card
     /** 大容器、hero 卡、磁贴 */
-    val xl: Shape = RoundedCornerShape(20.dp)
+    val xl: Shape @Composable get() = LxTheme.shapes.container
     /** 整片浮层、底部 sheet 顶盖 */
-    val xxl: Shape = RoundedCornerShape(24.dp)
+    val xxl: Shape @Composable get() = LxTheme.shapes.xxl
     /** 胶囊 */
     val pill: Shape = RoundedCornerShape(percent = 50)
 }

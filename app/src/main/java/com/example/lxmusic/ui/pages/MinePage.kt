@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +38,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -395,7 +399,7 @@ fun MinePage(
         // 账号卡：右侧切换器切换平台（酷狗 ⇄ 网易云），卡片内容随之切换
         if (accountTab == "netease") {
             AccountCard(
-                icon = Icons.Default.Cloud,
+                icon = LxIcons.Cloud,
                 loggedIn = neteaseAccount.loggedIn,
                 avatarUrl = neteaseAccount.avatarUrl.replace("http://", "https://").ifBlank { null },
                 title = if (neteaseAccount.loggedIn) {
@@ -416,7 +420,7 @@ fun MinePage(
             )
         } else {
             AccountCard(
-                icon = Icons.Default.MusicNote,
+                icon = LxIcons.MusicNote,
                 loggedIn = isLoggedIn,
                 avatarUrl = avatarUrl,
                 title = if (isLoggedIn) nickname else "点击登录",
@@ -434,7 +438,7 @@ fun MinePage(
         }
 
         if (showNeteaseAccountDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showNeteaseAccountDialog = false },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text("网易云音乐") },
@@ -495,32 +499,22 @@ fun MinePage(
         Spacer(modifier = Modifier.height(LxSpacing.l))
 
         // 功能按钮
-        // 两套皮肤下取值本来就相同（16dp），交给主题包的 cornerScale 统一缩放
-        val quickCardShape = LxTheme.shapes.card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(100.dp),
-            shape = quickCardShape,
-            color = Color.Transparent
+        // 正方形（长宽一样）+ 12dp 间距，左右边缘与账号卡对齐。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(LxSpacing.m),
-                horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
-            ) {
                 FunctionButton(
-                    icon = Icons.Default.Favorite,
+                    icon = LxIcons.Favorite,
                     label = "收藏",
                     onClick = {
                         collectionExpanded = !collectionExpanded
                         minePrefs.edit().putBoolean("collection_expanded", collectionExpanded).apply()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).aspectRatio(1f)
                 )
                 FunctionButton(
-                    icon = Icons.Default.LibraryMusic,
+                    icon = LxIcons.LibraryMusic,
                     label = "歌单",
                     onClick = {
                         playlistExpanded = !playlistExpanded
@@ -529,21 +523,20 @@ fun MinePage(
                             loadPlaylists()
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).aspectRatio(1f)
                 )
                 FunctionButton(
-                    icon = Icons.Default.MusicNote,
+                    icon = LxIcons.MusicNote,
                     label = "本地",
                     onClick = onLocalClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).aspectRatio(1f)
                 )
                 FunctionButton(
-                    icon = Icons.AutoMirrored.Filled.TrendingUp,
+                    icon = LxIcons.TrendingUp,
                     label = "听歌排行",
                     onClick = { },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).aspectRatio(1f)
                 )
-            }
         }
 
         // 收藏列表（可折叠，显示在歌单上方）
@@ -569,18 +562,18 @@ fun MinePage(
                     )
                     // 新建歌单按钮
                     IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(Icons.Default.Add, "新建歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(LxIcons.Add, "新建歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // 多选管理按钮
                     IconButton(onClick = { onManagePlaylists() }) {
-                        Icon(Icons.Default.Checklist, "管理歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(LxIcons.Checklist, "管理歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // 折叠按钮
                     IconButton(onClick = {
                         collectionExpanded = false
                         minePrefs.edit().putBoolean("collection_expanded", false).apply()
                     }) {
-                        Icon(Icons.Default.ExpandLess, "收起", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(LxIcons.ExpandLess, "收起", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -615,7 +608,7 @@ fun MinePage(
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Favorite,
+                                        imageVector = LxIcons.Favorite,
                                         contentDescription = null,
                                         modifier = Modifier.size(32.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -688,7 +681,7 @@ fun MinePage(
                                         } else {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    imageVector = Icons.Default.LibraryMusic,
+                                                    imageVector = LxIcons.LibraryMusic,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(32.dp),
                                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -725,7 +718,7 @@ fun MinePage(
 
         // 新建歌单对话框
         if (showCreateDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showCreateDialog = false; newPlaylistName = "" },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text("新建歌单") },
@@ -814,7 +807,7 @@ fun MinePage(
                     if (!neteaseMode) {
                         IconButton(onClick = onManageKugouPlaylists) {
                             Icon(
-                                Icons.Default.Checklist,
+                                LxIcons.Checklist,
                                 contentDescription = "管理歌单",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -825,7 +818,7 @@ fun MinePage(
                         minePrefs.edit().putBoolean("playlist_expanded", false).apply()
                     }) {
                         Icon(
-                            Icons.Default.ExpandLess,
+                            LxIcons.ExpandLess,
                             contentDescription = "收起",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -928,6 +921,37 @@ fun MinePage(
     }
 }
 
+/**
+ * 「我的页」卡片外观：**单独一套**，不再跟着主题包材质变（用户要求：我的页可以独立调）。
+ *
+ * cardStyle（全局设置，只作用于我的页）：
+ *   "follow"（默认，旧值 glass/paper/flat/solid 一律按跟随处理）跟随主题包材质
+ *   "transparent" 全透明（无底色、无描边，内容直接浮在壁纸上）
+ *
+ * 画法本身**不在这里另写一份**：直接用 `lxCardLook()` + `LxGlassCard`
+ * （设置页用的是同两个）。之前这里自己抄了一份数字（0.97 / 0.30 / 8dp），
+ * 改设置页时忘了同步，于是"我的页的玻璃卡片"和"设置页的玻璃卡片"
+ * 看起来不是一个东西 —— 用户点名要一致。
+ */
+@Composable
+private fun mineCardMaterial(): com.example.lxmusic.ui.design.PackMaterial? {
+    val style = com.example.lxmusic.data.SettingsRepository.get(
+        androidx.compose.ui.platform.LocalContext.current
+    ).cardStyle
+    // 两套皮肤都跟随当前材质；只有「透明」不跟材质走。
+    return if (style == "transparent") {
+        null
+    } else {
+        com.example.lxmusic.ui.effect.LiquidGlassTokens.cardMaterial
+    }
+}
+
+/** 原生皮肤下我的页卡片保持原样（功能块=表面色，账号卡=透明），不参与材质。 */
+@Composable
+private fun mineCardIsNative(): Boolean =
+    com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+        com.example.lxmusic.ui.theme.LxSkin.Native
+
 @Composable
 fun FunctionButton(
     icon: ImageVector,
@@ -935,34 +959,40 @@ fun FunctionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 两套皮肤下取值本来就相同（12dp）
-    val shape = LxTheme.shapes.item
-    Surface(
-        modifier = modifier.fillMaxHeight(),
+    // 原生皮肤：完全保持原来的样子（着色块、无描边无阴影）
+    val native = mineCardIsNative()
+    val shape = if (native) LxTheme.shapes.item else LxTheme.shapes.card
+    com.example.lxmusic.ui.theme.LxGlassCard(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        onClick = onClick
+        modifier = modifier.fillMaxHeight(),
+        material = mineCardMaterial(),
+        onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(LxSpacing.s),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(LxSpacing.xs))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        FunctionButtonContent(icon = icon, label = label)
+    }
+}
+
+@Composable
+private fun FunctionButtonContent(icon: ImageVector, label: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(LxSpacing.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(LxSpacing.xs))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -984,25 +1014,56 @@ private fun AccountCard(
     // 卡片右侧的附加控件（目前放平台切换：账号身份的一部分，比顶栏更自然）
     trailing: @Composable (() -> Unit)? = null
 ) {
-    // 两套皮肤下取值本来就相同（卡片 16dp / 元素 12dp）
-    val accountCardShape = LxTheme.shapes.card
+    // 账号卡：跟「我的页」那套独立外观（跟功能块同一档，跟设置页玻璃档观感一致）
+    // 圆角用 container 档（20dp）—— 和设置页分组卡一模一样，
+    // 这样账号卡和设置卡摆在一起是同一种东西（原来用 card 档 16dp，肉眼能看出不是一张卡）。
+    val accountCardShape = LxTheme.shapes.container
     val avatarShape = LxTheme.shapes.item
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(120.dp),
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .height(96.dp)
+    com.example.lxmusic.ui.theme.LxGlassCard(
         shape = accountCardShape,
-        color = Color.Transparent
+        modifier = cardModifier,
+        material = mineCardMaterial(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(LxSpacing.l),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AccountCardContent(
+            icon = icon,
+            loggedIn = loggedIn,
+            avatarUrl = avatarUrl,
+            title = title,
+            subtitle = subtitle,
+            containerColor = containerColor,
+            iconTint = iconTint,
+            onClick = onClick,
+            avatarShape = avatarShape,
+            trailing = trailing,
+        )
+    }
+}
+
+@Composable
+private fun AccountCardContent(
+    icon: ImageVector,
+    loggedIn: Boolean,
+    avatarUrl: String?,
+    title: String,
+    subtitle: String,
+    containerColor: Color,
+    iconTint: Color,
+    onClick: (() -> Unit)?,
+    avatarShape: androidx.compose.ui.graphics.Shape,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(LxSpacing.l),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
             Surface(
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(64.dp)
                     .clip(avatarShape)
                     .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
                 shape = avatarShape,
@@ -1027,7 +1088,7 @@ private fun AccountCard(
                         Icon(
                             imageVector = icon,
                             contentDescription = "头像",
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(38.dp),
                             tint = iconTint
                         )
                     }
@@ -1060,6 +1121,5 @@ private fun AccountCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -236,7 +238,7 @@ fun YuekuTabContent(
                         onClick = {
                             if (shownSongs.isNotEmpty()) onPlaySong?.invoke(shownSongs, 0)
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Row(
@@ -244,7 +246,7 @@ fun YuekuTabContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                LxIcons.PlayArrow,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer
@@ -266,7 +268,7 @@ fun YuekuTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Refresh,
+                            LxIcons.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -292,7 +294,7 @@ fun YuekuTabContent(
                             val selected = sub == subGenre
                             Surface(
                                 onClick = { if (sub != subGenre) subGenre = sub },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                                 color = if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
@@ -366,7 +368,7 @@ private fun YuekuPlaylistCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             if (playlist.coverUrl.isNotBlank()) {
@@ -409,7 +411,7 @@ private fun YuekuPlaylistCard(
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Icon(
-                        Icons.Default.PlayArrow,
+                        LxIcons.PlayArrow,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.9f),
                         modifier = Modifier.size(14.dp)
@@ -451,7 +453,7 @@ private fun YuekuSongRow(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Default.MusicNote,
+                LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -486,7 +488,7 @@ private fun YuekuSongRow(
                         PlayingEqBars(barWidth = 2.5.dp, barHeight = 17.dp, spacing = 1.5.dp)
                     } else {
                         Icon(
-                            Icons.Default.PlayArrow,
+                            LxIcons.PlayArrow,
                             contentDescription = "暂停",
                             modifier = Modifier.size(22.dp),
                             tint = Color.White

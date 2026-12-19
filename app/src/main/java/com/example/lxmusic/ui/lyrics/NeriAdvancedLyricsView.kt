@@ -51,6 +51,20 @@ private val FocusedLyricMaskSafePadding = 24.dp
 /** 歌词列表是否含逐字（word）时间戳 */
 private fun List<LyricEntry>.hasWordTimedEntries(): Boolean = any { !it.words.isNullOrEmpty() }
 
+/**
+ * 是否为带官方逐字时间轴的歌词文本（AMLL TTML / 网易云 YRC / QQ QRC / 酷狗 KRC）。
+ *
+ * 为什么无官方逐字就退整行高亮：普通整行 LRC 只有每行的起止时间，没有任何字/词级时间戳。
+ * 以前这里会把整行时长按字符数均匀摊分来合成“假逐字”，再拿它驱动逐字/液态动效；
+ * 但人声并不会按字符匀速演唱，结果就是逐字进度比歌词快、踩不上节拍。
+ * 因此只有在官方逐字时间轴存在时才开启逐字/液态，普通 LRC 一律退化为跟随整行切换的高亮
+ * （当前行整行点亮，等同 classic 档），稳妥且不会误导用户。
+ */
+internal fun hasOfficialWordTimedLyrics(rawLyrics: String?): Boolean {
+    if (rawLyrics.isNullOrBlank()) return false
+    return isTtmlLyrics(rawLyrics) || isNeteaseYrc(rawLyrics) ||
+        isQrcLyrics(rawLyrics) || isKrcLyrics(rawLyrics)
+}
 
 
 /**
@@ -90,6 +104,10 @@ fun NeriAdvancedLyricsView(
     onSeekTo: (Long) -> Unit = {}
 ) {
     val effectiveTranslatedLyrics = translatedLyrics.orEmpty()
+    // 只有官方逐字（TTML/YRC/QRC/KRC）才允许逐字微光；普通整行 LRC 自动退化到整行高亮。
+    // 按当前视图自己的 rawLyrics 计算，切歌过渡（AnimatedContent 的 targetSong 变化）时
+    // 进入/退出的两份内容各自判断，不会沿用上一首的逐字状态。
+    val officialWordTimings = remember(rawLyrics) { hasOfficialWordTimedLyrics(rawLyrics) }
     // 无歌词时合成一行占位文本，走与真歌词完全相同的渲染管线——
     // 位置、样式、滚动状态都与正常"当前行"一致（原先单独垂直居中绘制，观感突兀）。
     // endTime 足够长 → 整曲保持当前行状态，逐字填充几乎不可见（近似静态）。
@@ -203,7 +221,8 @@ fun NeriAdvancedLyricsView(
                 blurDelta = blurDelta,
                 topFadeLength = topFadeLength,
                 bottomFadeLength = bottomFadeLength,
-                karaokeEnabled = karaokeEnabled
+                // 设置选了逐字微光，但当前歌词没有官方逐字时间轴时强制整行高亮
+                karaokeEnabled = karaokeEnabled && officialWordTimings
             )
         }
     }
@@ -273,13 +292,13 @@ private fun resolveAdvancedBaseSyncedLyrics(
     rawLyrics: String?,
     lyrics: List<LyricEntry>
 ): SyncedLyrics {
-    val rawHasEmbeddedKaraoke = !rawLyrics.isNullOrBlank() &&
-        (isTtmlLyrics(rawLyrics) || isNeteaseYrc(rawLyrics) || isQrcLyrics(rawLyrics) || isKrcLyrics(rawLyrics))
+    val rawHasOfficialWordTimings = hasOfficialWordTimedLyrics(rawLyrics)
     return when {
-        // 有逐字时间戳、或纯 LRC/无 raw（toSyncedLine 会自动合成逐字时间戳）：直接用我们的条目
-        lyrics.isNotEmpty() && (!rawHasEmbeddedKaraoke || lyrics.hasWordTimedEntries()) ->
+        // 有官方逐字且条目带字时间戳、或没有官方逐字（普通整行 LRC）：直接用我们的条目。
+        // 普通 LRC 的 toSyncedLine() 不再合成假逐字，而是返回 SyncedLine 走整行高亮。
+        lyrics.isNotEmpty() && (!rawHasOfficialWordTimings || lyrics.hasWordTimedEntries()) ->
             lyrics.toSyncedLyrics()
-        // TTML/YRC/QRC：优先 AutoParser（自带逐字）
+        // TTML/YRC/QRC/KRC：优先 AutoParser（自带逐字）
         else -> parseRawLyrics(rawLyrics).takeIf { it.lines.isNotEmpty() }
             ?: lyrics.toSyncedLyrics()
     }
@@ -290,7 +309,7 @@ private fun parseRawLyrics(rawLyrics: String?): SyncedLyrics {
         return SyncedLyrics(emptyList())
     }
     return runCatching {
-        if (isTtmlLyrics(rawLyrics) || isNeteaseYrc(rawLyrics) || isQrcLyrics(rawLyrics) || isKrcLyrics(rawLyrics)) {
+        if (hasOfficialWordTimedLyrics(rawLyrics)) {
             AutoParser().parse(rawLyrics)
         } else {
             parseNeteaseLrc(rawLyrics).toSyncedLyrics()
@@ -307,23 +326,20 @@ private fun List<LyricEntry>.toSyncedLyrics(): SyncedLyrics {
 }
 
 private fun LyricEntry.toSyncedLine(): ISyncedLine {
-    // 无逐字时间戳时合成：把行文本按字符拆分，起止时间按行时长均匀插值，
-    // 与旧版逐字（calculateLineProgress 按整行时长线性推进）节奏一致。
+    // 只使用真实的字/词时间戳；没有就返回 SyncedLine 走整行高亮。
+    // 不再按整行时长均摊合成假逐字：普通 LRC 没有字级时间轴，合成出来的逐字进度
+    // 不跟人声节拍（液态界面会明显比歌词快），所以这里彻底停用该假逐字路径。
     val realWords = words.orEmpty()
-    val syllables = if (realWords.isEmpty()) {
-        synthesizeWordTimings()
-    } else {
-        realWords.mapIndexedNotNull { index, word ->
-            val content = extractWordContent(index)
-            if (content.isEmpty()) {
-                null
-            } else {
-                KaraokeSyllable(
-                    content = content,
-                    start = word.startTimeMs.toIntSafely(),
-                    end = max(word.endTimeMs.toIntSafely(), word.startTimeMs.toIntSafely())
-                )
-            }
+    val syllables = realWords.mapIndexedNotNull { index, word ->
+        val content = extractWordContent(index)
+        if (content.isEmpty()) {
+            null
+        } else {
+            KaraokeSyllable(
+                content = content,
+                start = word.startTimeMs.toIntSafely(),
+                end = max(word.endTimeMs.toIntSafely(), word.startTimeMs.toIntSafely())
+            )
         }
     }
 
@@ -343,24 +359,6 @@ private fun LyricEntry.toSyncedLine(): ISyncedLine {
         start = startTimeMs.toIntSafely(),
         end = max(endTimeMs.toIntSafely(), syllables.last().end)
     )
-}
-
-private fun LyricEntry.synthesizeWordTimings(): List<KaraokeSyllable> {
-    if (text.isBlank()) {
-        return emptyList()
-    }
-    val lineStart = startTimeMs
-    val lineDuration = (endTimeMs - startTimeMs).coerceAtLeast(1L)
-    val charCount = text.length
-    return List(charCount) { index ->
-        val charStart = lineStart + (lineDuration * index) / charCount
-        val charEnd = lineStart + (lineDuration * (index + 1)) / charCount
-        KaraokeSyllable(
-            content = text.substring(index, index + 1),
-            start = charStart.toIntSafely(),
-            end = charEnd.toIntSafely()
-        )
-    }
 }
 
 private fun LyricEntry.extractWordContent(index: Int): String {

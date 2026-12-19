@@ -1,6 +1,8 @@
-﻿@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package com.example.lxmusic
+
+import com.example.lxmusic.ui.icons.LxIcons
 
 import android.net.Uri
 import android.os.Build
@@ -165,6 +167,7 @@ import com.example.lxmusic.data.LiquidGlassSettings
 import com.example.lxmusic.data.SettingsRepository
 import com.example.lxmusic.ui.components.LocalMusicSidePanel
 import com.example.lxmusic.ui.components.MiniPlayerBar
+import com.example.lxmusic.ui.components.resolveCoverModel
 import com.example.lxmusic.ui.components.HapticsProvider
 import com.example.lxmusic.ui.components.PlaylistSheet
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -323,6 +326,11 @@ class MainActivity : ComponentActivity() {
                 // 这里不再覆盖。
 
                 var dynamicColor by remember { mutableStateOf(settingsRepository.dynamicColor) }
+                 // 主题包、外观页和工坊都可能直接写 Repository；反向同步保证
+                 // 选包后不用杀进程，封面取色立即关掉，界面马上使用主题包种子色。
+                 LaunchedEffect(settingsRepository.dynamicColor) {
+                     dynamicColor = settingsRepository.dynamicColor
+                 }
                 var themeColorHex by remember { mutableStateOf(settingsRepository.themeColorHex) }
                 // 主题设置（Neri 风格：种子色 / 取色风格 / 明暗模式 / 颜色动画）
                 var themeSeedColor by remember { mutableStateOf(settingsRepository.themeSeedColor) }
@@ -333,6 +341,18 @@ class MainActivity : ComponentActivity() {
                 var uiDensityScale by remember { mutableFloatStateOf(settingsRepository.uiDensityScale) }
                 // 原生底栏高度缩放（通用设置里可调，0.8~1.2）
                 var bottomBarHeightScale by remember { mutableFloatStateOf(settingsRepository.bottomBarHeightScale) }
+                // 主题工坊的「原生调校」是直接写 SettingsRepository 的（见 ThemePackStudio.NativeTuningGroup），
+                // 而界面上读的是上面这些本地快照 —— 不同步就会出现"工坊里拖完滑块界面毫无变化，
+                // 要杀进程重启才生效"。对外部写入统一做一次反向同步。
+                LaunchedEffect(settingsRepository.uiDensityScale) {
+                    uiDensityScale = settingsRepository.uiDensityScale
+                }
+                LaunchedEffect(settingsRepository.bottomBarHeightScale) {
+                    bottomBarHeightScale = settingsRepository.bottomBarHeightScale
+                }
+                LaunchedEffect(settingsRepository.themeDarkMode) {
+                    themeDarkMode = settingsRepository.themeDarkMode
+                }
                 var hapticEnabled by remember { mutableStateOf(settingsRepository.hapticFeedback) }
                 var preferHighRefreshRate by remember { mutableStateOf(settingsRepository.preferHighRefreshRate) }
                 var favoriteToKugou by remember { mutableStateOf(settingsRepository.favoriteToKugou) }
@@ -360,12 +380,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(currentSong?.filePath, currentSong?.albumArtUri) {
                     albumSeedColorHex = null
                     val song = currentSong ?: return@LaunchedEffect
-                    val albumModel: Any = when {
-                        song.albumArtUri != null && (song.albumArtUri.startsWith("/") || song.albumArtUri.startsWith("file://")) ->
-                            File(song.albumArtUri.removePrefix("file://"))
-                        song.albumArtUri != null -> Uri.parse(song.albumArtUri)
-                        else -> File(song.filePath)
-                    }
+                    val albumModel: Any = song.resolveCoverModel() ?: return@LaunchedEffect
                     albumSeedColorHex = com.example.lxmusic.ui.effect.extractAlbumSeedHex(ctx, imageLoader, albumModel)
                     // 预热背景提色缓存：打开播放器首帧直接用封面色，避免先闪一帧深色兜底
                     com.example.lxmusic.ui.effect.warmAlbumColorCache(ctx, imageLoader, albumModel)
@@ -391,33 +406,54 @@ class MainActivity : ComponentActivity() {
                 // 主题包优先：启用包时用包里的种子色与圆角系数，否则用「配色」里的自定义值
                 com.example.lxmusic.ui.design.ThemePackStore.revision // 安装/卸载后让主题重新取包
                 val activeThemePack = com.example.lxmusic.ui.design.ThemePackStore.find(ctx, settingsRepository.themePackId)
-                // 主题包决定材质档位（玻璃 / 纸面 / 纯平）：这里统一下发给 LiquidGlassTokens
-                androidx.compose.runtime.LaunchedEffect(activeThemePack?.material, isModernThemeActive) {
-                    com.example.lxmusic.ui.effect.LiquidGlassTokens.applyPreset(
-                        if (isModernThemeActive) {
-                            activeThemePack?.material ?: com.example.lxmusic.ui.design.PackMaterial.Glass
-                        } else {
-                            com.example.lxmusic.ui.design.PackMaterial.Glass
-                        }
-                    )
+                // 材质拆成两条独立设置：卡片材质 + 外壳材质（底栏/播放条）。
+                // 两者都可以「跟随主题包」或手动指定，自由搭出「纸面底栏 + 玻璃卡片」这种组合。
+                val uiMaterialKey = settingsRepository.uiMaterial
+                val chromeMaterialKey = settingsRepository.chromeMaterial
+                androidx.compose.runtime.LaunchedEffect(
+                    activeThemePack?.material,
+                    activeThemePack?.chromeMaterial,
+                    uiMaterialKey,
+                    chromeMaterialKey,
+                    settingsRepository.liquidGlass,
+                ) {
+                    val packCard = activeThemePack?.material
+                        ?: com.example.lxmusic.ui.design.PackMaterial.Glass
+                    val packChrome = activeThemePack?.chromeMaterial ?: packCard
+                    val cardMaterial = if (uiMaterialKey.isNotBlank()) {
+                        com.example.lxmusic.ui.design.PackMaterial.fromKey(uiMaterialKey)
+                    } else {
+                        packCard
+                    }
+                    val chromeMaterial = if (chromeMaterialKey.isNotBlank()) {
+                        com.example.lxmusic.ui.design.PackMaterial.fromKey(chromeMaterialKey)
+                    } else {
+                        packChrome
+                    }
+                    com.example.lxmusic.ui.effect.LiquidGlassTokens.applyPreset(chromeMaterial)
+                    com.example.lxmusic.ui.effect.LiquidGlassTokens.applyCardMaterial(cardMaterial)
+                    // 玻璃外壳必须搭配毛玻璃（否则透明底栏不模糊就发灰）；
+                    // 纸面/纯平外壳不需要模糊，顺手关掉，避免两套管线互相干扰。
+                    val needGlass = chromeMaterial == com.example.lxmusic.ui.design.PackMaterial.Glass
+                    if (settingsRepository.liquidGlass != needGlass) {
+                        settingsRepository.liquidGlass = needGlass
+                        com.example.lxmusic.data.LiquidGlassSettings(ctx).saveEnabled(needGlass)
+                    }
                 }
                 LxMusicTheme(
                     darkTheme = resolvedDarkTheme,
                     dynamicColor = dynamicColor,
                     albumSeedColorHex = albumSeedColorHex,
-                    customPrimaryColor = null,
-                    seedColorHex = if (isModernThemeActive && activeThemePack != null) activeThemePack.seedHex else themeSeedColor,
+                    // 配色两套皮肤共用：主题包有种子色时以包为准，原生皮肤同样生效
+                    seedColorHex = activeThemePack?.seedHex ?: themeSeedColor,
                     paletteStyle = themePaletteStyle,
                     modernPalette = isModernThemeActive,
-                    cornerScale = if (isModernThemeActive) activeThemePack?.cornerScale ?: 1f else 1f,
-                    components = if (isModernThemeActive) {
-                        com.example.lxmusic.ui.design.LxComponents(
-                            coverStyle = activeThemePack?.coverStyle ?: com.example.lxmusic.ui.design.LxCoverStyle.Default,
-                            tagStyle = activeThemePack?.tagStyle ?: com.example.lxmusic.ui.design.LxTagStyle.Default,
-                        )
-                    } else {
-                        com.example.lxmusic.ui.design.LxComponents()
-                    },
+                    // 主题包的圆角与组件形态现在两套皮肤都生效（旧设计在原生下也保留）
+                    cornerScale = activeThemePack?.cornerScale ?: 1f,
+                    components = com.example.lxmusic.ui.design.LxComponents(
+                        coverStyle = activeThemePack?.coverStyle ?: com.example.lxmusic.ui.design.LxCoverStyle.Default,
+                        tagStyle = activeThemePack?.tagStyle ?: com.example.lxmusic.ui.design.LxTagStyle.Default,
+                    ),
                     colorAnimation = themeColorAnimation,
                     uiDensityScale = uiDensityScale
                 ) {
@@ -606,7 +642,7 @@ private fun HomePlayEqIcon(
     } else {
         // 未播放：显示音符图标（固定尺寸，不参与自适应）
         Icon(
-            Icons.Default.MusicNote,
+            LxIcons.MusicNote,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = tint.copy(alpha = 0.9f)
@@ -1082,6 +1118,24 @@ fun AppScaffold(
     var followThemeColor by remember { mutableStateOf(settingsRepository.followThemeColor) }
     var playerBarWhiteBlend by remember { mutableFloatStateOf(settingsRepository.playerBarWhiteBlend) }
     var floatingBarOpacity by remember { mutableFloatStateOf(settingsRepository.floatingBarOpacity) }
+    // 底栏 / 播放条的几何与透明度：工坊「原生调校」与设置页都会写仓库，
+    // 本地快照必须跟仓库走，否则工坊里调完看不出变化（原先只有 floatingBottomBar
+    // 与 liquidGlass 两处有同步，其余全靠设置页的回调同时改两份）。
+    LaunchedEffect(settingsRepository.blurNavBar) {
+        blurNavBar = settingsRepository.blurNavBar
+    }
+    LaunchedEffect(settingsRepository.navBarOpacity) {
+        navBarOpacity = settingsRepository.navBarOpacity
+    }
+    LaunchedEffect(settingsRepository.playerBarOpacity) {
+        playerBarOpacity = settingsRepository.playerBarOpacity
+    }
+    LaunchedEffect(settingsRepository.playerBarWhiteBlend) {
+        playerBarWhiteBlend = settingsRepository.playerBarWhiteBlend
+    }
+    LaunchedEffect(settingsRepository.floatingBarOpacity) {
+        floatingBarOpacity = settingsRepository.floatingBarOpacity
+    }
     val glassBackdrop = rememberLayerBackdrop()
     // 首页顶栏磨砂采样源：壁纸（zIndex 0）+ 首页列表（zIndex 1），
     // 顶栏用渐进模糊实时采样这两层，内容滑到顶栏下方时会一起被磨砂掉。
@@ -1113,6 +1167,10 @@ fun AppScaffold(
     var playerBlur by remember { mutableStateOf(settingsRepository.playerBlur) }
     var playerDynamicBg by remember { mutableStateOf(settingsRepository.playerDynamicBg) }
     var playerRoundAlbum by remember { mutableStateOf(settingsRepository.playerRoundAlbum) }
+    // 工坊「原生调校」里的封面形状开关写的也是仓库，这里同样反向同步
+    LaunchedEffect(settingsRepository.playerRoundAlbum) {
+        playerRoundAlbum = settingsRepository.playerRoundAlbum
+    }
     var playerRotate by remember { mutableStateOf(settingsRepository.playerRotate) }
     var playerVinylStyle by remember { mutableStateOf(settingsRepository.playerVinylStyle) }
     var playerVinylPointer by remember { mutableStateOf(settingsRepository.playerVinylPointer) }
@@ -1142,6 +1200,7 @@ fun AppScaffold(
     var playerCompactControls by remember { mutableStateOf(settingsRepository.playerCompactControls) }
     var playerMinimalistControls by remember { mutableStateOf(settingsRepository.playerMinimalistControls) }
     var playerShowTopFavorite by remember { mutableStateOf(settingsRepository.playerShowTopFavorite) }
+    var playerLyricsHideControls by remember { mutableStateOf(settingsRepository.lyricsHideControls) }
     var playerLyricFontSize by remember { mutableFloatStateOf(settingsRepository.playerLyricFontSize) }
     var playerLyricFontWeight by remember { mutableFloatStateOf(settingsRepository.playerLyricFontWeight) }
     var playerLyricAlignment by remember { mutableStateOf(settingsRepository.playerLyricAlignment) }
@@ -1584,12 +1643,12 @@ fun AppScaffold(
                             title = { Text(rank?.rankname ?: stringResource(R.string.title_rank)) },
                             navigationIcon = {
                                 IconButton(onClick = { rankLocateAction = null; showRankDetail = null }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { rankLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1631,12 +1690,12 @@ fun AppScaffold(
                             title = { Text(stringResource(R.string.title_daily_recommend)) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1646,12 +1705,12 @@ fun AppScaffold(
                             title = { Text(stringResource(R.string.title_vip_recommend)) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1661,12 +1720,12 @@ fun AppScaffold(
                             title = { Text(stringResource(R.string.title_history_recommend)) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1676,12 +1735,12 @@ fun AppScaffold(
                             title = { Text(stringResource(R.string.title_style_recommend)) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1691,12 +1750,12 @@ fun AppScaffold(
                             title = { Text("百万收藏") },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1706,12 +1765,12 @@ fun AppScaffold(
                             title = { Text("热歌推荐") },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1721,12 +1780,12 @@ fun AppScaffold(
                             title = { Text("定制专区") },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1741,12 +1800,12 @@ fun AppScaffold(
                             title = { Text(playlistName) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1762,16 +1821,16 @@ fun AppScaffold(
                             },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                                 if (selectedCollectionType == "playlist") {
                                     IconButton(onClick = { playlistMenuAction?.invoke() }) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "更多选项")
+                                        Icon(LxIcons.MoreVert, contentDescription = "更多选项")
                                     }
                                 }
                             },
@@ -1866,7 +1925,7 @@ fun AppScaffold(
                                     IconButton(onClick = {
                                         settingsSubPage = null
                                     }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                        Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                     }
                                 }
                             },
@@ -1877,7 +1936,7 @@ fun AppScaffold(
                             title = { Text(stringResource(R.string.title_manage_playlists)) },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1893,12 +1952,12 @@ fun AppScaffold(
                             },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = 11 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             actions = {
                                 IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.action_locate))
+                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -1909,7 +1968,7 @@ fun AppScaffold(
                             title = { Text("管理歌单") },
                             navigationIcon = {
                                 IconButton(onClick = { selectedTab = previousTab }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -2041,7 +2100,7 @@ fun AppScaffold(
                                                 ) { doPlayAll() }
                                         ) {
                                             Icon(
-                                                if (isThisPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                if (isThisPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                                                 contentDescription = if (isThisPlaying) "暂停" else stringResource(R.string.action_play_all),
                                                 modifier = Modifier.size(22.dp),
                                                 tint = MaterialTheme.colorScheme.primary
@@ -2064,7 +2123,7 @@ fun AppScaffold(
                                                 ) { showModeSheet = true }
                                         ) {
                                             Icon(
-                                                Icons.Default.ExpandMore,
+                                                LxIcons.ExpandMore,
                                                 contentDescription = "切换播放模式",
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(18.dp)
@@ -2086,9 +2145,9 @@ fun AppScaffold(
                                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                                             )
                                             val modes = listOf(
-                                                Triple(Icons.Default.QueueMusic, "顺序", "按当前列表顺序播放"),
-                                                Triple(Icons.Default.Shuffle, "随机", "打乱列表顺序播放"),
-                                                Triple(Icons.Default.Favorite, "心动", "随机播放，遇见心动的歌")
+                                                Triple(LxIcons.QueueMusic, "顺序", "按当前列表顺序播放"),
+                                                Triple(LxIcons.Shuffle, "随机", "打乱列表顺序播放"),
+                                                Triple(LxIcons.Favorite, "心动", "随机播放，遇见心动的歌")
                                             )
                                             modes.forEachIndexed { mode, (icon, label, desc) ->
                                                 val isSelected = homePlayMode == mode
@@ -2149,7 +2208,7 @@ fun AppScaffold(
                                                     }
                                                     if (isSelected) {
                                                         Icon(
-                                                            Icons.Default.Check,
+                                                            LxIcons.Check,
                                                             contentDescription = null,
                                                             tint = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(22.dp)
@@ -2183,7 +2242,7 @@ fun AppScaffold(
                                         onClick = { homeClickRefresh?.invoke() },
                                         enabled = !isHomeRefreshing
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh))
+                                        Icon(LxIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
                                     }
                                 }
                                 // 未激活时搜索已是最左侧顶层 tab，不再在顶栏重复放搜索入口
@@ -2195,12 +2254,12 @@ fun AppScaffold(
                                         searchSelectedType = "song"
                                         selectedTab = 11
                                     }) {
-                                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.title_search))
+                                        Icon(LxIcons.Search, contentDescription = stringResource(R.string.title_search))
                                     }
                                 }
                                 if (currentTab == 2) {
                                     IconButton(onClick = { selectedTab = 12 }) {
-                                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_settings))
+                                        Icon(LxIcons.Settings, contentDescription = stringResource(R.string.title_settings))
                                     }
                                 }
                             }
@@ -3255,19 +3314,18 @@ fun AppScaffold(
 
 
     // 迷你播放条（带滑入动画 + 上滑手势跟随展开）
+    // lastValidSong 只用于播放条退场动画期间保留上一帧内容；currentSong 有效时始终以
+    // 单一数据源 currentSong 为准（PlayerViewModel.uiState.queue + currentIndex 原子更新）
     val lastValidSong = remember { mutableStateOf<SongInfo?>(null) }
     if (currentSong != null) lastValidSong.value = currentSong
-    val displaySong = lastValidSong.value
+    val displaySong = currentSong ?: lastValidSong.value
 
     // 共享封面飞行用的封面位图：按当前歌曲预加载（根层缓存，迷你条离开组合也不丢）
     LaunchedEffect(displaySong?.filePath, displaySong?.albumArtUri) {
+        // 切歌先清掉旧位图，避免新封面还没加载完时展开动画把上一首封面带飞
+        flightArtwork = null
         val s = displaySong ?: return@LaunchedEffect
-        val model: Any = when {
-            s.albumArtUri != null && (s.albumArtUri.startsWith("/") || s.albumArtUri.startsWith("file://")) ->
-                File(s.albumArtUri.removePrefix("file://"))
-            s.albumArtUri != null -> Uri.parse(s.albumArtUri)
-            else -> File(s.filePath)
-        }
+        val model: Any = s.resolveCoverModel() ?: return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(model).size(800).allowHardware(false).build()
         val result = context.imageLoader.execute(request)
@@ -3442,14 +3500,7 @@ fun AppScaffold(
             }
         }
         // 舞台层共享背景 painter（单实例；页面内的封面 painter 各自持有）
-        val albumModel: Any? = song.let { s ->
-            when {
-                s.albumArtUri != null && (s.albumArtUri.startsWith("/") || s.albumArtUri.startsWith("file://")) ->
-                    File(s.albumArtUri.removePrefix("file://"))
-                s.albumArtUri != null -> Uri.parse(s.albumArtUri)
-                else -> File(s.filePath)
-            }
-        }
+        val albumModel: Any? = song.resolveCoverModel()
         val albumPainter = rememberAsyncImagePainter(model = albumModel)
         val bgPainter = rememberAsyncImagePainter(model = backgroundImageUri, placeholder = null)
 
@@ -3492,9 +3543,15 @@ fun AppScaffold(
                         onDragEnd = {
                             val velocityDp =
                                 revealVelocityTracker.calculateVelocity().y / density.density
-                            // 进度 0..1（1=全屏），下拉 35% 行程或甩够快就收起
+                            // 与 CurrentMusicX PlayerSheetDragController.end 对齐：
+                            //  · 甩手 |v| > 600dp/s：向上甩=保持展开，向下甩=收起；
+                            //  · 否则进度 > 82%（下拉不到 18%）保持展开，<= 82% 收起。
                             val progress = playerMorph.value
-                            val shouldCollapse = progress < 1f - 0.35f || velocityDp > 600f
+                            val shouldCollapse = if (kotlin.math.abs(velocityDp) > 600f) {
+                                velocityDp > 0f
+                            } else {
+                                progress <= 0.82f
+                            }
                             if (shouldCollapse) scope.launch { collapsePlayer() }
                             playerMorph.finishDrag(open = !shouldCollapse)
                         },
@@ -3505,42 +3562,6 @@ fun AppScaffold(
                     )
                 }
         ) {
-                    // ===== 共享背景（单实例：一次取色、一次加载，两页观感完全一致） =====
-                    PlayerBackdrop(
-                        backgroundColor = MaterialTheme.colorScheme.background,
-                        primaryColor = MaterialTheme.colorScheme.primary,
-                        secondaryColor = MaterialTheme.colorScheme.secondary,
-                        tertiaryColor = MaterialTheme.colorScheme.tertiary,
-                        coverModel = albumModel,
-                        dynamicBackground = playerDynamicBg,
-                        backgroundEnhance = playerBgEnhance,
-                        playerHyperBg = playerHyperBg,
-                        playerFluidAmbientBg = playerFluidAmbientBg,
-                        playerMeshBg = playerMeshBg,
-                        // 胶囊展开期间先不挂 GL 网格，动画落地后再交叉淡入
-                        heavyEffectsReady = heavyEffectsReady,
-                        meshFlowSpeed = meshFlowSpeed,
-                        meshRenderScale = meshRenderScale,
-                        meshSensitivity = meshSensitivity,
-                        meshSubdivision = meshSubdivision,
-                        meshStaticMode = meshStaticMode,
-                        meshAnimation = meshAnimation,
-                        playerAudioReactive = playerAudioReactive,
-                        hyperClipTopProvider = { hyperClipTopPx.floatValue },
-                        playerCoverBlurBg = playerCoverBlurBg,
-                        playerCoverBlurAmount = playerCoverBlurAmount,
-                        playerCoverBlurDarken = playerCoverBlurDarken,
-                        playerBgOpacity = playerBgOpacity,
-                        playerBlur = playerBlur,
-                        // 传读取提供器而不是 .value：组合期读取会让 60fps 旋转动画
-                        // 重组整个舞台层（PlayerBackdrop + 2000 行 PlayerStage 每帧重执行）
-                        rotationAngle = { rotationAngle.value },
-                        playing = isPlaying,
-                        bgPainter = bgPainter,
-                        albumPainter = albumPainter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
                     // ===== 播放器单页面（顶栏/进度/控制固定，中间卡片翻页） =====
                     // 网易云平台：封面页左划一格就是「私人漫游」，再划一格是歌词（原生 pager，跟手/吸附/返回都由它保证）
                     PlayerStage(
@@ -3690,6 +3711,11 @@ fun AppScaffold(
                         playerCompactControls = playerCompactControls,
                         playerMinimalistControls = playerMinimalistControls,
                         playerShowTopFavorite = playerShowTopFavorite,
+                        playerLyricsHideControls = playerLyricsHideControls,
+                        onPlayerLyricsHideControlsChange = { enabled ->
+                            playerLyricsHideControls = enabled
+                            settingsRepository.lyricsHideControls = enabled
+                        },
                         lyricFontSize = playerLyricFontSize,
                         onLyricFontSizeChange = { value ->
                             playerLyricFontSize = value
@@ -3728,7 +3754,43 @@ fun AppScaffold(
                             playerCoverLyricAlignment = value
                             settingsRepository.playerCoverLyricAlignment = value
                         },
-                        lyricsText = currentLyricsText
+                        lyricsText = currentLyricsText,
+                        backdrop = {
+                        PlayerBackdrop(
+                            backgroundColor = MaterialTheme.colorScheme.background,
+                            primaryColor = MaterialTheme.colorScheme.primary,
+                            secondaryColor = MaterialTheme.colorScheme.secondary,
+                            tertiaryColor = MaterialTheme.colorScheme.tertiary,
+                            coverModel = albumModel,
+                            dynamicBackground = playerDynamicBg,
+                            backgroundEnhance = playerBgEnhance,
+                            playerHyperBg = playerHyperBg,
+                            playerFluidAmbientBg = playerFluidAmbientBg,
+                            playerMeshBg = playerMeshBg,
+                            // 胶囊展开期间先不挂 GL 网格，动画落地后再交叉淡入
+                            heavyEffectsReady = heavyEffectsReady,
+                            meshFlowSpeed = meshFlowSpeed,
+                            meshRenderScale = meshRenderScale,
+                            meshSensitivity = meshSensitivity,
+                            meshSubdivision = meshSubdivision,
+                            meshStaticMode = meshStaticMode,
+                            meshAnimation = meshAnimation,
+                            playerAudioReactive = playerAudioReactive,
+                            hyperClipTopProvider = { hyperClipTopPx.floatValue },
+                            playerCoverBlurBg = playerCoverBlurBg,
+                            playerCoverBlurAmount = playerCoverBlurAmount,
+                            playerCoverBlurDarken = playerCoverBlurDarken,
+                            playerBgOpacity = playerBgOpacity,
+                            playerBlur = playerBlur,
+                            // 传读取提供器而不是 .value：组合期读取会让 60fps 旋转动画
+                            // 重组整个舞台层（PlayerBackdrop + 2000 行 PlayerStage 每帧重执行）
+                            rotationAngle = { rotationAngle.value },
+                            playing = isPlaying,
+                            bgPainter = bgPainter,
+                            albumPainter = albumPainter,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        },
                 )
             }
         }

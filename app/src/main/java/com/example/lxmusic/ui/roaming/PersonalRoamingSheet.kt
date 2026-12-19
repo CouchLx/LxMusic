@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.roaming
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -57,8 +59,8 @@ import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxRadioButton
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -242,7 +244,7 @@ fun PersonalRoamingContent(
     }
 
     if (settingsOpen) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { settingsOpen = false },
             title = { Text("漫游设置") },
             text = {
@@ -349,12 +351,12 @@ private fun RoamingRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(
+        LxRadioButton(
             selected = selected,
             onClick = onClick,
             enabled = enabled,
@@ -398,7 +400,7 @@ private fun SceneGrid(
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
                             .background(
                                 if (selected) accent.copy(alpha = .16f)
                                 else Color.Transparent
@@ -446,47 +448,48 @@ private fun SettingRow(
             Text(title, fontSize = 15.sp)
             Text(summary, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        LxSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
 /** 场景码 → 单色图标（对齐参考项目的单色 SVG 画风） */
+@Composable
 internal fun roamingSceneIcon(code: String) = when (code) {
-    "EXERCISE" -> Icons.Rounded.FitnessCenter
-    "FOCUS" -> Icons.Rounded.CenterFocusStrong
-    "NIGHT_EMO" -> Icons.Rounded.DarkMode
-    "SLEEP_HELP" -> Icons.Rounded.Bedtime
-    "RELAX" -> Icons.Rounded.Spa
-    "COMMUTE" -> Icons.Rounded.DirectionsCar
-    "CHEERFUL" -> Icons.Rounded.Celebration
-    "LYRICAL" -> Icons.Rounded.Edit
-    "CURE" -> Icons.Rounded.Healing
-    "SWEET" -> Icons.Rounded.Favorite
-    "RHYTHM_BLUES" -> Icons.Rounded.MusicNote
-    "RAINY" -> Icons.Rounded.Umbrella
-    "GAMES" -> Icons.Rounded.SportsEsports
-    "RAP" -> Icons.Rounded.Mic
-    "K_POP" -> Icons.Rounded.Stars
-    "ORIGINAL_MUSICAL" -> Icons.Rounded.AutoAwesome
-    "ELECTRONIC" -> Icons.Rounded.Headphones
-    "TAKE_SHOWER" -> Icons.Rounded.Bathtub
-    "COFFEE_SHOP" -> Icons.Rounded.LocalCafe
-    "ROCK", "PUNK" -> Icons.Rounded.Bolt
-    "INSPIRATIONAL" -> Icons.Rounded.TrendingUp
-    "CHINESE", "ENGLISH", "YUEYU", "JAPANESE", "FRANCH" -> Icons.Rounded.Language
-    "MANYAO" -> Icons.Rounded.GraphicEq
-    "JINGDIAN" -> Icons.Rounded.Album
-    "LIGHT" -> Icons.Rounded.Waves
-    "GUOFENG" -> Icons.Rounded.MenuBook
-    "FOLK" -> Icons.Rounded.QueueMusic
-    "ACG" -> Icons.Rounded.EmojiEmotions
-    "GUDIAN", "JAZZ" -> Icons.Rounded.MusicNote
-    "GLOBAL" -> Icons.Rounded.Public
-    "BLUE" -> Icons.Rounded.ColorLens
-    "DANCE" -> Icons.Rounded.DirectionsRun
-    "LATIN" -> Icons.Rounded.LocalFireDepartment
-    "COUNTRY" -> Icons.Rounded.Landscape
-    "MUSICAL" -> Icons.Rounded.Theaters
-    "YINGSHI" -> Icons.Rounded.Movie
-    else -> Icons.Rounded.MusicNote
+    "EXERCISE" -> LxIcons.FitnessCenter
+    "FOCUS" -> LxIcons.CenterFocusStrong
+    "NIGHT_EMO" -> LxIcons.DarkMode
+    "SLEEP_HELP" -> LxIcons.Bedtime
+    "RELAX" -> LxIcons.Spa
+    "COMMUTE" -> LxIcons.DirectionsCar
+    "CHEERFUL" -> LxIcons.Celebration
+    "LYRICAL" -> LxIcons.Edit
+    "CURE" -> LxIcons.Healing
+    "SWEET" -> LxIcons.Favorite
+    "RHYTHM_BLUES" -> LxIcons.MusicNote
+    "RAINY" -> LxIcons.Umbrella
+    "GAMES" -> LxIcons.SportsEsports
+    "RAP" -> LxIcons.Mic
+    "K_POP" -> LxIcons.Stars
+    "ORIGINAL_MUSICAL" -> LxIcons.AutoAwesome
+    "ELECTRONIC" -> LxIcons.Headphones
+    "TAKE_SHOWER" -> LxIcons.Bathtub
+    "COFFEE_SHOP" -> LxIcons.LocalCafe
+    "ROCK", "PUNK" -> LxIcons.Bolt
+    "INSPIRATIONAL" -> LxIcons.TrendingUp
+    "CHINESE", "ENGLISH", "YUEYU", "JAPANESE", "FRANCH" -> LxIcons.Language
+    "MANYAO" -> LxIcons.GraphicEq
+    "JINGDIAN" -> LxIcons.Album
+    "LIGHT" -> LxIcons.Waves
+    "GUOFENG" -> LxIcons.MenuBook
+    "FOLK" -> LxIcons.QueueMusic
+    "ACG" -> LxIcons.EmojiEmotions
+    "GUDIAN", "JAZZ" -> LxIcons.MusicNote
+    "GLOBAL" -> LxIcons.Public
+    "BLUE" -> LxIcons.ColorLens
+    "DANCE" -> LxIcons.DirectionsRun
+    "LATIN" -> LxIcons.LocalFireDepartment
+    "COUNTRY" -> LxIcons.Landscape
+    "MUSICAL" -> LxIcons.Theaters
+    "YINGSHI" -> LxIcons.Movie
+    else -> LxIcons.MusicNote
 }

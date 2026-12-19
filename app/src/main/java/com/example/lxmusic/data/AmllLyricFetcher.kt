@@ -23,6 +23,11 @@ object AmllLyricFetcher {
         .readTimeout(3, TimeUnit.SECONDS)
         .build()
 
+    /** AMLL 查询结果三态：命中 / 两个镜像都明确没有 / 网络错误（不可据此判定无歌词） */
+    enum class AmllFetchStatus { HIT, NOT_FOUND, ERROR }
+
+    data class AmllFetchResult(val ttml: String?, val status: AmllFetchStatus)
+
     /**
      * 清理歌名中的干扰标签与括号（如 Live、伴奏、翻唱、歌手前缀等）
      */
@@ -38,12 +43,21 @@ object AmllLyricFetcher {
     /**
      * 根据网易云歌曲 ID 获取 AMLL TTML 歌词（支持官方源与 jsdelivr CDN 镜像容灾）
      */
-    suspend fun fetchAMLLByNeteaseId(id: Long): String? = withContext(Dispatchers.IO) {
-        if (id <= 0) return@withContext null
+    suspend fun fetchAMLLByNeteaseId(id: Long): String? = fetchAMLLByNeteaseIdResult(id).ttml
+
+    /**
+     * 带三态判定的 AMLL TTML 获取：
+     * - 任一镜像拿到合法 TTML → HIT；
+     * - 没有任何镜像出错，但所有镜像都明确无歌词（404 / "歌词不存在" / 非 TTML）→ NOT_FOUND；
+     * - 任一镜像超时/异常/5xx → ERROR（网络瞬时失败不能用来标记「该曲无逐字」）。
+     */
+    suspend fun fetchAMLLByNeteaseIdResult(id: Long): AmllFetchResult = withContext(Dispatchers.IO) {
+        if (id <= 0) return@withContext AmllFetchResult(null, AmllFetchStatus.NOT_FOUND)
         val mirrors = listOf(
             "https://amlldb.bikonoo.com/ncm-lyrics/$id.ttml",
             "https://cdn.jsdelivr.net/gh/Steve-xmh/amll-ttml-db@main/ncm-lyrics/$id.ttml"
         )
+        var sawError = false
         for (url in mirrors) {
             try {
                 val request = Request.Builder()
@@ -55,15 +69,23 @@ object AmllLyricFetcher {
                         val body = response.body?.string()
                         if (!body.isNullOrBlank() && body != "歌词不存在" && body.contains("<tt")) {
                             Log.d(TAG, "AMLL TTML hit for Netease ID $id via $url")
-                            return@withContext body
+                            return@withContext AmllFetchResult(body, AmllFetchStatus.HIT)
                         }
+                        // 200 但无 TTML（含「歌词不存在」占位）→ 这个镜像明确没有
+                    } else if (response.code >= 500) {
+                        sawError = true
                     }
+                    // 404/403 等 4xx 视为该镜像明确没有，继续看下一个镜像
                 }
             } catch (e: Exception) {
+                sawError = true
                 Log.w(TAG, "fetchAMLLByNeteaseId mirror $url failed for $id: ${e.message}")
             }
         }
-        null
+        AmllFetchResult(
+            null,
+            if (sawError) AmllFetchStatus.ERROR else AmllFetchStatus.NOT_FOUND
+        )
     }
 
     /**

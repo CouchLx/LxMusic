@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,8 +28,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSlider
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,7 +74,7 @@ fun AudioPageTopBar(
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                imageVector = LxIcons.ArrowBack,
                 contentDescription = "返回",
                 tint = MaterialTheme.colorScheme.onSurface
             )
@@ -206,7 +208,7 @@ fun AudioSwitchRow(
             }
         }
         Spacer(modifier = Modifier.width(LxSpacing.m))
-        Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
+        LxSwitch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -243,7 +245,7 @@ fun AudioParameterSlider(
                 color = MaterialTheme.colorScheme.secondary
             )
         }
-        Slider(
+        LxSlider(
             value = localValue,
             onValueChange = { localValue = it },
             onValueChangeFinished = { onValueChangeFinished(localValue) },
@@ -368,7 +370,7 @@ fun AudioChip(
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             .background(container)
             .then(
                 if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick)

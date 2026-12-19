@@ -2,6 +2,7 @@ package com.example.lxmusic.ui.pages.playback
 
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -59,7 +60,8 @@ import kotlin.math.roundToInt
 
 private const val MorphOpenDamping = 0.9f
 private const val MorphOpenStiffness = 260f
-private const val MorphCloseDurationMillis = 250
+private const val MorphCloseDurationMillis = 360
+private const val MorphOpenDurationMillis = 420
 private const val MorphSettleFrames = 2
 /** On close the card dissolves into the returning mini player instead of covering it. */
 private const val CloseCardFadeSpan = 0.2f
@@ -159,13 +161,27 @@ internal fun rememberNowPlayingMorphState(
             if (state.progress.value < 1f) {
                 linked?.beginLinked(latestArtwork())
                 if (state.progress.value <= 0f) repeat(MorphSettleFrames) { withFrameNanos { } }
-                state.progress.animateTo(1f, spring(MorphOpenDamping, MorphOpenStiffness, 0.001f))
+                // 照 CurrentMusicX PlayerSheetTransition：展开 420ms CubicBezier(.2,0,0,1)
+                state.progress.animateTo(
+                    1f,
+                    tween(
+                        MorphOpenDurationMillis,
+                        easing = CubicBezierEasing(.2f, 0f, 0f, 1f)
+                    )
+                )
             }
             linked?.endLinked()
         } else if (state.mounted) {
             state.closing = true
             linked?.beginLinked(latestArtwork(), followMiniPlayerGeometry = true)
-            state.progress.animateTo(0f, tween(MorphCloseDurationMillis, easing = FastOutSlowInEasing))
+            // 收起 360ms CubicBezier(.3,0,.2,1)（同参考 collapseEasing）
+            state.progress.animateTo(
+                0f,
+                tween(
+                    MorphCloseDurationMillis,
+                    easing = CubicBezierEasing(.3f, 0f, .2f, 1f)
+                )
+            )
             state.mounted = false
             linked?.endLinked()
         }
@@ -233,7 +249,8 @@ internal fun NowPlayingContainerMorph(
                 val card = geometry.card(p, size, capsuleInWindow())
                 val corner = morphCorner(p, cornerStartPx)
                 val fadeSpan = if (morph.closing) CloseCardFadeSpan else OpenCardFadeSpan
-                val cardAlpha = smoothStep(p / fadeSpan)
+                // 参考 playerSheetSurfaceAlpha：线性 (p / 0.14) —— 一开始就干净地浮出卡片，不做缓动
+                val cardAlpha = (p / fadeSpan).coerceIn(0f, 1f)
                 val color = startColor().let { start ->
                     if (start.isSpecified) {
                         androidx.compose.ui.graphics.lerp(start.copy(alpha = 1f), cardColor, smoothStep(p / CardColorSpan))

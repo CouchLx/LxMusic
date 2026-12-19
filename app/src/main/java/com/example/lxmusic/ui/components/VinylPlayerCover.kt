@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.CubicBezierEasing
@@ -233,7 +235,7 @@ fun VinylBaseCard(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.MusicNote,
+                imageVector = LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
                 tint = Color(0xFF1E1E22) // 黑色图标
@@ -409,7 +411,7 @@ fun VinylDisc(
             }
             if (albumPainter == null || (albumPainter as? AsyncImagePainter)?.state !is AsyncImagePainter.State.Success) {
                 Icon(
-                    imageVector = Icons.Default.MusicNote,
+                    imageVector = LxIcons.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(42.dp),
                     tint = Color.White.copy(alpha = 0.5f)

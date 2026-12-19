@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.SharedPreferences
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -205,7 +207,7 @@ private fun HomeOrderGroup(
                             modifier = Modifier.weight(1f)
                         )
                         androidx.compose.material3.                        Icon(
-                            imageVector = Icons.Default.DragHandle,
+                            imageVector = LxIcons.DragHandle,
                             contentDescription = "长按拖动排序",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.size(22.dp)

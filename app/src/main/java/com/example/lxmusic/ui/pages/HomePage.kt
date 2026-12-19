@@ -2,10 +2,13 @@
 
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -101,6 +104,8 @@ import com.example.lxmusic.RankItem
 import com.example.lxmusic.RankSong
 import com.example.lxmusic.fetchIpZoneBatch
 import com.example.lxmusic.ui.components.SongContextMenuActions
+import com.example.lxmusic.ui.components.home.HomePagerStateStore
+import com.example.lxmusic.ui.components.home.PreviewPushPageSongSection
 import com.example.lxmusic.TopCardSong
 import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.MusicDatabase
@@ -119,33 +124,10 @@ import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
 
 // 首页各区块翻页状态（内存级，退出应用后重置）
-private val homePagerStates = mutableMapOf<String, Int>()
+private val homePagerStates: MutableMap<String, Int> get() = HomePagerStateStore.states
 
 fun clearHomePagerStates() {
-    homePagerStates.clear()
-}
-
-/**
- * 为推页栏生成精致的推荐标签（如"万人收藏"、"非常喜欢的调调"等）
- */
-private fun getSongRecommendationTag(title: String, artist: String): String? {
-    val tags = listOf(
-        "非常喜欢的调调",
-        "万人收藏",
-        "缓慢中不失温柔",
-        "超80%人收藏",
-        "宝藏旋律",
-        "治愈系私藏",
-        "单曲循环",
-        "近期热听",
-        "评论999+",
-        "经典回响",
-        "高分神作"
-    )
-    val hash = abs((title + artist).hashCode())
-    return if (hash % 3 != 0) {
-        tags[hash % tags.size]
-    } else null
+    HomePagerStateStore.clear()
 }
 
 /**
@@ -385,7 +367,7 @@ fun HomePage(
                     modifier = Modifier
                         .width(140.dp)
                         .height(14.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(7.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 )
                 Spacer(modifier = Modifier.height(LxSpacing.s))
@@ -393,317 +375,9 @@ fun HomePage(
                     modifier = Modifier
                         .width(90.dp)
                         .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f))
                 )
-            }
-        }
-    }
-
-    // ===== 预览化推页栏歌曲区块组件（右侧露边预览 + 4首单列 + 胶囊标签 + 收藏爱心） =====
-    @Composable
-    fun PreviewPushPageSongSection(
-        title: String,
-        sectionKey: String,
-        refreshGeneration: Int,
-        songs: List<SongInfo>,
-        onSongClick: (Int) -> Unit,
-        currentPlayingPath: String? = null,
-        isPlaying: Boolean = false
-    ) {
-        val database = remember { MusicDatabase.getDatabase(context) }
-        val collectionDao = remember { database.collectionDao() }
-
-        val infiniteTransition = rememberInfiniteTransition(label = "push_page_eq")
-        val bar1 by infiniteTransition.animateFloat(
-            initialValue = 0.2f, targetValue = 0.9f,
-            animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
-            label = "push_bar1"
-        )
-        val bar2 by infiniteTransition.animateFloat(
-            initialValue = 0.8f, targetValue = 0.3f,
-            animationSpec = infiniteRepeatable(tween(560, easing = LinearEasing), RepeatMode.Reverse),
-            label = "push_bar2"
-        )
-        val bar3 by infiniteTransition.animateFloat(
-            initialValue = 0.4f, targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(tween(380, easing = LinearEasing), RepeatMode.Reverse),
-            label = "push_bar3"
-        )
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // 头部栏：标题
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 18.5.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            if (songs.isEmpty()) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    repeat(4) { SongSkeletonCard() }
-                }
-            } else {
-                val pageSize = 4
-                val pages = songs.chunked(pageSize)
-                key(refreshGeneration) {
-                    val savedPage = (homePagerStates[sectionKey] ?: 0)
-                        .coerceIn(0, (pages.size - 1).coerceAtLeast(0))
-                    val pagerState = rememberPagerState(initialPage = savedPage) { pages.size }
-                    LaunchedEffect(pagerState.currentPage) {
-                        homePagerStates[sectionKey] = pagerState.currentPage
-                    }
-
-                    // 露边滑动推页 Pager：end = 48.dp 露出右侧下一页边缘卡片
-                    HorizontalPager(
-                        state = pagerState,
-                        contentPadding = PaddingValues(start = 16.dp, end = 48.dp),
-                        pageSpacing = 14.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(pages.size) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    var horizontalLocked = false
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull() ?: break
-                                        if (change.changedToUp()) {
-                                            change.consume()
-                                            break
-                                        }
-                                        if (!horizontalLocked) {
-                                            val dx = change.position.x - down.position.x
-                                            val dy = change.position.y - down.position.y
-                                            val slop = viewConfiguration.touchSlop
-                                            if (abs(dx) > slop || abs(dy) > slop) {
-                                                if (abs(dx) > abs(dy)) {
-                                                    horizontalLocked = true
-                                                } else {
-                                                    break
-                                                }
-                                            }
-                                        }
-                                        if (horizontalLocked) {
-                                            change.consume()
-                                        }
-                                    }
-                                }
-                            }
-                    ) { pageIndex ->
-                        val pageSongs = pages[pageIndex]
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            pageSongs.forEachIndexed { indexInPage, song ->
-                                val globalIndex = pageIndex * pageSize + indexInPage
-                                val isCurrent = song.filePath == currentPlayingPath
-                                key(song.filePath.ifEmpty { "song_${pageIndex}_$indexInPage" }) {
-                                    var showSheet by remember { mutableStateOf(false) }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(
-                                                if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                                else Color.Transparent
-                                            )
-                                            .clickable { onSongClick(globalIndex) }
-                                            .padding(horizontal = if (isCurrent) 8.dp else 4.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // 封面图 + 正在播放动效遮罩
-                                        Box(
-                                            modifier = Modifier
-                                                .size(50.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                        ) {
-                                            val coverUrl = song.albumArtUri
-                                            val coverModel: Any? = when {
-                                                !coverUrl.isNullOrBlank() -> coverUrl
-                                                song.filePath.startsWith("/") -> java.io.File(song.filePath)
-                                                else -> null
-                                            }
-                                            if (coverModel != null) {
-                                                val painter = rememberAsyncImagePainter(
-                                                    model = ImageRequest.Builder(LocalContext.current)
-                                                        .data(coverModel)
-                                                        .memoryCacheKey(coverModel.toString())
-                                                        .crossfade(150)
-                                                        .size(200)
-                                                        .build()
-                                                )
-                                                Image(
-                                                    painter = painter,
-                                                    contentDescription = null,
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .then(if (isCurrent) Modifier.graphicsLayer { alpha = 0.55f } else Modifier),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                            } else {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.MusicNote,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(24.dp),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-
-                                            // 当前播放曲目覆盖层：音律跳动动效 或 暂停图标
-                                            if (isCurrent) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(Color.Black.copy(alpha = 0.35f)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (isPlaying) {
-                                                        Row(
-                                                            modifier = Modifier.height(18.dp),
-                                                            verticalAlignment = Alignment.Bottom,
-                                                            horizontalArrangement = Arrangement.spacedBy(2.5.dp)
-                                                        ) {
-                                                            listOf(bar1, bar2, bar3).forEach { h ->
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .width(3.dp)
-                                                                        .fillMaxHeight(h)
-                                                                        .clip(RoundedCornerShape(1.dp))
-                                                                        .background(Color.White)
-                                                                )
-                                                            }
-                                                        }
-                                                    } else {
-                                                        Icon(
-                                                            Icons.Default.PlayArrow,
-                                                            contentDescription = "暂停中",
-                                                            modifier = Modifier.size(22.dp),
-                                                            tint = Color.White
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.width(LxSpacing.m))
-
-                                        // 中间信息列：歌名 + 标签；歌手名
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = song.title,
-                                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                                        fontSize = 15.sp,
-                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-
-                                                val tag = remember(song.title, song.artist) {
-                                                    getSongRecommendationTag(song.title, song.artist)
-                                                }
-                                                if (!tag.isNullOrBlank()) {
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    com.example.lxmusic.ui.design.LxSongTag(text = tag)
-                                                }
-                                            }
-
-                                            Spacer(modifier = Modifier.height(3.dp))
-
-                                            Text(
-                                                text = song.artist,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                                color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        // 右侧更多操作菜单按钮
-                                        IconButton(
-                                            onClick = { showSheet = true },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.MoreVert,
-                                                contentDescription = "更多操作",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-
-                                    if (showSheet) {
-                                        ModalBottomSheet(
-                                            onDismissRequest = { showSheet = false },
-                                            containerColor = MaterialTheme.colorScheme.surface,
-                                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                val sheetCoverUrl = song.albumArtUri
-                                                if (!sheetCoverUrl.isNullOrBlank()) {
-                                                    val painter = rememberAsyncImagePainter(
-                                                        model = ImageRequest.Builder(LocalContext.current)
-                                                            .data(sheetCoverUrl)
-                                                            .memoryCacheKey(sheetCoverUrl)
-                                                            .crossfade(150)
-                                                            .size(200)
-                                                            .build()
-                                                    )
-                                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
-                                                } else {
-                                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(LxSpacing.m))
-                                                Column {
-                                                    Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                            }
-
-                                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-
-                                            SongContextMenuActions(song = song, onDismiss = { showSheet = false }, onAddToQueueNext = { onAddToQueueNext(song) })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -727,7 +401,8 @@ fun HomePage(
                 songs = songs,
                 onSongClick = onSongClick,
                 currentPlayingPath = currentPlayingPath,
-                isPlaying = isPlaying
+                isPlaying = isPlaying,
+                onAddToQueueNext = onAddToQueueNext
             )
         } else {
             // 原生默认样式
@@ -830,7 +505,7 @@ fun HomePage(
                                                         Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                                     } else {
                                                         Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                                            Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                            Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         }
                                                     }
                                                     Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -907,15 +582,17 @@ fun HomePage(
             val dto = BffApi.homeFeed(force = !isAuto)
             withContext(Dispatchers.Main) {
                 if (dto != null && refreshGeneration == myGeneration) {
-                    fun bffSongs(list: List<BffSong>?) = list?.map {
-                        SongInfo(
-                            title = it.title ?: "未知歌曲",
-                            artist = it.artist ?: "未知艺术家",
-                            filePath = "${it.hash}|${it.albumAudioId}",
-                            albumArtUri = it.coverUrl ?: "",
-                            duration = it.durationMs ?: 0L
-                        )
-                    } ?: emptyList()
+                    fun bffSongs(list: List<BffSong>?, limit: Int? = null) = list
+                        ?.let { raw -> if (limit != null) raw.take(limit) else raw }
+                        ?.map {
+                            SongInfo(
+                                title = it.title ?: "未知歌曲",
+                                artist = it.artist ?: "未知艺术家",
+                                filePath = "${it.hash}|${it.albumAudioId}",
+                                albumArtUri = it.coverUrl ?: "",
+                                duration = it.durationMs ?: 0L
+                            )
+                        } ?: emptyList()
 
                     fun bffDaily(list: List<BffSong>?) = list?.map {
                         DailyRecommendSong(
@@ -938,14 +615,14 @@ fun HomePage(
                         vipSongs = bffSongs(dto.vip).ifEmpty { old.vipSongs },
                         millionSongs = bffSongs(dto.million).ifEmpty { old.millionSongs },
                         networkSongs = bffSongs(dto.network).ifEmpty { old.networkSongs },
-                        surgeSongs = bffSongs(dto.surge).ifEmpty { old.surgeSongs },
-                        hotPickSongs = bffSongs(dto.hot).ifEmpty { old.hotPickSongs },
-                        newSongs = bffSongs(dto.newSongs).ifEmpty { old.newSongs },
-                        collectSongs = bffSongs(dto.collect).ifEmpty { old.collectSongs },
-                        nicheSongs = bffSongs(dto.niche).ifEmpty { old.nicheSongs },
-                        personalSongs = bffSongs(dto.personal).ifEmpty { old.personalSongs },
-                        conceptSongs = bffSongs(dto.concept).ifEmpty { old.conceptSongs },
-                        trendSongs = bffSongs(dto.trend).ifEmpty { old.trendSongs },
+                        surgeSongs = bffSongs(dto.surge, 28).ifEmpty { old.surgeSongs },
+                        hotPickSongs = bffSongs(dto.hot, 28).ifEmpty { old.hotPickSongs },
+                        newSongs = bffSongs(dto.newSongs, 28).ifEmpty { old.newSongs },
+                        collectSongs = bffSongs(dto.collect, 28).ifEmpty { old.collectSongs },
+                        nicheSongs = bffSongs(dto.niche, 28).ifEmpty { old.nicheSongs },
+                        personalSongs = bffSongs(dto.personal, 28).ifEmpty { old.personalSongs },
+                        conceptSongs = bffSongs(dto.concept, 28).ifEmpty { old.conceptSongs },
+                        trendSongs = bffSongs(dto.trend, 28).ifEmpty { old.trendSongs },
                         customSongs = bffSongs(dto.custom).ifEmpty { old.customSongs }
                     )
                     feed = next
@@ -1268,14 +945,14 @@ fun HomePage(
                 millionSongs = cachedMillion?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
                 networkSongs = cachedNetwork?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
                 styleSongs = cachedStyle?.let { gson.fromJson(it, typeDaily) } ?: emptyList(),
-                surgeSongs = cachedSurge?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                hotPickSongs = cachedHot?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                newSongs = cachedNew?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                collectSongs = cachedCollect?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                nicheSongs = cachedNiche?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                personalSongs = cachedPersonal?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                conceptSongs = cachedConcept?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
-                trendSongs = cachedTrend?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList(),
+                surgeSongs = cachedSurge?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                hotPickSongs = cachedHot?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                newSongs = cachedNew?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                collectSongs = cachedCollect?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                nicheSongs = cachedNiche?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                personalSongs = cachedPersonal?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                conceptSongs = cachedConcept?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
+                trendSongs = cachedTrend?.let { gson.fromJson<List<SongInfo>>(it, typeSongInfo) }?.take(28) ?: emptyList(),
                 customSongs = cachedCustom?.let { gson.fromJson(it, typeSongInfo) } ?: emptyList()
             )
         }
@@ -1485,14 +1162,14 @@ fun HomePage(
     // 下面 8 个歌曲分区：id + 标题 + 数据，按设置里的顺序渲染
     val sectionDefs = remember(feed) {
         listOf(
-            Triple("personal", "私人专属好歌", feed.personalSongs),
-            Triple("collect", "热门好歌精选", feed.collectSongs),
-            Triple("surge", "精选好歌", feed.surgeSongs),
-            Triple("hotpick", "热门精选", feed.hotPickSongs),
-            Triple("new", "经典怀旧金曲", feed.newSongs),
-            Triple("niche", "小众宝藏佳作", feed.nicheSongs),
-            Triple("concept", "概念er新推", feed.conceptSongs),
-            Triple("trend", "潮流尝鲜", feed.trendSongs)
+            Triple("personal", "私人专属好歌", feed.personalSongs.take(28)),
+            Triple("collect", "热门好歌精选", feed.collectSongs.take(28)),
+            Triple("surge", "精选好歌", feed.surgeSongs.take(28)),
+            Triple("hotpick", "热门精选", feed.hotPickSongs.take(28)),
+            Triple("new", "经典怀旧金曲", feed.newSongs.take(28)),
+            Triple("niche", "小众宝藏佳作", feed.nicheSongs.take(28)),
+            Triple("concept", "概念er新推", feed.conceptSongs.take(28)),
+            Triple("trend", "潮流尝鲜", feed.trendSongs.take(28))
         )
     }
     val sectionOrder = remember(sectionOrderRaw) { homeOrderedIds(sectionOrderRaw, HOME_SECTION_IDS) }
@@ -1566,13 +1243,23 @@ fun HomePage(
                         val isThisCardPlaying = isPlaying && card.songs.any { it.filePath == currentPlayingPath }
                         // 圆角由外壳 token 提供（现代化：跟随主题包 cornerScale 的 20dp；原生：22dp）
                         val gradientCardShape = com.example.lxmusic.ui.theme.lxChromeTokens().heroShape
+                        // 现代化：白卡 + 细描边，只让播放键用强调色；原生：保留彩色渐变卡
+                        val modernCard = com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+                            com.example.lxmusic.ui.theme.LxSkin.Modern
+                        val cardBackground = if (modernCard) {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, gradientCardShape)
+                        } else {
+                            Modifier.background(Brush.linearGradient(card.gradientColors))
+                        }
 
                         Box(
                             modifier = Modifier
                                 .width(168.dp)
                                 .height(168.dp)
                                 .clip(gradientCardShape)
-                                .background(Brush.linearGradient(card.gradientColors))
+                                .then(cardBackground)
                                 .clickable { card.onClick() }
                                 .padding(14.dp)
                         ) {
@@ -1586,7 +1273,7 @@ fun HomePage(
                             ) {
                                 Text(
                                     text = card.enTitle,
-                                    color = Color.White,
+                                    color = if (modernCard) MaterialTheme.colorScheme.onSurface else Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 22.sp,
                                     lineHeight = 24.sp,
@@ -1598,7 +1285,10 @@ fun HomePage(
                                     modifier = Modifier
                                         .size(68.dp)
                                         .clip(LxRadius.md)
-                                        .background(Color.Black.copy(alpha = 0.2f)),
+                                        .background(
+                                            if (modernCard) MaterialTheme.colorScheme.surfaceVariant
+                                            else Color.Black.copy(alpha = 0.2f)
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (card.coverUrl.isNotBlank()) {
@@ -1618,9 +1308,10 @@ fun HomePage(
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Default.MusicNote,
+                                            LxIcons.MusicNote,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.7f),
+                                            tint = if (modernCard) MaterialTheme.colorScheme.onSurfaceVariant
+                                            else Color.White.copy(alpha = 0.7f),
                                             modifier = Modifier.size(28.dp)
                                         )
                                     }
@@ -1646,7 +1337,7 @@ fun HomePage(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp
                                         ),
-                                        color = Color.White,
+                                        color = if (modernCard) MaterialTheme.colorScheme.onSurface else Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1656,7 +1347,8 @@ fun HomePage(
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontSize = 11.sp
                                         ),
-                                        color = Color.White.copy(alpha = 0.85f),
+                                        color = if (modernCard) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else Color.White.copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1667,7 +1359,10 @@ fun HomePage(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.25f))
+                                        .background(
+                                            if (modernCard) MaterialTheme.colorScheme.primary
+                                            else Color.White.copy(alpha = 0.25f)
+                                        )
                                         .clickable {
                                             if (card.songs.isNotEmpty()) {
                                                 card.onPlay()
@@ -1678,9 +1373,9 @@ fun HomePage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (isThisCardPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        imageVector = if (isThisCardPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                                         contentDescription = "播放",
-                                        tint = Color.White,
+                                        tint = if (modernCard) MaterialTheme.colorScheme.onPrimary else Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1714,7 +1409,7 @@ fun HomePage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Refresh,
+                imageVector = LxIcons.Refresh,
                 contentDescription = null,
                 modifier = Modifier
                     .size(16.dp)

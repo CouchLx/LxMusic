@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -63,7 +63,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
     }
 
     if (showLoginPrompt) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { /* 必须选择 */ },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("激活成功") },
@@ -93,7 +93,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
 
     if (!visible) return
 
-    AlertDialog(
+    LxAlertDialog(
         onDismissRequest = { /* 必须二选一 */ },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("选择使用方式") },

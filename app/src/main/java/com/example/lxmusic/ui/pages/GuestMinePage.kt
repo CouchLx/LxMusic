@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,14 +63,14 @@ fun GuestMinePage(
         Spacer(modifier = Modifier.height(LxSpacing.xxl))
         Row(horizontalArrangement = Arrangement.spacedBy(LxSpacing.m)) {
             GuestEntryCard(
-                icon = Icons.Default.Favorite,
+                icon = LxIcons.Favorite,
                 title = "收藏",
                 subtitle = "我收藏的歌曲",
                 onClick = onFavoritesClick,
                 modifier = Modifier.weight(1f)
             )
             GuestEntryCard(
-                icon = Icons.Default.LibraryMusic,
+                icon = LxIcons.LibraryMusic,
                 title = "本地音乐",
                 subtitle = "扫描本机歌曲",
                 onClick = onLocalClick,

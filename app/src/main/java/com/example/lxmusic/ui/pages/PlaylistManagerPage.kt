@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -35,7 +37,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -191,7 +193,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                             Box(
                                 modifier = Modifier
                                     .size(22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                                     .background(
                                         if (allSelected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.surfaceVariant
@@ -200,7 +202,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                             ) {
                                 if (allSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = LxIcons.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
                                         tint = MaterialTheme.colorScheme.onPrimary
@@ -226,7 +228,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                             showCreateDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, Modifier.size(18.dp))
+                        Icon(LxIcons.Add, contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("新建歌单")
                     }
@@ -262,7 +264,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            imageVector = Icons.Default.LibraryMusic,
+                            imageVector = LxIcons.LibraryMusic,
                             contentDescription = null,
                             modifier = Modifier.size(56.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -345,7 +347,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                     ) {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = LxIcons.Check,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(15.dp),
                                                 tint = MaterialTheme.colorScheme.onPrimary
@@ -371,7 +373,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                             )
                                         } else {
                                             Icon(
-                                                Icons.Default.LibraryMusic,
+                                                LxIcons.LibraryMusic,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(24.dp),
                                                 tint = MaterialTheme.colorScheme.primary
@@ -408,7 +410,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.DriveFileRenameOutline,
+                                            imageVector = LxIcons.DriveFileRenameOutline,
                                             contentDescription = "重命名歌单",
                                             modifier = Modifier.size(18.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -421,7 +423,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.DragHandle,
+                                            imageVector = LxIcons.DragHandle,
                                             contentDescription = "拖动排序",
                                             modifier = Modifier.size(22.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -476,7 +478,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         shape = LxRadius.lg
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, Modifier.size(18.dp))
+                        Icon(LxIcons.Delete, contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("删除 (${selectedIds.size})")
                     }
@@ -488,7 +490,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
     // 重命名歌单对话框
     if (renameTargetPlaylist != null) {
         val target = renameTargetPlaylist!!
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { renameTargetPlaylist = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("重命名歌单") },
@@ -530,7 +532,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
 
     // 新建歌单对话框
     if (showCreateDialog) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showCreateDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("新建歌单") },
@@ -575,7 +577,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
 
     // 批量删除确认对话框
     if (showDeleteConfirm) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("确认删除") },

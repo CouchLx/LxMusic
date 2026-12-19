@@ -61,6 +61,11 @@ object ThemePackStore {
         return pack
     }
 
+    /** 直接保存一个内存里的包（工坊保存 / 从现有包复制改色用），原子写入并刷新 revision。 */
+    fun save(context: Context, pack: ThemePack) {
+        writePack(context, pack)
+    }
+
     private fun isZip(raw: ByteArray, fileName: String?): Boolean {
         if (raw.size >= 2 && raw[0] == 'P'.code.toByte() && raw[1] == 'K'.code.toByte()) return true
         return fileName?.endsWith(".zip", ignoreCase = true) == true

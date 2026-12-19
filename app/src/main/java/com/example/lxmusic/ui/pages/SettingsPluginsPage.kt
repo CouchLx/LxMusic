@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -121,7 +121,7 @@ internal fun SettingsPluginsContent() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                LxSwitch(
                     checked = resolveFirst,
                     onCheckedChange = {
                         resolveFirst = it
@@ -136,7 +136,7 @@ internal fun SettingsPluginsContent() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = { picker.launch("application/javascript") },
-                shape = RoundedCornerShape(10.dp),
+                shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                 enabled = !importing
             ) { Text("导入插件（.js）") }
             if (importing) {
@@ -179,7 +179,7 @@ internal fun SettingsPluginsContent() {
                                         )
                                     }
                                 }
-                                Switch(
+                                LxSwitch(
                                     checked = plugin.enabled && plugin.error == null,
                                     enabled = plugin.error == null,
                                     onCheckedChange = { checked ->
@@ -230,7 +230,7 @@ internal fun SettingsPluginsContent() {
 
     val deleting = pendingDelete
     if (deleting != null) {
-        AlertDialog(
+        LxAlertDialog(
             onDismissRequest = { pendingDelete = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("删除插件") },

@@ -12,8 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 私人漫游的一个可选模式/场景。
@@ -104,6 +106,9 @@ class PersonalRoamingController(
     private var refillRetryJob: Job? = null
     private val seen = LinkedHashSet<String>()
     private var activeChoice: RoamingChoice? = null
+    // 正在切队列起播漫游首曲：这期间旧歌（可能是酷狗/本地）还在当前队列里，
+    // 不能因此触发下面"当前歌不是网易云 → 退出漫游"的校验
+    private var starting = false
 
     private var originalQueue: List<SongInfo> = emptyList()
     private var originalIndex: Int = 0
@@ -132,7 +137,10 @@ class PersonalRoamingController(
                 if (!state.value.active) return@collect
                 val song = s.currentSong
                 // 恢复出来的漫游态校验：当前歌不是网易云歌了（用户手动切了别的）→ 退出漫游态
-                if (song != null && !NeteaseApi.isNeteasePath(song.filePath)) {
+                // starting/loading 期间不校验：此时队列还没换成漫游歌单，看到的还是上一首旧歌
+                if (!starting && !state.value.loading &&
+                    song != null && !NeteaseApi.isNeteasePath(song.filePath)
+                ) {
                     Log.d("LxMusicRoaming", "当前歌不在漫游队列（${song.filePath}），退出漫游态")
                     stop(restore = false)
                     return@collect
@@ -203,15 +211,41 @@ class PersonalRoamingController(
                 activeChoice = choice
                 seen.clear()
                 songs.forEach { seen.add(it.filePath) }
-                player.playOnline(songs, 0)
-                state.update {
-                    it.copy(
-                        loading = false,
-                        active = true,
-                        choice = choice,
-                        error = null,
-                        settings = it.settings.copy(selection = choice.key)
-                    )
+                starting = true
+                try {
+                    // 播放器入口保持唯一：playOnline 内部等 apiReady/controller 就绪后统一走 play()，
+                    // 不在 UI 侧提前改队列/索引（否则起播前会显示新歌信息而实际还在播旧歌）。
+                    // 等播放器队列真的切到漫游首曲后再置 active：这期间 loading 一直为 true，
+                    // 避免旧歌（可能是酷狗/本地）触发"非网易云退出漫游"的校验而把漫游误关掉。
+                    player.playOnline(songs, 0)
+                    val firstPath = songs.first().filePath
+                    val switched = player.uiState.value.currentSong?.filePath == firstPath ||
+                        withTimeoutOrNull(16_000) {
+                            player.uiState.first { it.currentSong?.filePath == firstPath }
+                            true
+                        } ?: false
+                    if (!switched) {
+                        state.update {
+                            it.copy(loading = false, error = "播放服务未就绪，请稍后重试")
+                        }
+                        return@launch
+                    }
+                    val first = songs.first()
+                    state.update {
+                        it.copy(
+                            loading = false,
+                            active = true,
+                            choice = choice,
+                            error = null,
+                            settings = it.settings.copy(selection = choice.key),
+                            // 首曲信息随 active 同一帧写入，不等下一次 uiState 回调，
+                            // 避免漫游页/拼图在起播首帧拿到空的封面与歌曲 id
+                            currentCover = first.albumArtUri.orEmpty(),
+                            currentSongId = first.filePath.hashCode().toLong()
+                        )
+                    }
+                } finally {
+                    starting = false
                 }
                 persistSelection(choice.key)
                 persistActive(choice)
@@ -238,7 +272,10 @@ class PersonalRoamingController(
         job?.cancel(); job = null
         refillJob?.cancel(); refillJob = null
         refillRetryJob?.cancel(); refillRetryJob = null
+        // 取消可能还在等 apiReady 的漫游起播，避免结束漫游后又被延迟起播顶回漫游队列
+        player.cancelPendingOnlinePlay()
         activeChoice = null
+        starting = false
         seen.clear()
         state.update { it.copy(active = false, loading = false, error = null) }
         if (restore && originalQueue.isNotEmpty()) {
@@ -286,13 +323,22 @@ class PersonalRoamingController(
     }
 
     private suspend fun fetch(choice: RoamingChoice): List<SongInfo> {
+        // timestamp 必须每次不同：NCM 服务端按完整 URL 缓存 2 分钟，固定 0 会反复返回同一批
+        // （表现为点了新漫游还是上一批歌，去重后甚至拉空）
         val resp = NeteaseApi.service.personalFmMode(
             mode = choice.mode,
-            subMode = choice.subMode.ifBlank { null }
+            subMode = choice.subMode.ifBlank { null },
+            timestamp = System.currentTimeMillis()
         )
         if (resp.code != 200) throw IllegalStateException("接口返回 ${resp.code}")
         val parsed = resp.songs()
-        val mapped = parsed.map { it.toSongInfo() }
+        // 网易云部分接口没有封面时 coverUrl 返回 ""（非 null），统一归一成 null，
+        // 避免 UI 把它当 Uri.EMPTY，或回退去加载 "netease://id" 文件
+        val mapped = parsed.map { song ->
+            song.toSongInfo().let { info ->
+                if (info.albumArtUri.isNullOrBlank()) info.copy(albumArtUri = null) else info
+            }
+        }
         val fresh = mapped.filter { it.filePath !in seen }.distinctBy { it.filePath }
         Log.d(
             "LxMusicRoaming",

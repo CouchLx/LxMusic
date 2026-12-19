@@ -20,9 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -112,7 +112,7 @@ fun SleepTimerContent(
                             fontWeight = FontWeight.Medium
                         )
                     }
-                    Slider(
+                    LxSlider(
                         value = minutes.toFloat(),
                         onValueChange = {
                             minutes = ((it / 5f).roundToInt() * 5).coerceIn(5, 120)
@@ -176,7 +176,7 @@ fun SleepTimerContent(
                         )
                     }
                     Spacer(modifier = Modifier.width(LxSpacing.s))
-                    Switch(
+                    LxSwitch(
                         checked = extend,
                         onCheckedChange = {
                             extend = it

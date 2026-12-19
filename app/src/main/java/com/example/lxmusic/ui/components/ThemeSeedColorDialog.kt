@@ -3,6 +3,8 @@
 
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -51,7 +53,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.example.lxmusic.ui.design.LxFilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -97,6 +99,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
 import com.example.lxmusic.ui.theme.resolvePaletteStyle
+import com.example.lxmusic.ui.design.LxPalette
+import com.example.lxmusic.ui.theme.LxSkin
+import com.example.lxmusic.ui.theme.LocalLxChrome
 import com.materialkolor.rememberDynamicColorScheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -112,24 +117,18 @@ data class SeedColorPreset(
     val name: String
 )
 
-val EXTENDED_SEED_PRESETS = listOf(
-    SeedColorPreset("0061A4", "经典蓝"),
-    SeedColorPreset("6750A4", "群青紫"),
-    SeedColorPreset("00897B", "薄荷青"),
-    SeedColorPreset("388E3C", "森林绿"),
-    SeedColorPreset("E65100", "熔岩橙"),
-    SeedColorPreset("B3261E", "珊瑚红"),
-    SeedColorPreset("C425A8", "霓虹粉"),
-    SeedColorPreset("00838F", "深海青"),
-    SeedColorPreset("3F51B5", "暮夜蓝"),
-    SeedColorPreset("D81B60", "玫瑰红"),
-    SeedColorPreset("FB8C00", "琥珀黄"),
-    SeedColorPreset("00C853", "极光绿"),
-    SeedColorPreset("7E57C2", "薰衣草"),
-    SeedColorPreset("0288D1", "青空蓝"),
-    SeedColorPreset("F57F17", "暖阳金"),
-    SeedColorPreset("546E7A", "星空灰")
-)
+/**
+ * 预设精选主题色：直接复用外观页同一张表，避免「外观页 8 个色 / 弹窗另 16 个色」两套入口。
+ */
+val EXTENDED_SEED_PRESETS: List<SeedColorPreset> =
+    com.example.lxmusic.ui.settings.lxColorPresets.map { preset ->
+        SeedColorPreset(
+            hex = com.example.lxmusic.ui.design.Oklch
+                .toHex(preset.lightness, preset.chroma, preset.hue)
+                .removePrefix("#"),
+            name = preset.name,
+        )
+    }
 
 /**
  * 解析并清理 HEX 字符串为合法 6 位色码
@@ -191,6 +190,7 @@ fun ThemeSeedColorDialog(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val isDarkTheme = isSystemInDarkTheme()
+    val isModernSkin = LocalLxChrome.current.skin == LxSkin.Modern
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
@@ -214,12 +214,16 @@ fun ThemeSeedColorDialog(
         Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, value)))
     }
 
-    // 通过 MaterialKolor 实时生成真实的 DynamicColorScheme
-    val previewScheme = rememberDynamicColorScheme(
-        seedColor = currentColor,
-        isDark = isDarkTheme,
-        style = resolvePaletteStyle(selectedStyle)
-    )
+    // 现代化主题预览走三原色引擎；原生主题继续用 MaterialKolor
+    val previewScheme = if (isModernSkin) {
+        LxPalette.scheme(pickedHex, isDarkTheme)
+    } else {
+        rememberDynamicColorScheme(
+            seedColor = currentColor,
+            isDark = isDarkTheme,
+            style = resolvePaletteStyle(selectedStyle)
+        )
+    }
 
     // 检查是否已经在收藏色板或预设中
     val isAlreadyInPalette = remember(pickedHex, palette) {
@@ -276,7 +280,7 @@ fun ThemeSeedColorDialog(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = LxIcons.Close,
                         contentDescription = "关闭",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -304,8 +308,8 @@ fun ThemeSeedColorDialog(
                     currentStyle = selectedStyle
                 )
 
-                // 2. 取色算法风格选择（水平平滑滚动，单行不换行，尺寸整齐）
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 2. 取色算法风格选择（仅原生主题；现代化主题固定 OKLCH 三原色）
+                if (!isModernSkin) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "取色算法风格",
                         style = MaterialTheme.typography.labelMedium,
@@ -329,7 +333,7 @@ fun ThemeSeedColorDialog(
                     ) {
                         styleList.forEach { (styleKey, styleLabel) ->
                             val isSelected = selectedStyle == styleKey
-                            FilterChip(
+                            LxFilterChip(
                                 selected = isSelected,
                                 onClick = {
                                     selectedStyle = styleKey
@@ -347,7 +351,7 @@ fun ThemeSeedColorDialog(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 ),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp)
                             )
                         }
                     }
@@ -373,7 +377,7 @@ fun ThemeSeedColorDialog(
                         onClick = { selectedTab = 0 },
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(LxIcons.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("精选配色", fontWeight = FontWeight.SemiBold)
                             }
@@ -384,7 +388,7 @@ fun ThemeSeedColorDialog(
                         onClick = { selectedTab = 1 },
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(LxIcons.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("自由调色", fontWeight = FontWeight.SemiBold)
                             }
@@ -559,7 +563,7 @@ fun ThemeSeedColorDialog(
                                     .clip(LxRadius.md)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             ) {
-                                Icon(Icons.Default.ContentPaste, contentDescription = "粘贴色码", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(LxIcons.ContentPaste, contentDescription = "粘贴色码", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                             // 随机骰子灵感
@@ -578,7 +582,7 @@ fun ThemeSeedColorDialog(
                                     .clip(LxRadius.md)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                             ) {
-                                Icon(Icons.Default.Casino, contentDescription = "随机灵感", tint = MaterialTheme.colorScheme.primary)
+                                Icon(LxIcons.Casino, contentDescription = "随机灵感", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
 
@@ -660,7 +664,7 @@ fun ThemeSeedColorDialog(
                                             hexInputText = hsvToHex(floatArrayOf(hue, saturation, value))
                                             hexInputError = false
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -699,12 +703,12 @@ fun ThemeSeedColorDialog(
                         Toast.makeText(context, "已将 #$pickedHex 加入收藏色板", Toast.LENGTH_SHORT).show()
                     },
                     enabled = !isAlreadyInPalette,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(LxIcons.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (isAlreadyInPalette) "已在色板" else "收藏颜色")
                 }
@@ -715,7 +719,7 @@ fun ThemeSeedColorDialog(
                         coroutineScope.launch { sheetState.hide() }
                         onColorSelected(pickedHex)
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = previewScheme.primary,
                         contentColor = previewScheme.onPrimary
@@ -724,7 +728,7 @@ fun ThemeSeedColorDialog(
                         .weight(1.3f)
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(LxIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("应用主题", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
@@ -807,7 +811,7 @@ private fun ThemeRealtimePreviewCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "复制", modifier = Modifier.size(14.dp), tint = onPrimaryContainer)
+                        Icon(LxIcons.ContentCopy, contentDescription = "复制", modifier = Modifier.size(14.dp), tint = onPrimaryContainer)
                         Spacer(Modifier.width(4.dp))
                         Text("复制", style = MaterialTheme.typography.labelSmall, color = onPrimaryContainer, fontWeight = FontWeight.Bold)
                     }
@@ -816,7 +820,7 @@ private fun ThemeRealtimePreviewCard(
 
             // 模拟 Material 3 主题组件实时效果（宽裕水平排版，不折行）
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                 color = primaryContainer.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -840,7 +844,7 @@ private fun ThemeRealtimePreviewCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PlayArrow,
+                                imageVector = LxIcons.PlayArrow,
                                 contentDescription = null,
                                 tint = onPrimaryColor,
                                 modifier = Modifier.size(20.dp)
@@ -998,7 +1002,7 @@ private fun PresetColorCircleItem(
         ) {
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = LxIcons.Check,
                     contentDescription = "已选中",
                     tint = if (isLight) Color.Black else Color.White,
                     modifier = Modifier.size(22.dp)
@@ -1054,7 +1058,7 @@ private fun FavoriteColorChipItem(
             ) {
                 if (isSelected) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = LxIcons.Check,
                         contentDescription = "已选中",
                         tint = if (isLight) Color.Black else Color.White,
                         modifier = Modifier.size(12.dp)
@@ -1075,7 +1079,7 @@ private fun FavoriteColorChipItem(
                 modifier = Modifier.size(18.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = LxIcons.Close,
                     contentDescription = "删除",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(12.dp)

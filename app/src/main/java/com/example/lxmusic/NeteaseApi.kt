@@ -173,6 +173,8 @@ data class NeteaseLyricResponse(
     val yrc: NeteaseLyricPart? = null,
     val ytlrc: NeteaseLyricPart? = null,
     val tlyric: NeteaseLyricPart? = null,
+    val romalrc: NeteaseLyricPart? = null,
+    val yromalrc: NeteaseLyricPart? = null,
     val code: Int = 0
 )
 
@@ -334,7 +336,12 @@ interface NeteaseService {
 
     /**
      * 逐字歌词（yrc）：`/lyric/new`。
-     * lv/kv/tv/rv/yv 传 -1 = 要全部可用版本（与官方客户端一致），否则部分歌曲拿不到 yrc。
+     *
+     * 版本参数对照官方客户端 / 参考实现（/api/song/lyric/v1）：
+     * - lv/kv/tv/rv = -1：主歌词/酷狗/翻译/罗马音取全部可用版本；
+     * - yv/ytv/yrv = 1：**逐字版本开关**。传 -1 时部分 NCM 服务端/接口版本会当成
+     *   未知版本而不返回 yrc/ytlrc，这是「大量歌曲拿不到官方逐字」的根因之一。
+     * - cp = false：与官方网页端一致（不拉版权/客户端专用信息）。
      */
     @GET("lyric/new")
     suspend fun getLyricNew(
@@ -344,7 +351,9 @@ interface NeteaseService {
         @Query("kv") kv: Int = -1,
         @Query("tv") tv: Int = -1,
         @Query("rv") rv: Int = -1,
-        @Query("yv") yv: Int = -1
+        @Query("yv") yv: Int = 1,
+        @Query("ytv") ytv: Int = 1,
+        @Query("yrv") yrv: Int = 1
     ): NeteaseLyricResponse
 
     /** 每日推荐歌曲（需登录），歌曲在 data.dailySongs */
@@ -366,10 +375,10 @@ interface NeteaseService {
     ): NeteasePersonalFmResponse
 
     /**
-     * 私人 FM（需登录）：按账号口味返回一批歌（通常 3 首/次）。
-     * 首页「心动推荐」的数据源，多调几次凑满一页。
+     * 私人 FM（需登录）：按账号口味返回一批歌。
+     * 文档路径为 /personal_fm；首页「心动推荐」现在改用 /personal/fm/mode(DEFAULT)。
      */
-    @GET("personal/fm")
+    @GET("personal_fm")
     suspend fun personalFm(
         @Query("timestamp") timestamp: Long = 0
     ): NeteasePersonalFmResponse
@@ -582,8 +591,12 @@ object NeteaseApi {
     /** 是否为网易云歌曲路径（netease://<songId>） */
     fun isNeteasePath(path: String): Boolean = path.startsWith("netease://")
 
-    /** 从 netease://<songId> 提取歌曲 id */
-    fun neteaseSongIdOf(path: String): Long? = path.removePrefix("netease://").toLongOrNull()
+    /** 从 netease://<songId> 提取歌曲 id（容忍 query/fragment/空白） */
+    fun neteaseSongIdOf(path: String): Long? = path.removePrefix("netease://")
+        .substringBefore('?')
+        .substringBefore('#')
+        .trim()
+        .toLongOrNull()
 
     /** 是否持有网易云登录态（登录成功后 cookie 里一定带 MUSIC_U） */
     val isLoggedIn: Boolean

@@ -20,9 +20,11 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,6 +64,18 @@ data class LxColors(
     val onAccent: Color,
     /** 强调色的淡底：选中态 chip、进度条底、高亮区块 */
     val accentSoft: Color,
+    /** 图标：默认中性，只有选中/主操作才用 accent */
+    val icon: Color,
+    /** 次级图标：未选中、辅助操作 */
+    val iconMuted: Color,
+    /** 语义状态色：成功（仅用于状态点/状态字，不做大面积底色） */
+    val success: Color,
+    /** 语义状态色：警告 */
+    val warning: Color,
+    /** 语义状态色：信息 / 校准中 */
+    val info: Color,
+    /** 语义状态色：错误 */
+    val error: Color,
     /** 发丝线：分隔、描边。比 M3 的 outlineVariant 更淡 */
     val hairline: Color,
     /** 封面底部的渐变遮罩，用于压住封面上的白字 */
@@ -87,6 +101,12 @@ fun lxColors(
     accent = scheme.primary,
     onAccent = scheme.onPrimary,
     accentSoft = scheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
+    icon = scheme.onSurface,
+    iconMuted = scheme.onSurfaceVariant,
+    success = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D),
+    warning = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+    info = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+    error = scheme.error,
     hairline = scheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
     coverScrim = Color.Black.copy(alpha = 0.55f),
     isDark = isDark,
@@ -168,6 +188,13 @@ data class LxShapes(
     private fun radius(base: Float): Shape =
         RoundedCornerShape((base * cornerScale).coerceIn(0f, 44f).dp)
 
+    private fun corner(base: Float): CornerBasedShape =
+        RoundedCornerShape((base * cornerScale).coerceIn(0f, 44f).dp)
+
+    /** 任意基准圆角 × 当前 cornerScale（1.0 = 原值）。给临时/离群值用，优先用下面的档位。 */
+    fun rounded(base: Dp): Shape =
+        RoundedCornerShape((base.value * cornerScale).coerceIn(0f, 44f).dp)
+
     /** 大容器：hero 卡、sheet 顶盖、2×2 磁贴 */
     val container: Shape get() = radius(20f)
     /** 卡片：需要浮起的块 */
@@ -176,8 +203,25 @@ data class LxShapes(
     val item: Shape get() = radius(12f)
     /** 小元素：徽标、进度条 */
     val small: Shape get() = radius(8f)
+    /** 极小元素：圆点标记、细条 */
+    val xs: Shape get() = radius(4f)
+    /** 整片浮层 / 底部 sheet 顶盖 / 主按钮 */
+    val xxl: Shape get() = radius(24f)
     /** 胶囊：chip、按钮、底栏 */
     val pill: Shape get() = RoundedCornerShape(percent = 50)
+
+    /**
+     * 现代化主题专用的 M3 形状映射。
+     * 原生主题不调用它（保持 Material3 默认形状），这样两套皮肤的卡片/弹窗/
+     * 输入框圆角语言立刻不同：现代更圆润统一，原生保持 M3 原始值。
+     */
+    fun toMaterialShapes(): Shapes = Shapes(
+        extraSmall = corner(10f),
+        small = corner(14f),
+        medium = corner(16f),
+        large = corner(20f),
+        extraLarge = corner(24f),
+    )
 }
 
 /**
@@ -267,6 +311,12 @@ private val lxFallbackColors = LxColors(
     accent = Color(0xFF4B67B4),
     onAccent = Color(0xFFFFFFFF),
     accentSoft = Color(0x1F4B67B4),
+    icon = Color(0xFF1F1F24),
+    iconMuted = Color(0xFF5A5A63),
+    success = Color(0xFF15803D),
+    warning = Color(0xFFB45309),
+    info = Color(0xFF1D4ED8),
+    error = Color(0xFFBA1A1A),
     hairline = Color(0x22000000),
     coverScrim = Color(0x8C000000),
     isDark = false,

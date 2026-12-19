@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ComponentName
@@ -46,7 +48,8 @@ import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material3.AlertDialog
+import com.example.lxmusic.ui.design.LxAlertDialog
+import com.example.lxmusic.ui.design.LxTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,9 +58,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import com.example.lxmusic.ui.design.LxSlider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -279,8 +282,8 @@ fun SettingsUsbContent(
         !enabled -> "已关闭" to MaterialTheme.colorScheme.onSurfaceVariant
         usbDevices.isEmpty() -> "未检测到 USB 音频设备" to MaterialTheme.colorScheme.error
         !hasPermission -> "设备未授权，点击「USB Host 权限」授权后自动重试" to MaterialTheme.colorScheme.error
-        sessionState.opened && sessionState.streaming -> "正在播放到 USB 设备" to Color(0xFF2E7D32)
-        sessionState.opened -> "已连接，等待播放" to Color(0xFF2E7D32)
+        sessionState.opened && sessionState.streaming -> "正在播放到 USB 设备" to LxTheme.colors.success
+        sessionState.opened -> "已连接，等待播放" to LxTheme.colors.success
         sessionState.lastError != null -> "开启失败：${sessionState.lastError}" to MaterialTheme.colorScheme.error
         else -> "等待 USB 音频设备" to MaterialTheme.colorScheme.primary
     }
@@ -325,7 +328,7 @@ fun SettingsUsbContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                LxSwitch(
                     checked = enabled,
                     onCheckedChange = { value ->
                         enabled = value
@@ -380,7 +383,7 @@ fun SettingsUsbContent(
                         )
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = LxIcons.KeyboardArrowRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -415,7 +418,7 @@ fun SettingsUsbContent(
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (hasPermission) {
-                                Color(0xFF2E7D32)
+                                LxTheme.colors.success
                             } else {
                                 MaterialTheme.colorScheme.error
                             }
@@ -427,9 +430,9 @@ fun SettingsUsbContent(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                                 .background(
-                                    if (hasPermission) Color(0xFF2E7D32)
+                                    if (hasPermission) LxTheme.colors.success
                                     else MaterialTheme.colorScheme.error
                                 )
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -534,7 +537,7 @@ fun SettingsUsbContent(
                         )
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = LxIcons.KeyboardArrowRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -552,7 +555,7 @@ fun SettingsUsbContent(
         )
 
         if (showDeviceDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showDeviceDialog = false },
                 title = { Text("选择 USB 设备") },
                 text = {
@@ -571,7 +574,7 @@ fun SettingsUsbContent(
                             Text("自动", modifier = Modifier.weight(1f))
                             if (current.selectedDeviceKey == "auto") {
                                 Icon(
-                                    Icons.Default.Check,
+                                    LxIcons.Check,
                                     null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -603,7 +606,7 @@ fun SettingsUsbContent(
                                 }
                                 if (current.selectedDeviceKey == deviceKey) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        LxIcons.Check,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -809,7 +812,7 @@ fun SettingsUsbContent(
         }
 
         if (showSampleRateDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showSampleRateDialog = false },
                 title = { Text("采样率策略") },
                 text = {
@@ -833,7 +836,7 @@ fun SettingsUsbContent(
                                 )
                                 if (sampleRateMode == mode) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        LxIcons.Check,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -849,7 +852,7 @@ fun SettingsUsbContent(
         }
 
         if (showBitDepthDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showBitDepthDialog = false },
                 title = { Text("PCM 位深") },
                 text = {
@@ -873,7 +876,7 @@ fun SettingsUsbContent(
                                 )
                                 if (bitDepthMode == mode) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        LxIcons.Check,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -889,7 +892,7 @@ fun SettingsUsbContent(
         }
 
         if (showPolicyDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showPolicyDialog = false },
                 title = { Text("不支持格式处理") },
                 text = {
@@ -913,7 +916,7 @@ fun SettingsUsbContent(
                                 Text(label, modifier = Modifier.weight(1f))
                                 if (unsupportedPolicy == policy) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        LxIcons.Check,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -929,7 +932,7 @@ fun SettingsUsbContent(
         }
 
         if (showBufferProfileDialog) {
-            AlertDialog(
+            LxAlertDialog(
                 onDismissRequest = { showBufferProfileDialog = false },
                 title = { Text("缓冲策略") },
                 text = {
@@ -965,7 +968,7 @@ fun SettingsUsbContent(
                                 }
                                 if (current.bufferProfile == profile) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        LxIcons.Check,
                                         null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
@@ -1020,7 +1023,7 @@ fun SettingsUsbContent(
                         logSnapshot = ""
                     }) { Text("清空") }
                     Icon(
-                        imageVector = if (showLogs) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        imageVector = if (showLogs) LxIcons.ExpandLess else LxIcons.ExpandMore,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1123,7 +1126,7 @@ private fun UsbClickRow(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = LxIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1155,7 +1158,7 @@ private fun UsbSwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        LxSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -1189,7 +1192,7 @@ private fun UsbSliderRow(
             )
         }
         Spacer(modifier = Modifier.height(LxSpacing.xs))
-        Slider(
+        LxSlider(
             value = value,
             onValueChangeFinished = onValueChangeFinished,
             onValueChange = onValueChange,
@@ -1649,19 +1652,19 @@ private fun TransmissionStatusCard(
     }
 
     val (stabilityText, stabilityColor) = when (stability) {
-        TransportStability.Offline -> "未连接" to Color(0xFF6B7280)
-        TransportStability.Stable -> "稳定" to Color(0xFF22C55E)
-        TransportStability.Learning -> "时钟校准中" to Color(0xFF3B82F6)
-        TransportStability.Minor -> "轻微错误" to Color(0xFFF59E0B)
-        TransportStability.Unstable -> "异常" to Color(0xFFEF4444)
+        TransportStability.Offline -> "未连接" to MaterialTheme.colorScheme.onSurfaceVariant
+        TransportStability.Stable -> "稳定" to LxTheme.colors.success
+        TransportStability.Learning -> "时钟校准中" to LxTheme.colors.info
+        TransportStability.Minor -> "轻微错误" to LxTheme.colors.warning
+        TransportStability.Unstable -> "异常" to LxTheme.colors.error
     }
 
     val barColor = when (stability) {
-        TransportStability.Offline -> Color(0xFF4B5563)
-        TransportStability.Stable -> Color(0xFF22C55E)
-        TransportStability.Learning -> Color(0xFF3B82F6)
-        TransportStability.Minor -> Color(0xFFF59E0B)
-        TransportStability.Unstable -> Color(0xFFEF4444)
+        TransportStability.Offline -> MaterialTheme.colorScheme.outline
+        TransportStability.Stable -> LxTheme.colors.success
+        TransportStability.Learning -> LxTheme.colors.info
+        TransportStability.Minor -> LxTheme.colors.warning
+        TransportStability.Unstable -> LxTheme.colors.error
     }
 
     // 异常/轻微的专业指标报告
@@ -1689,7 +1692,7 @@ private fun TransmissionStatusCard(
     // 深色卡片（与椒盐音乐风格一致）
     Surface(
         shape = LxRadius.lg,
-        color = Color(0xFF1C1C1E),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(LxSpacing.xl)) {
@@ -1703,7 +1706,7 @@ private fun TransmissionStatusCard(
                     text = "传输状态",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 if (isStreaming) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1725,7 +1728,7 @@ private fun TransmissionStatusCard(
                     Text(
                         text = "空闲",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF6B7280)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1753,13 +1756,13 @@ private fun TransmissionStatusCard(
                         text = "${waterLevelMs}ms",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.width(LxSpacing.s))
                     Text(
                         text = "缓冲区水位",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9CA3AF),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -1767,9 +1770,9 @@ private fun TransmissionStatusCard(
                     text = "ISO $isoErrors",
                     style = MaterialTheme.typography.titleMedium,
                     color = when {
-                        isoErrors > 500L -> Color(0xFFEF4444)
-                        isoErrors > 0L -> Color(0xFFF59E0B)
-                        else -> Color(0xFF22C55E)
+                        isoErrors > 500L -> LxTheme.colors.error
+                        isoErrors > 0L -> LxTheme.colors.warning
+                        else -> LxTheme.colors.success
                     },
                     fontWeight = FontWeight.Medium
                 )
@@ -1783,7 +1786,7 @@ private fun TransmissionStatusCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF374151))
+                    .background(MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Box(
                     modifier = Modifier
@@ -1804,19 +1807,19 @@ private fun TransmissionStatusCard(
                 Text(
                     text = "目标 ${targetMs}ms",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9CA3AF)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = "最低 ${(targetMs * 0.2).toLong().coerceAtLeast(0)}ms",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9CA3AF)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             // 格式 + 漂移（仅流式时显示）
             if (isStreaming) {
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                HorizontalDivider(color = Color(0xFF374151))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(LxSpacing.m))
 
                 val formatText = run {
@@ -1834,13 +1837,13 @@ private fun TransmissionStatusCard(
                     Text(
                         text = formatText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFD1D5DB)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (driftCorrection != 0L) {
                         Text(
                             text = "漂移修正 ${String.format("%.0f", driftPpm)}ppm",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFF59E0B),
+                            color = LxTheme.colors.warning,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -1876,15 +1879,15 @@ private fun DeviceConnectionCard(
         else -> "未检测到设备"
     }
     val statusColor = when {
-        !enabled -> Color(0xFF6B7280)
-        isConnected -> Color(0xFF22C55E)
-        selectedDevice != null && !hasPermission -> Color(0xFFF59E0B)
-        else -> Color(0xFF6B7280)
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        isConnected -> LxTheme.colors.success
+        selectedDevice != null && !hasPermission -> LxTheme.colors.warning
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
         shape = LxRadius.lg,
-        color = Color(0xFF1C1C1E),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(LxSpacing.xl)) {
@@ -1897,7 +1900,7 @@ private fun DeviceConnectionCard(
                 Text(
                     text = "USB EXCLUSIVE",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF9CA3AF),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.sp
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1925,7 +1928,7 @@ private fun DeviceConnectionCard(
                 text = deviceName,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1938,20 +1941,20 @@ private fun DeviceConnectionCard(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(if (isConnected) Color(0xFF22C55E) else Color(0xFFF59E0B))
+                        .background(if (isConnected) LxTheme.colors.success else LxTheme.colors.warning)
                 )
                 Spacer(modifier = Modifier.width(LxSpacing.s))
                 Text(
                     text = "OUTPUT LINK",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF6B7280),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 0.5.sp
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (isConnected) "已接管" else "未接管",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isConnected) Color(0xFF22C55E) else Color(0xFFF59E0B)
+                    color = if (isConnected) LxTheme.colors.success else LxTheme.colors.warning
                 )
             }
 
@@ -1967,7 +1970,7 @@ private fun DeviceConnectionCard(
                     Text(
                         text = "FORMAT",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF6B7280),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 0.5.sp
                     )
                     Text(
@@ -1979,7 +1982,7 @@ private fun DeviceConnectionCard(
                             "播放后显示"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFD1D5DB)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -1988,7 +1991,7 @@ private fun DeviceConnectionCard(
                     Text(
                         text = "DEPTH",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF6B7280),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 0.5.sp
                     )
                     Text(
@@ -2000,7 +2003,7 @@ private fun DeviceConnectionCard(
                             "待协商"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFD1D5DB)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -2009,7 +2012,7 @@ private fun DeviceConnectionCard(
                     Text(
                         text = "USB ID",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF6B7280),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 0.5.sp
                     )
                     Text(
@@ -2019,7 +2022,7 @@ private fun DeviceConnectionCard(
                             "--"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFD1D5DB)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }

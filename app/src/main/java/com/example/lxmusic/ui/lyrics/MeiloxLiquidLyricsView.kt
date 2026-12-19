@@ -61,6 +61,11 @@ fun MeiloxLiquidLyricsView(
     modifier: Modifier = Modifier
 ) {
     val effectiveTranslatedLyrics = translatedLyrics.orEmpty()
+    // 只有官方逐字（TTML/YRC/QRC/KRC）才启用 MeiloX 液态/逐字动效；
+    // 为什么无官方逐字就退整行高亮：普通整行 LRC 没有字级时间戳，若按整行时长均摊出假逐字推进
+    // 液态高亮，进度会比人声快、不跟歌词。这里直接关闭逐字，退化为当前行整行点亮（等同 classic）。
+    // 按本视图自己的 rawLyrics 计算，AnimatedContent 切歌时进出两份内容各自判断，不沿用上一首状态。
+    val officialWordTimings = remember(rawLyrics) { hasOfficialWordTimedLyrics(rawLyrics) }
     // 无歌词时合成一行占位文本，走与真歌词完全相同的渲染管线——
     // 位置、样式、滚动状态都与正常"当前行"一致（原先单独垂直居中绘制，观感突兀）。
     // endTime 足够长 → 整曲保持当前行状态，逐字填充几乎不可见（近似静态）。
@@ -168,7 +173,8 @@ fun MeiloxLiquidLyricsView(
             inactiveLineAlpha = 0.35f,
             offset = offset,
             keepAliveZone = keepAliveZone,
-            karaokeEnabled = true
+            // 无官方逐字时关闭逐字/液态推进，仅保留整行高亮（滚动/居中/点击跳转仍走原管线）
+            karaokeEnabled = officialWordTimings
         )
     }
 }

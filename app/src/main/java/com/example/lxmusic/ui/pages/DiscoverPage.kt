@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -169,21 +171,19 @@ fun DiscoverPage(
     contentReady: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
-    val tabs = remember(showYueku) {
-        if (showYueku) {
-            listOf(
-                DiscoverSubTab("排行榜", Icons.Default.Leaderboard),
-                DiscoverSubTab("歌单", Icons.Default.List),
-                DiscoverSubTab("专区", Icons.Default.GridView),
-                DiscoverSubTab("乐库", Icons.Default.LibraryMusic)
-            )
-        } else {
-            listOf(
-                DiscoverSubTab("排行榜", Icons.Default.Leaderboard),
-                DiscoverSubTab("歌单", Icons.Default.List),
-                DiscoverSubTab("专区", Icons.Default.GridView)
-            )
-        }
+    val tabs = if (showYueku) {
+        listOf(
+            DiscoverSubTab("排行榜", LxIcons.Leaderboard),
+            DiscoverSubTab("歌单", LxIcons.List),
+            DiscoverSubTab("专区", LxIcons.GridView),
+            DiscoverSubTab("乐库", LxIcons.LibraryMusic)
+        )
+    } else {
+        listOf(
+            DiscoverSubTab("排行榜", LxIcons.Leaderboard),
+            DiscoverSubTab("歌单", LxIcons.List),
+            DiscoverSubTab("专区", LxIcons.GridView)
+        )
     }
     val pagerState = rememberPagerState(
         initialPage = discoverSubTabIndex.coerceIn(0, tabs.size - 1)
@@ -410,7 +410,7 @@ private fun DiscoverTopTabBar(
                             )
                             Spacer(modifier = Modifier.width(LxSpacing.xxs))
                             Icon(
-                                Icons.Default.ArrowDropDown,
+                                LxIcons.ArrowDropDown,
                                 contentDescription = "切换平台",
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer
@@ -427,7 +427,7 @@ private fun DiscoverTopTabBar(
                                 text = { Text(label, fontSize = 13.sp) },
                                 trailingIcon = {
                                     if (discoverPlatform == key) {
-                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(LxIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
                                 },
                                 onClick = { showMenu = false; discoverPlatform = key }
@@ -630,7 +630,7 @@ private fun RecommendTabContent(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        Icons.Default.Headphones,
+                                        LxIcons.Headphones,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
@@ -676,7 +676,7 @@ private fun RecommendTabContent(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.Whatshot,
+                                    LxIcons.Whatshot,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -693,7 +693,7 @@ private fun RecommendTabContent(
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.Refresh,
+                                    LxIcons.Refresh,
                                     contentDescription = "换一批",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
@@ -710,7 +710,7 @@ private fun RecommendTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                                 .background(
                                     if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                                     else Color.Transparent
@@ -747,7 +747,7 @@ private fun RecommendTabContent(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.MusicNote,
+                                        LxIcons.MusicNote,
                                         contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -787,7 +787,7 @@ private fun RecommendTabContent(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.MoreVert,
+                                    LxIcons.MoreVert,
                                     contentDescription = "更多",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                     modifier = Modifier.size(20.dp)
@@ -820,7 +820,7 @@ private fun RecommendTabContent(
                                         Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
                                         Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -858,13 +858,13 @@ private fun RecommendPlaylistCard(
     Column(
         modifier = modifier
             .width(120.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             .clickable { onClick() }
     ) {
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
         ) {
             val imgUrl = playlist.coverUrl
             if (imgUrl.isNotBlank()) {
@@ -890,7 +890,7 @@ private fun RecommendPlaylistCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.MusicNote,
+                        LxIcons.MusicNote,
                         contentDescription = null,
                         modifier = Modifier.size(36.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -956,7 +956,7 @@ private fun YuekuSongRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             .background(
                 if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                 else Color.Transparent
@@ -992,7 +992,7 @@ private fun YuekuSongRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.MusicNote,
+                    LxIcons.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(22.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1027,7 +1027,7 @@ private fun YuekuSongRow(
             modifier = Modifier.size(36.dp)
         ) {
             Icon(
-                Icons.Default.MoreVert,
+                LxIcons.MoreVert,
                 contentDescription = "更多",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 modifier = Modifier.size(20.dp)
@@ -1060,7 +1060,7 @@ private fun YuekuSongRow(
                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                 } else {
                     Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(modifier = Modifier.width(LxSpacing.m))
@@ -1382,7 +1382,7 @@ private fun ZoneRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             .clickable { onPlay() }
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1390,12 +1390,12 @@ private fun ZoneRow(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Default.MusicNote,
+                LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -1450,7 +1450,7 @@ private fun ZoneRow(
         } else {
             IconButton(onClick = onPlay, modifier = Modifier.size(36.dp)) {
                 Icon(
-                    Icons.Default.PlayArrow,
+                    LxIcons.PlayArrow,
                     contentDescription = "播放",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
@@ -1619,7 +1619,7 @@ private fun PindaoTabContent(
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.PlayArrow,
+                                    LxIcons.PlayArrow,
                                     contentDescription = "播放全部",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(28.dp)
@@ -1972,7 +1972,7 @@ fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier)
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MusicNote,
+                                imageVector = LxIcons.MusicNote,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2008,7 +2008,7 @@ fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier)
                                 color = Color.White
                             )
                             Icon(
-                                imageVector = Icons.Default.PlayArrow,
+                                imageVector = LxIcons.PlayArrow,
                                 contentDescription = "播放",
                                 tint = Color.White.copy(alpha = 0.9f),
                                 modifier = Modifier.size(16.dp)

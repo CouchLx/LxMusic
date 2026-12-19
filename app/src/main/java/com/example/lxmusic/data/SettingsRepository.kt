@@ -1,4 +1,4 @@
-﻿package com.example.lxmusic.data
+package com.example.lxmusic.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -41,6 +41,8 @@ class SettingsRepository(context: Context) {
     object Keys {
         const val THEME_MODE = "theme_mode"
         const val THEME_PACK_ID = "theme_pack_id"
+        const val UI_MATERIAL = "ui_material"
+        const val CHROME_MATERIAL = "chrome_material"
         const val DYNAMIC_COLOR = "dynamic_color"
         const val THEME_COLOR = "theme_color"
         const val FLOATING_BOTTOM_BAR = "floating_bottom_bar"
@@ -179,6 +181,31 @@ class SettingsRepository(context: Context) {
         }
     private var _themePackId: String? by mutableStateOf(prefs.getString(Keys.THEME_PACK_ID, null))
 
+    /**
+     * 全局材质档位：glass / paper / flat。
+     * 空串 = 未手动选过（此时跟当前主题包的材质）。选过之后独立生效，
+     * 这样材质不再被“主题包”藏起来，也不会选个材质就把包里的配色弄丢。
+     */
+    var uiMaterial: String
+        get() = _uiMaterial
+        set(value) {
+            _uiMaterial = value
+            prefs.edit().putString(Keys.UI_MATERIAL, value).apply()
+        }
+    private var _uiMaterial: String by mutableStateOf(prefs.getString(Keys.UI_MATERIAL, "") ?: "")
+
+    /**
+     * 外壳材质（底栏 / 播放条）：glass / paper / flat。
+     * 空串 = 跟随当前主题包的 [ThemePack.chromeMaterial]（再回退到包材质）。
+     */
+    var chromeMaterial: String
+        get() = _chromeMaterial
+        set(value) {
+            _chromeMaterial = value
+            prefs.edit().putString(Keys.CHROME_MATERIAL, value).apply()
+        }
+    private var _chromeMaterial: String by mutableStateOf(prefs.getString(Keys.CHROME_MATERIAL, "") ?: "")
+
     var dynamicColor: Boolean
         get() = _dynamicColor
         set(value) {
@@ -238,6 +265,19 @@ class SettingsRepository(context: Context) {
     )
 
     // ==================== 导航栏 ====================
+
+    /**
+     * 我的页卡片底（只对现代化皮肤、只作用于「我的」页生效）：
+     *   "follow"      跟随主题包材质（默认；旧值 glass/paper/flat/solid 也按跟随处理）
+     *   "transparent" 全透明（无底色、无描边、无投影，内容直接浮在壁纸上）
+     */
+    var cardStyle: String
+        get() = _cardStyle
+        set(value) {
+            _cardStyle = value
+            prefs.edit().putString("card_style", value).apply()
+        }
+    private var _cardStyle: String by mutableStateOf(prefs.getString("card_style", "follow") ?: "follow")
 
     var blurNavBar: Boolean
         get() = _blurNavBar
@@ -646,6 +686,13 @@ class SettingsRepository(context: Context) {
     private var _playerShowTopFavorite: Boolean by mutableStateOf(
         prefs.getBoolean(Keys.PLAYER_SHOW_TOP_FAVORITE, true)
     )
+
+    /** 歌词页「隐藏歌词界面控制面板」：开启后歌词页底部隐藏进度条/控制栏，只留「显示控制面板」入口 */
+    var lyricsHideControls: Boolean
+        get() = prefs.getBoolean("lyrics_hide_controls", false)
+        set(value) {
+            prefs.edit().putBoolean("lyrics_hide_controls", value).apply()
+        }
 
     var playerMinimalistControls: Boolean
         get() = _playerMinimalistControls

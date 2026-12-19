@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.components
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -39,13 +41,13 @@ fun AlbumCover(
 
     Surface(
         modifier = Modifier.size(size),
-        shape = RoundedCornerShape(10.dp),
+        shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
         color = Color.Transparent
     ) {
         Box(contentAlignment = Alignment.Center) {
             // 底层：音乐图标
             Icon(
-                imageVector = Icons.Default.MusicNote,
+                imageVector = LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -79,7 +81,7 @@ fun AlbumCoverLarge(filePath: String, albumArtUri: String? = null) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = Icons.Default.MusicNote,
+                imageVector = LxIcons.MusicNote,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant

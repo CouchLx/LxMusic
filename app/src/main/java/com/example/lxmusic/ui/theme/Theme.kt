@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -50,20 +51,6 @@ internal val PALETTE_STYLES = listOf(
 )
 
 /**
- * 预设种子色板（对齐 Neri 的 PRESET_COLORS）
- */
-internal val PRESET_SEED_COLORS = listOf(
-    "0061A4",
-    "6750A4",
-    "B3261E",
-    "C425A8",
-    "00897B",
-    "388E3C",
-    "FBC02D",
-    "E65100"
-)
-
-/**
  * 解析种子色 hex：去 # 前缀、转大写，仅接受合法 6 位 hex，否则回退默认
  */
 internal fun sanitizeSeedColorHex(value: String?): String {
@@ -77,7 +64,6 @@ fun LxMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     albumSeedColorHex: String? = null,
-    customPrimaryColor: androidx.compose.ui.graphics.Color? = null,
     seedColorHex: String = DEFAULT_SEED_COLOR_HEX,
     paletteStyle: String = "TonalSpot",
     /**
@@ -119,37 +105,8 @@ fun LxMusicTheme(
         )
     }
 
-    // 现代化主题 / 主题预设：主色覆盖，背景与表面同步跟随主色 tint
-    val finalScheme = if (customPrimaryColor != null) {
-        val isDark = darkTheme
-        val tint = customPrimaryColor
-        baseScheme.copy(
-            primary = tint,
-            onPrimary = if (isDark) Color.Black else Color.White,
-            primaryContainer = tint.copy(alpha = if (isDark) 0.25f else 0.12f),
-            onPrimaryContainer = tint,
-            secondary = tint.copy(alpha = 0.8f),
-            secondaryContainer = tint.copy(alpha = if (isDark) 0.2f else 0.1f),
-            onSecondaryContainer = tint,
-            tertiary = tint.copy(alpha = 0.6f),
-            tertiaryContainer = tint.copy(alpha = if (isDark) 0.15f else 0.08f),
-            onTertiaryContainer = tint,
-            // background / surface 系列加主色 tint（柔和淡色，不抢内容）
-            background = tintWith(baseScheme.background, tint, if (isDark) 0.05f else 0.03f),
-            onBackground = baseScheme.onBackground,
-            surface = tintWith(baseScheme.surface, tint, if (isDark) 0.06f else 0.04f),
-            onSurface = baseScheme.onSurface,
-            surfaceContainerLowest = tintWith(baseScheme.surfaceContainerLowest, tint, if (isDark) 0.04f else 0.03f),
-            surfaceContainerLow = tintWith(baseScheme.surfaceContainerLow, tint, if (isDark) 0.05f else 0.03f),
-            surfaceContainer = tintWith(baseScheme.surfaceContainer, tint, if (isDark) 0.08f else 0.04f),
-            surfaceContainerHigh = tintWith(baseScheme.surfaceContainerHigh, tint, if (isDark) 0.12f else 0.06f),
-            surfaceContainerHighest = tintWith(baseScheme.surfaceContainerHighest, tint, if (isDark) 0.18f else 0.1f),
-            surfaceVariant = tintWith(baseScheme.surfaceVariant, tint, if (isDark) 0.1f else 0.05f),
-            onSurfaceVariant = baseScheme.onSurfaceVariant
-        )
-    } else {
-        baseScheme
-    }
+    // 颜色只有一个来源：现代化走 LxPalette 三原色，原生走 materialkolor。
+    val finalScheme = baseScheme
 
     // 全色系颜色过渡动画（对齐 Neri 的 animateColorScheme，切换主题/种子色时平滑过渡）
     val colorScheme = if (colorAnimation) animateColorScheme(finalScheme) else finalScheme
@@ -182,6 +139,7 @@ fun LxMusicTheme(
         )
     }
 
+    val lxShapes = LxShapes(cornerScale)
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
         // 兼容保留：自适应已统一收进上面的 Density，调用点禁止再手动乘系数（双重缩放）
@@ -189,15 +147,17 @@ fun LxMusicTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            // 现代化主题才替换成 Lx 的 6 档字阶；原生主题保持 Material3 原样。
+            // 现代化主题才替换成 Lx 的 6 档字阶与圆润形状；原生主题保持 Material3 原样。
             typography = if (modernPalette) LxDefaultType.toMaterialTypography() else Typography,
+            // 原生传 M3 默认 Shapes（4/8/12/16/28），现代化走 Lx 形状（10/14/16/20/24）。
+            shapes = if (modernPalette) lxShapes.toMaterialShapes() else Shapes(),
         ) {
             // 把 Lx 的设计令牌接到整棵树：这样任何页面都能用 LxTheme.colors / type / shapes，
             // 而不是只有设置页那一个子树的组件能读。
             CompositionLocalProvider(
                 LocalLxColors provides lxColors(colorScheme, darkTheme),
                 LocalLxType provides LxDefaultType,
-                LocalLxShapes provides LxShapes(cornerScale),
+                LocalLxShapes provides lxShapes,
                 LocalLxComponents provides components,
                 content = content,
             )

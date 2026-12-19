@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.shelf
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +52,7 @@ fun RecordShelfEntry(
             modifier = modifier.size(40.dp),
             colors = IconButtonDefaults.filledTonalIconButtonColors()
         ) {
-            Icon(Icons.Default.Album, contentDescription = "CD 唱片架", Modifier.size(20.dp))
+            Icon(LxIcons.Album, contentDescription = "CD 唱片架", Modifier.size(20.dp))
         }
     } else {
         OutlinedButton(
@@ -58,7 +60,7 @@ fun RecordShelfEntry(
             shape = LxRadius.xxl,
             modifier = modifier
         ) {
-            Icon(Icons.Default.Album, null, Modifier.size(18.dp))
+            Icon(LxIcons.Album, null, Modifier.size(18.dp))
             Text("CD 唱片架", fontSize = 14.sp)
         }
     }

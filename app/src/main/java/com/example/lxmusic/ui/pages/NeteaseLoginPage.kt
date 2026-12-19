@@ -1,5 +1,7 @@
 package com.example.lxmusic.ui.pages
 
+import com.example.lxmusic.ui.icons.LxIcons
+
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -221,7 +223,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.Cloud,
+                    imageVector = LxIcons.Cloud,
                     contentDescription = null,
                     modifier = Modifier.size(52.dp),
                     tint = NeteaseRed
@@ -276,7 +278,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
 
         if (qrExpired) {
             TextButton(onClick = { qrRefreshTick++ }) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(LxIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("刷新二维码")
             }
@@ -315,7 +317,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 },
                 label = { Text("手机号") },
                 placeholder = { Text("请输入手机号") },
-                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                leadingIcon = { Icon(LxIcons.Person, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = LxRadius.md
@@ -338,7 +340,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                     },
                     label = { Text("验证码") },
                     placeholder = { Text("请输入验证码") },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    leadingIcon = { Icon(LxIcons.Lock, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     shape = LxRadius.md

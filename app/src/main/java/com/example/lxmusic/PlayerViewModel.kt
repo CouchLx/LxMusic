@@ -21,6 +21,7 @@ import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.util.SongDurationCache
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,8 +115,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var controller: MediaController? = null
     private var restored = false
     private var apiReady = false
-    private data class PendingPlay(val songs: List<SongInfo>, val index: Int)
+    private data class PendingPlay(
+        val songs: List<SongInfo>,
+        val index: Int,
+        val startPositionMs: Long = 0L
+    )
     private var pendingPlay: PendingPlay? = null
+    private var pendingOnlinePlayJob: Job? = null
 
     // 「下一首播放」排队偏移：当前播放歌曲后已连续插入的待播歌曲数（FIFO 排队用）
     private var nextInsertOffset = 0
@@ -173,7 +179,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         restoreIfNeeded(c)
         pendingPlay?.let { p ->
             pendingPlay = null
-            play(p.songs, p.index)
+            play(p.songs, p.index, p.startPositionMs)
         }
     }
 
@@ -210,13 +216,34 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val c = controller ?: return
-            val idx = c.currentMediaItemIndex
+            val snapshot = _uiState.value
+            // 根因修复：队列刚被 setMediaItems 替换（私人漫游第一首歌、其它整队替换入口）时，
+            // MediaController 的过渡回调可能晚于 UI 队列更新才送到，此时 c.currentMediaItemIndex
+            // 还停留在上一队列的索引（或上一队列的旧 MediaItem 才送到）。
+            // 旧代码直接拿它去索引新队列 → currentIndex 指到别的歌/越界（currentSong 变空，
+            // MainActivity 的 lastValidSong 又保留上一首）→ 播放条封面/文字/状态与实际播放不一致。
+            // 现在 MediaItem 带 mediaId = filePath，优先按 mediaId 在当前队列里定位；
+            // 认不出来源（属于上一队列）的延迟回调直接丢弃，绝不让旧索引污染新队列。
+            val mediaId = mediaItem?.mediaId?.takeIf { it.isNotBlank() }
+            val matchedIndex = mediaId?.let { id -> snapshot.queue.indexOfFirst { it.filePath == id } } ?: -1
+            if (mediaId != null && matchedIndex < 0) {
+                return
+            }
+            val ctrlIndex = c.currentMediaItemIndex
+            val idx = when {
+                matchedIndex >= 0 -> matchedIndex
+                // 没有 mediaId 的历史/SDK 兜底：仅当控制器索引确实在当前队列范围内才接受
+                ctrlIndex in snapshot.queue.indices -> ctrlIndex
+                else -> return
+            }
+            val resolvedSong = snapshot.queue.getOrNull(idx) ?: return
             _uiState.update {
                 it.copy(
                     currentIndex = idx,
-                    currentPlayingPath = it.queue.getOrNull(idx)?.filePath
+                    currentPlayingPath = resolvedSong.filePath
                 )
             }
+            syncPluginSong(resolvedSong)
             KuGouApi.lastBitRate = 0
             KuGouApi.lastExtName = null
 
@@ -290,18 +317,24 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     // ==================== 播放操作 ====================
 
     fun play(songs: List<SongInfo>, index: Int, startPositionMs: Long = 0L) {
+        // 显式起播优先于排队中的 playOnline 等待任务，避免它稍后把这次播放覆盖掉
+        pendingOnlinePlayJob?.cancel()
+        pendingOnlinePlayJob = null
         val c = controller ?: run {
-            pendingPlay = PendingPlay(songs, index)
+            pendingPlay = PendingPlay(songs, index, startPositionMs)
             return
         }
         val safeIndex = index.coerceIn(0, songs.lastIndex.coerceAtLeast(0))
+        val firstSong = songs.getOrNull(safeIndex)
         _uiState.update {
             it.copy(
                 queue = songs,
                 currentIndex = safeIndex,
-                currentPlayingPath = songs.getOrNull(safeIndex)?.filePath
+                currentPlayingPath = firstSong?.filePath
             )
         }
+        // 同步给插件解析链路：必须在 prepare() 前更新，否则首曲开流时读到上一首的元数据
+        syncPluginSong(firstSong)
         // startPositionMs：唱片架试听后「继续播放」，直接落到试听到的位置
         c.setMediaItems(songs.map { it.toMediaItem() }, safeIndex, startPositionMs.coerceAtLeast(0L))
         c.prepare()
@@ -321,21 +354,28 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             play(songs, index, startPositionMs)
             return
         }
-        val safeIndex = index.coerceIn(0, songs.lastIndex.coerceAtLeast(0))
-        _uiState.update {
-            it.copy(
-                queue = songs,
-                currentIndex = safeIndex,
-                currentPlayingPath = songs.getOrNull(safeIndex)?.filePath
-            )
-        }
-        viewModelScope.launch {
+        // 根因修复：以前这里在 apiReady/controller 尚未就绪时就把 _uiState 的 queue/currentIndex
+        // 改成新歌单（还漏传 startPositionMs）。但真正起播要等 apiReady 后重新 play()：
+        // 等待期间（甚至 15s 超时后）UI 已经显示新歌，实际还在播旧歌/根本没切歌，
+        // 播放条与正在播放的歌曲完全对不上。现在统一等就绪后走唯一的 play() 入口，
+        // 让队列切换与起播在同一处生效，不在两处异步先后更新。
+        pendingOnlinePlayJob?.cancel()
+        pendingOnlinePlayJob = viewModelScope.launch {
             val ready = withTimeoutOrNull(15_000) {
                 while (!apiReady) delay(100)
                 true
             } ?: false
-            if (ready) play(songs, index, startPositionMs)
+            if (ready) {
+                pendingOnlinePlayJob = null
+                play(songs, index, startPositionMs)
+            }
         }
+    }
+
+    /** 取消尚未就绪的 playOnline 排队任务（私人漫游结束/被取消时用，避免延迟起播） */
+    fun cancelPendingOnlinePlay() {
+        pendingOnlinePlayJob?.cancel()
+        pendingOnlinePlayJob = null
     }
 
     /**
@@ -345,13 +385,18 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         if (songs.isEmpty()) return
         val safeIndex = index.coerceIn(0, songs.lastIndex)
+        val restoredSong = songs.getOrNull(safeIndex)
         _uiState.update {
             it.copy(
                 queue = songs,
                 currentIndex = safeIndex,
-                currentPlayingPath = songs.getOrNull(safeIndex)?.filePath
+                currentPlayingPath = restoredSong?.filePath,
+                // restoreQueue 语义是恢复到原队列并保持暂停：同步把状态切到暂停，
+                // 不让播放条在服务端 pause 生效前还显示上一首的播放中状态
+                isPlaying = false
             )
         }
+        syncPluginSong(restoredSong)
         c.setMediaItems(songs.map { it.toMediaItem() }, safeIndex, positionMs.coerceAtLeast(0L))
         c.prepare()
         c.pause()
@@ -365,9 +410,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (index !in q.indices) return
         c.seekTo(index, startPositionMs.coerceAtLeast(0L))
         c.play()
+        val song = q.getOrNull(index)
         _uiState.update {
-            it.copy(currentIndex = index, currentPlayingPath = q.getOrNull(index)?.filePath)
+            it.copy(currentIndex = index, currentPlayingPath = song?.filePath)
         }
+        syncPluginSong(song)
     }
 
     fun playPause() {
@@ -528,9 +575,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (index !in q.indices) return
         c.seekTo(index, 0)
         c.play()
+        val song = q.getOrNull(index)
         _uiState.update {
-            it.copy(currentIndex = index, currentPlayingPath = q.getOrNull(index)?.filePath)
+            it.copy(currentIndex = index, currentPlayingPath = song?.filePath)
         }
+        syncPluginSong(song)
     }
 
     fun setPlayMode(mode: Int) {
@@ -667,6 +716,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     _uiState.update {
                         it.copy(queue = uniqueList, currentIndex = newIndex, isPlaying = false)
                     }
+                    syncPluginSong(uniqueList.getOrNull(newIndex))
                     _progress.value = PlayerProgress(savedPosition, 0L)
                     // 先暂停再重置队列：MediaController 命令经 binder 异步送达，
                     // 若继承的服务端 playWhenReady=true 且先 setMediaItems+prepare，
@@ -709,14 +759,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun SongInfo.toMediaItem(): MediaItem {
         // 在线歌曲（netease:// / tx:// / kw:// / lxsrc://）直接作为播放 URI（SongDataSource 识别）
+        // mediaId 统一用 filePath：服务端 onMediaItemTransition 回调用它来核对
+        // 当前媒体项到底属于哪个队列/哪一首歌，避免拿上一队列的索引污染新队列。
+        // artworkUri 去掉空白串（网易云部分接口会给 ""，直接 Uri.parse("") 会变成空 Uri）。
+        val artwork = albumArtUri?.trim()?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
         if (filePath.contains("://")) {
             return MediaItem.Builder()
                 .setUri(Uri.parse(filePath))
+                .setMediaId(filePath)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle(title)
                         .setArtist(artist)
-                        .setArtworkUri(albumArtUri?.let { Uri.parse(it) })
+                        .setArtworkUri(artwork)
                         .build()
                 )
                 .build()
@@ -730,14 +785,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 if (isOnline) Uri.parse("song://$hash|$albumAudioId")
                 else Uri.fromFile(File(filePath))
             )
+            .setMediaId(filePath)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
                     .setArtist(artist)
-                    .setArtworkUri(albumArtUri?.let { Uri.parse(it) })
+                    .setArtworkUri(artwork)
                     .build()
             )
             .build()
+    }
+
+    /** 插件解析播放地址时会读当前曲目补全歌名/歌手/时长，必须与 UI/队列同帧更新 */
+    private fun syncPluginSong(song: SongInfo?) {
+        com.example.lxmusic.data.plugin.PluginPlayback.currentSong = song
     }
 
     private fun applyPlayMode(c: MediaController, mode: Int) {

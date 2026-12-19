@@ -23,8 +23,9 @@ package com.example.lxmusic.ui.lyrics
  */
 
 // YRC 音节固定为三元组 (start,dur,0)；二元组 (start,dur) 是 QQ QRC 格式，
-// 收紧到此可避免原始 QRC 文本被误判成 YRC 而解析出带时间戳的乱码
-private val NeteaseYrcLineRegex = Regex("""\[\d{1,19},\s*\d{1,19}]\(\d{1,19},\s*\d{1,19},\s*-?\d+""")
+// 收紧到此可避免原始 QRC 文本被误判成 YRC 而解析出带时间戳的乱码。
+// 容忍 `]` 与 `(` 之间、逗号两侧的空白以及负的第三位时间值。
+private val NeteaseYrcLineRegex = Regex("""\[\d{1,19},\s*\d{1,19}]\s*\(\d{1,19},\s*\d{1,19},\s*-?\d+""")
 private val LrcCreditLineRegex = Regex(
     """^(?:作词|作曲|编曲|填词|演唱|歌手|混音|母带|制作|监制|录音|和声|配唱|吉他(?:solo)?|贝斯|鼓|键盘|弦乐|vo(?:/mix)?|mix|tune|inst|guitar|bass|drums?|vocal|lyrics|music|arrangement|produced)\s*[:：]""",
     RegexOption.IGNORE_CASE
@@ -53,9 +54,9 @@ fun hasInstrumentalPlaceholder(content: String): Boolean {
     // 逐字歌词（KRC/QRC/YRC）的占位行带音节时间标签，先剥掉再判定
     val plain = if (content.contains('<') || content.contains('(')) {
         content
-            .replace(Regex("""\[\d+,\d+\]"""), "")
-            .replace(Regex("""<\d+,\d+,-?\d+>"""), "")
-            .replace(Regex("""\(\d+,\d+(?:,\d+)?\)"""), "")
+            .replace(Regex("""\[\d+\s*,\s*\d+\s*]\s*"""), "")
+            .replace(Regex("""<\d+\s*,\s*\d+,-?\d+>"""), "")
+            .replace(Regex("""\(\d+\s*,\s*\d+(?:\s*,\s*\d+)?\)"""), "")
     } else {
         content
     }
@@ -135,6 +136,8 @@ fun parseNeteaseLyricsAuto(content: String): List<LyricEntry> {
         isTtmlLyrics(content) -> parseTtmlToLyricEntries(content).takeIf { it.isNotEmpty() }
             ?: runCatching { parseNeteaseYrc(content) }.getOrDefault(emptyList())
         isNeteaseYrc(content) -> runCatching { parseNeteaseYrc(content) }.getOrDefault(emptyList())
+            .takeIf { it.isNotEmpty() }
+            ?: parseNeteaseLrc(content)
         isQrcLyrics(content) -> runCatching { QRCParser.parseToLyricEntries(content) }.getOrDefault(emptyList())
         isKrcLyrics(content) -> parseKrcToLyricEntries(content)
         else -> parseNeteaseLrc(content)
@@ -146,40 +149,52 @@ fun parseNeteaseLyricsAuto(content: String): List<LyricEntry> {
  * 解析网易云 yrc (逐字/逐词)
  * 示例: [12580,3470](12580,250,0)难(12830,300,0)以
  * 会把每段文字的长度写入 WordTiming.charCount, 用于多行逐字揭示
+ *
+ * 容错：
+ * - JSON 元数据行（`{"t":0,...}`）、`[ti:]` 等非时间行直接跳过；
+ * - 行头与首个音节之间允许空白；
+ * - 歌词正文允许包含英文括号 `()`（旧实现用 `[^()]` 会吞字导致字时间与正文错位）。
  */
 fun parseNeteaseYrc(yrc: String): List<LyricEntry> {
     val out = mutableListOf<LyricEntry>()
-    val headerRegex = Regex("""\[(\d{1,19}),\s*(\d{1,19})]""")
-    val segRegex = Regex("""\((\d{1,19}),\s*(\d{1,19}),\s*[-\d]{1,20}\)([^()\n\r]*)""")
+    val headerRegex = Regex("""^\[(\d{1,19}),\s*(\d{1,19})]\s*(.*)$""")
+    val segRegex = Regex("""\((\d{1,19}),\s*(\d{1,19}),\s*(-?\d{1,20})\)""")
 
     yrc.lineSequence().forEach { raw ->
         val line = raw.trim()
-        if (line.isEmpty()) return@forEach
+        if (line.isEmpty() || line.startsWith("{")) return@forEach
         if (!line.startsWith("[")) return@forEach
 
-        val header = headerRegex.find(line) ?: return@forEach
+        val header = headerRegex.matchEntire(line) ?: return@forEach
         val start = header.groupValues[1].toLongOrNull() ?: return@forEach
         val dur = header.groupValues[2].toLongOrNull() ?: return@forEach
+        val body = header.groupValues[3]
         val end = start.saturatingAdd(dur)
 
-        val segs = segRegex.findAll(line).toList()
-        if (segs.isEmpty()) {
-            val text = line.substringAfter("]").trim()
-            if (isInstrumentalPlaceholderLine(text)) return@forEach
+        val matches = segRegex.findAll(body).toList()
+        if (matches.isEmpty()) {
+            val text = body.trim()
+            if (text.isEmpty() || isInstrumentalPlaceholderLine(text)) return@forEach
             out.add(LyricEntry(text = text, startTimeMs = start, endTimeMs = end, words = null))
         } else {
             val words = mutableListOf<WordTiming>()
             val sb = StringBuilder()
-            for (m in segs) {
-                val ws = m.groupValues[1].toLongOrNull() ?: continue
-                val wd = m.groupValues[2].toLongOrNull() ?: continue
+            matches.forEachIndexed { index, m ->
+                val ws = m.groupValues[1].toLongOrNull()
+                val wd = m.groupValues[2].toLongOrNull()
+                val segTextStart = m.range.last + 1
+                val segTextEnd = matches.getOrNull(index + 1)?.range?.first ?: body.length
+                val t = if (segTextStart <= segTextEnd) body.substring(segTextStart, segTextEnd) else ""
+                if (ws == null || wd == null) {
+                    sb.append(t)
+                    return@forEachIndexed
+                }
                 val we = ws.saturatingAdd(wd)
-                val t = m.groupValues[3]
                 sb.append(t)
                 words.add(WordTiming(ws, we, charCount = t.length))
             }
             val text = sb.toString()
-            if (isInstrumentalPlaceholderLine(text)) return@forEach
+            if (text.isEmpty() || isInstrumentalPlaceholderLine(text)) return@forEach
             out.add(
                 LyricEntry(
                     text = text,

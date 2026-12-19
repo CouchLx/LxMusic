@@ -1,4 +1,4 @@
-﻿package com.example.lxmusic.ui.components.bottombar
+package com.example.lxmusic.ui.components.bottombar
 
 
 import com.example.lxmusic.ui.design.LxChrome
@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -441,15 +442,29 @@ private fun FloatingGlassBottomBarFallback(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val alpha = if (solidSurface) navBarOpacity else 0.94f * navBarOpacity
-    val barColor = baseColor.copy(alpha = alpha.coerceIn(0.1f, 1f))
-    val shadowModifier = if (solidSurface) {
+    val baseAlpha = if (solidSurface) navBarOpacity else 0.94f * navBarOpacity
+    // 关键：毛玻璃关闭后没有模糊可看，「透不透 / 有没有边和影」必须继续由材质参数承担，
+    // 否则三档材质在这个回退路径上长得一模一样（用户就是在这里分不清纸面和纯平的）。
+    val alpha = (baseAlpha * LiquidGlassTokens.SurfaceOpacity).coerceIn(0.05f, 1f)
+    val barColor = baseColor.copy(alpha = alpha)
+    val borderScale = LiquidGlassTokens.BorderScale
+    val shadowScale = LiquidGlassTokens.ShadowScale
+    val shadowModifier = if (solidSurface && shadowScale > 0f) {
         Modifier.shadow(
-            elevation = 6.dp,
+            elevation = 10.dp * shadowScale,
             shape = CircleShape,
             clip = false,
-            ambientColor = Color.Black.copy(alpha = 0.08f),
-            spotColor = Color.Black.copy(alpha = 0.10f)
+            ambientColor = Color.Black.copy(alpha = 0.12f * shadowScale),
+            spotColor = Color.Black.copy(alpha = 0.16f * shadowScale)
+        )
+    } else {
+        Modifier
+    }
+    val borderModifier = if (borderScale > 0f) {
+        Modifier.border(
+            width = 1.5.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f * borderScale),
+            shape = CircleShape
         )
     } else {
         Modifier
@@ -464,6 +479,7 @@ private fun FloatingGlassBottomBarFallback(
                 .then(shadowModifier)
                 .clip(CircleShape)
                 .background(barColor)
+                .then(borderModifier)
                 .height(LxChrome.barHeight)
                 .padding(
                     horizontal = FloatingBottomBarHorizontalPadding,

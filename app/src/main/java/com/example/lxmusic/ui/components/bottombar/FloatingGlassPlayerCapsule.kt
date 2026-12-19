@@ -1,4 +1,6 @@
-﻿package com.example.lxmusic.ui.components.bottombar
+package com.example.lxmusic.ui.components.bottombar
+
+import com.example.lxmusic.ui.icons.LxIcons
 
 import com.example.lxmusic.ui.design.LxChrome
 
@@ -7,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -60,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.lxmusic.PlayerProgress
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.ui.components.resolveCoverModel
 import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
@@ -113,10 +118,17 @@ fun FloatingGlassPlayerCapsule(
         opacity = navBarOpacity
     )
     val primaryColor = MaterialTheme.colorScheme.primary
-    val fallbackColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = (0.94f * navBarOpacity).coerceIn(0.1f, 1f))
+    val fallbackColor = MaterialTheme.colorScheme.secondaryContainer.copy(
+        // 毛玻璃关闭时也要保留材质的「透不透」：玻璃 40% / 纸面与纯平 100%
+        alpha = (0.94f * navBarOpacity * LiquidGlassTokens.SurfaceOpacity).coerceIn(0.05f, 1f)
+    )
 
     // 封面旋转动画
     val rotation = remember { Animatable(0f) }
+    // 切歌时把旋转角归零，新歌封面从 0° 开始，不会沿用上一首的角度
+    LaunchedEffect(song.filePath) {
+        rotation.snapTo(0f)
+    }
     LaunchedEffect(isPlaying, song.filePath) {
         if (isPlaying) {
             while (true) {
@@ -129,22 +141,22 @@ fun FloatingGlassPlayerCapsule(
         }
     }
 
-    val albumModel: Any? = remember(song.albumArtUri, song.filePath) {
-        when {
-            song.albumArtUri != null && (song.albumArtUri.startsWith("/") || song.albumArtUri.startsWith("file://")) ->
-                File(song.albumArtUri.removePrefix("file://"))
-            song.albumArtUri != null -> Uri.parse(song.albumArtUri)
-            else -> File(song.filePath)
-        }
+    // 封面模型统一走 resolveCoverModel()：blank albumArtUri 不会变成 Uri.EMPTY，
+    // 在线歌曲没有封面时返回 null 走音符占位，而不是拿 "netease://id" 当文件。
+    val albumModel: Any? = remember(song.filePath, song.albumArtUri) {
+        song.resolveCoverModel()
     }
 
     // ===== NeriPlayer 共享封面飞行：源端（悬浮胶囊）=====
     val coverFlightState = LocalSharedCoverFlight.current
     val capsuleContext = LocalContext.current
     var flightBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(albumModel) {
+    LaunchedEffect(song.filePath, albumModel) {
+        // 切歌先清掉上一首的飞行位图，避免展开动画在加载新图前带着旧封面飞
+        flightBitmap = null
+        val model = albumModel ?: return@LaunchedEffect
         val request = ImageRequest.Builder(capsuleContext)
-            .data(albumModel).size(800).allowHardware(false).build()
+            .data(model).size(800).allowHardware(false).build()
         val result = capsuleContext.imageLoader.execute(request)
         flightBitmap = (result as? SuccessResult)?.drawable?.toBitmap()?.asImageBitmap()
     }
@@ -184,7 +196,21 @@ fun FloatingGlassPlayerCapsule(
             }
         )
     } else {
-        Modifier.background(fallbackColor, CircleShape)
+        Modifier
+            .background(fallbackColor, CircleShape)
+            .then(
+                if (LiquidGlassTokens.BorderScale > 0f) {
+                    Modifier.border(
+                        width = 1.5.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(
+                            alpha = 0.55f * LiquidGlassTokens.BorderScale
+                        ),
+                        shape = CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
     }
 
     Box(
@@ -261,20 +287,24 @@ fun FloatingGlassPlayerCapsule(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (albumModel != null) {
-                        AsyncImage(
-                            model = albumModel,
-                            contentDescription = song.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    // 按歌曲身份重建图片子组合：同一槽位切歌时不会复用上一首的 painter，
+                    // 封面与歌名/歌手/播放状态在同一帧一起切换。
+                    key(song.filePath, song.albumArtUri) {
+                        if (albumModel != null) {
+                            AsyncImage(
+                                model = albumModel,
+                                contentDescription = song.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                imageVector = LxIcons.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -292,7 +322,7 @@ fun FloatingGlassPlayerCapsule(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (isPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                     contentDescription = if (isPlaying) "暂停" else "播放",
                     modifier = Modifier.size(LxChrome.capsuleIcon),
                     tint = MaterialTheme.colorScheme.onSurface
