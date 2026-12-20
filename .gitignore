@@ -53,3 +53,7 @@ keystore.properties
 
 # 根目录临时截图
 /fresh-*.png
+
+# 交接文档（含敏感信息，不进公开仓库）
+/HANDOFF*.md
+/docs/HANDOFF*.md
