@@ -7,6 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lxmusic.ui.icons.LxIcons
 import com.example.lxmusic.ui.theme.LxSkin
 import com.example.lxmusic.ui.theme.LocalLxChrome
+import kotlin.math.abs
 import kotlin.math.round
 
 /**
@@ -192,23 +195,48 @@ fun LxSlider(
             .fillMaxWidth()
             .height(36.dp)
             .alpha(if (enabled) 1f else 0.4f)
+            // 单一方向锁定手势：水平占优才拖滑条，纵向优先放行给外层滚动；
+            // 合并点击/拖动检测，避免两个 pointerInput 与滚动容器互相抢手。
             .pointerInput(enabled, valueRange, steps) {
                 if (!enabled) return@pointerInput
                 val w = size.width.toFloat().coerceAtLeast(1f)
-                detectTapGestures { offset ->
-                    latestOnValueChange(valueAt(offset.x / w))
-                    latestOnFinished?.invoke()
-                }
-            }
-            .pointerInput(enabled, valueRange, steps) {
-                if (!enabled) return@pointerInput
-                val w = size.width.toFloat().coerceAtLeast(1f)
-                detectHorizontalDragGestures(
-                    onDragEnd = { latestOnFinished?.invoke() },
-                    onDragCancel = { latestOnFinished?.invoke() },
-                ) { change, _ ->
-                    change.consume()
-                    latestOnValueChange(valueAt(change.position.x / w))
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var started = false
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (!started) {
+                                    started = true
+                                    latestOnValueChange(valueAt(down.position.x / w))
+                                }
+                                break
+                            }
+                            if (!started) {
+                                if (change.isConsumed) break
+                                val dx = abs(change.position.x - down.position.x)
+                                val dy = abs(change.position.y - down.position.y)
+                                val slop = viewConfiguration.touchSlop
+                                if (dx > slop || dy > slop) {
+                                    if (dx >= dy * 1.15f) {
+                                        started = true
+                                        change.consume()
+                                        latestOnValueChange(valueAt(change.position.x / w))
+                                    } else {
+                                        // 纵向手势放行给滚动容器
+                                        break
+                                    }
+                                }
+                            } else {
+                                change.consume()
+                                latestOnValueChange(valueAt(change.position.x / w))
+                            }
+                        }
+                    } finally {
+                        if (started) latestOnFinished?.invoke()
+                    }
                 }
             },
     ) {

@@ -1,5 +1,6 @@
 package com.example.lxmusic.ui.pages.playback
 
+import com.example.lxmusic.ui.components.drawVinylDiscTexture
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -32,6 +33,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -216,6 +219,11 @@ internal fun NowPlayingContainerMorph(
     linearCover: Boolean = false,
     /** 内容显影起点（默认 ContentFadeStart）。黑胶/唱片机页面整页是圆盘，小卡片里裁切很难看，传更大的值让它晚点显影 */
     contentFadeStart: Float? = null,
+    /** 黑胶唱片样式：飞行封面外围同步画一张随它一起飞/长大的黑胶盘，落点正好是盘芯封面 */
+    vinylDiscRing: Boolean = false,
+    vinylDiscCoverFraction: Float = 0.64f,
+    // 飞行封面/黑胶盘的旋转角度（与播放器内真实封面保持一致，交接不跳角度）
+    artworkRotation: () -> Float = { 0f },
     content: @Composable () -> Unit
 ) {
     val progressState = morph.valueState
@@ -311,29 +319,52 @@ internal fun NowPlayingContainerMorph(
             // - 悬浮胶囊：保证封面矩形始终在卡片矩形内（完整缩放、不被裁掉）；
             // - 圆形目标（圆盘盘芯 / 圆形专辑）：圆形不该「先甩个方向再落」，直线放大最自然，
             //   也避免和旋转的圆盘对不上。
-            // 目标端是圆（圆盘盘芯 / 圆形专辑）：全程按圆画 + 直线放大，别让中间阶段是圆角方块
+            // 目标端是圆（圆盘盘芯 / 圆形专辑）：路径走直线保证完整缩放，
+            // 但圆角必须从播放条封面的圆角平滑插值到圆形 —— 不能第一帧就整块变正圆，
+            // 否则拖动起手会看到「方形小封面啪一下变成圆形」。
             val targetCircular = to.cornerPx >= minOf(to.bounds.width, to.bounds.height) / 2f - 1f
             val rect = if (linearCover || targetCircular) lerp(from, to.bounds, p)
             else sheetElementArc(from, to.bounds, p)
             if (rect.width <= 1f || rect.height <= 1f) return@Canvas
-            val corner = if (targetCircular) minOf(rect.width, rect.height) / 2f
-            else lerp(flight.miniCoverCornerPx, to.cornerPx, p)
-            // ⚠️ 圆形目标必须 smoothing=0：continuous corner（平滑圆角）在 corner=短边一半时
-            // 画出来是「超椭圆/方圆形」，不是正圆 —— 圆盘盘芯里会看到一块方圆形的封面。
-            val smoothing = if (targetCircular) 0f
+            val corner = lerp(flight.miniCoverCornerPx, to.cornerPx, p)
+                .coerceAtMost(minOf(rect.width, rect.height) / 2f)
+            // 圆形目标：continuous corner 再随进度收成 0，避免终点是「超椭圆」而不是正圆
+            val smoothing = if (targetCircular) lerp(flight.miniCoverCornerSmoothing, 0f, p)
             else lerp(flight.miniCoverCornerSmoothing, to.cornerSmoothing, p)
+
+            // 黑胶样式：黑胶盘直接长在飞行封面外围（始终同心），并且和播放器里的
+            // VinylDisc 用同一份材质绘制函数 + 同一旋转角度，落位交接不会换材质/跳角度。
+            val rot = artworkRotation()
+            if (vinylDiscRing) {
+                val ringT = ((p - .12f) / .38f).coerceIn(0f, 1f)
+                val ringAlpha = ringT * ringT * (3f - 2f * ringT)
+                val outerR = rect.width / vinylDiscCoverFraction.coerceAtLeast(.1f) / 2f
+                if (ringAlpha > 0f && outerR > 1f) {
+                    rotate(rot, pivot = rect.center) {
+                        drawVinylDiscTexture(
+                            center = rect.center,
+                            outerRadius = outerR,
+                            innerRadius = rect.width / 2f,
+                            alpha = ringAlpha,
+                            shadow = true
+                        )
+                    }
+                }
+            }
             coverPath.reset()
             coverPath.addSmoothedRoundRect(rect.width, rect.height, corner, smoothing)
-            translate(rect.left, rect.top) {
-                clipPath(coverPath) {
-                    val (srcOffset, srcSize) = centerCrop(bitmap, rect.size)
-                    drawImage(
-                        image = bitmap,
-                        srcOffset = srcOffset,
-                        srcSize = srcSize,
-                        dstOffset = IntOffset.Zero,
-                        dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt())
-                    )
+            rotate(rot, pivot = rect.center) {
+                translate(rect.left, rect.top) {
+                    clipPath(coverPath) {
+                        val (srcOffset, srcSize) = centerCrop(bitmap, rect.size)
+                        drawImage(
+                            image = bitmap,
+                            srcOffset = srcOffset,
+                            srcSize = srcSize,
+                            dstOffset = IntOffset.Zero,
+                            dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt())
+                        )
+                    }
                 }
             }
         }

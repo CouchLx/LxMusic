@@ -97,6 +97,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -287,6 +288,8 @@ fun PlayerStage(
     roamingController: com.example.lxmusic.data.roaming.PersonalRoamingController? = null,
     roamingLoggedIn: Boolean = false,
     onRoamingLogin: () -> Unit = {},
+    // 侧页是否打开：上报给播放页外层的下拉收起手势，侧页打开时禁用收起，避免冲突
+    onSidePageActiveChange: (Boolean) -> Unit = {},
     // 动态背景（由 MainActivity 传入）：要画在侧页布局的前景层里，这样拖侧页时
     // 背景跟着播放器页面一起缩放/位移；封面页与歌词页共用这一层动态背景。
     backdrop: @Composable () -> Unit = {}
@@ -441,10 +444,11 @@ fun PlayerStage(
     val audioInfoText = if (pagerState.currentPage == coverPageIndex) currentAudioInfo else null
 
     // ===== 封面页 ↔ 歌词页共享飞行（CurrentMusicX PlayerPagerArtwork 移植，混合端点版）=====
-    // 黑胶唱片样式是整页自绘（转盘/唱针），不参与共享封面飞行；其它封面形态正常参与。
+    // 所有封面形态都参与共享封面飞行：黑胶/唱片机样式用盘芯封面做飞行端点（与圆形一致），
+    // 黑胶盘/指针/底座在滑动开始的那一小段淡出，落到歌词页后由顶部小封面接管。
     val isAnyVinylCover = isRoundAlbum && (isVinylStyle || isVinylPointer || isVinylBase)
     val pagerArtworkState = remember { PlayerPagerArtworkState() }
-    pagerArtworkState.enabled = !isAnyVinylCover
+    pagerArtworkState.enabled = true
     // 只在两页之间（0<progress<1）判定飞行中：在 graphicsLayer 里读，不触发整页重组
     val pagerFlightActive: () -> Boolean = remember(pagerState, pagerArtworkState) {
         {
@@ -852,6 +856,13 @@ fun PlayerStage(
     //  封面页向右滑 → 私人漫游（没有漫游数据源时不允许）
     //  歌词页向左滑 → 歌曲详情（歌曲介绍）
     val sidePageState = remember { com.example.lxmusic.ui.roaming.PlayerSidePageState(scope) }
+    val latestOnSidePageActiveChange by rememberUpdatedState(onSidePageActiveChange)
+    LaunchedEffect(sidePageState.active) {
+        latestOnSidePageActiveChange(sidePageState.active)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnSidePageActiveChange(false) }
+    }
     // 侧页打开时，返回键先翻回播放器（而不是直接收起整个播放器）
     androidx.activity.compose.BackHandler(enabled = sidePageState.active) {
         sidePageState.close()
@@ -1225,6 +1236,9 @@ fun PlayerStage(
                         coverAlpha = coverAlpha,
                         pagerFlightState = pagerArtworkState,
                         pagerFlightHidden = pagerFlightActive,
+                        pagerFlightProgress = {
+                            pagerState.currentPage + pagerState.currentPageOffsetFraction
+                        },
                         onTitleTarget = onTitleTarget,
                         onArtistTarget = onArtistTarget,
                     )
@@ -1235,11 +1249,19 @@ fun PlayerStage(
             }
         }
         // 共享封面/歌名/歌手浮层（仅两页之间绘制，坐标与页面坐标一致）
+        // 封面 painter 在浮层外常驻：不能在条件分支里才创建，否则每次刚开始滑动都要重新
+        // 异步加载一帧，出现「封面空一下/闪一下」再出来。
+        val pagerFlightPainter = rememberAsyncImagePainter(
+            model = remember(song.filePath, song.albumArtUri) { song.resolveCoverModel() },
+            contentScale = ContentScale.Crop
+        )
         PlayerPagerArtworkOverlay(
             state = pagerArtworkState,
-            coverModel = song.resolveCoverModel(),
+            painter = pagerFlightPainter,
             progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-            rotationDegrees = { if (isRoundAlbum && isRotating) rotationAngle() else 0f },
+            rotationDegrees = {
+                if (isRoundAlbum && (isRotating || isVinylStyle || isVinylPointer || isVinylBase)) rotationAngle() else 0f
+            },
             startCorner = if (isRoundAlbum) 999.dp else 16.dp,
             endCorner = if (isRoundAlbum) 999.dp else 8.dp,
             modifier = Modifier.fillMaxSize(),
@@ -1376,25 +1398,51 @@ private fun PlayerProgressSection(
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
-                                down.consume()
-                                isSeekingState.value = true
                                 val width = size.width.toFloat().coerceAtLeast(1f)
                                 fun update(x: Float) {
                                     val max = durationState.value.toFloat().coerceAtLeast(1f)
                                     sliderPositionState.value = (x.coerceIn(0f, width) / width) * max
                                 }
+                                var started = false
                                 try {
-                                    update(down.position.x)
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (!change.pressed) break
-                                        change.consume()
-                                        update(change.position.x)
+                                        if (!change.pressed) {
+                                            if (!started) {
+                                                // 纯点击：跳转到按下位置
+                                                started = true
+                                                isSeekingState.value = true
+                                                update(down.position.x)
+                                            }
+                                            break
+                                        }
+                                        if (!started) {
+                                            val dx = abs(change.position.x - down.position.x)
+                                            val dy = abs(change.position.y - down.position.y)
+                                            val slop = viewConfiguration.touchSlop
+                                            if (dx > slop || dy > slop) {
+                                                if (dx >= dy * 1.1f) {
+                                                    // 水平占优：开始拖进度
+                                                    started = true
+                                                    isSeekingState.value = true
+                                                    update(change.position.x)
+                                                    change.consume()
+                                                } else {
+                                                    // 纵向手势放行给整页下拉收起
+                                                    break
+                                                }
+                                            }
+                                        } else {
+                                            change.consume()
+                                            update(change.position.x)
+                                        }
                                     }
                                 } finally {
-                                    isSeekingState.value = false
-                                    onSeek(sliderPositionState.value.toLong())
+                                    if (started) {
+                                        isSeekingState.value = false
+                                        onSeek(sliderPositionState.value.toLong())
+                                    }
                                 }
                             }
                         }
@@ -1687,7 +1735,11 @@ private fun LyricsPageHeader(
             modifier = Modifier
                 .size(40.dp)
                 .playerFlightEndpoint(flightState, PlayerPagerRole.LYRICS, PlayerFlightPiece.COVER)
-                .graphicsLayer { alpha = if (pagerProgress() > 0.9995f) 1f else 0f }
+                .graphicsLayer {
+                    // 最后 12% 淡入：共享封面正好落在这里，旋转/材质差异在交接前充分混合
+                    val p = pagerProgress()
+                    alpha = ((p - .88f) / .12f).coerceIn(0f, 1f)
+                }
                 .clip(if (isRoundAlbum) CircleShape else LxRadius.sm)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(
@@ -1788,6 +1840,7 @@ private fun PlayerCoverCard(
     // 封面页 ↔ 歌词页共享飞行（CurrentMusicX PlayerPagerArtwork 混合端点版）
     pagerFlightState: PlayerPagerArtworkState? = null,
     pagerFlightHidden: () -> Boolean = { false },
+    pagerFlightProgress: () -> Float = { 0f },
 ) {
     // 方形封面圆角（px）：上报给展开动画的封面飞行层
     val coverCornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
@@ -1824,7 +1877,19 @@ private fun PlayerCoverCard(
                 if (isAnyVinyl) {
                     // 唱片样式（铺满全屏宽 0 边距，底板与指针居中恒定，黑胶唱片全屏无边界裁切自由划出）
                     VinylPlayerCover(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                // 页内翻页只飞圆形封面：黑胶盘/底座/唱臂在滑动最开始 8% 行程
+                                // 向盘芯圆心收拢（不透明收缩，不会出现半透明残影），
+                                // 收完后完全藏在飞行封面下面；反向滑回时再展开出来。
+                                val p = if (pagerFlightState != null) pagerFlightProgress() else 0f
+                                val t = (p / .08f).coerceIn(0f, 1f)
+                                val eased = t * t * (3f - 2f * t)
+                                val sc = (1f - eased).coerceAtLeast(0f)
+                                scaleX = sc
+                                scaleY = sc
+                            },
                         cardWidth = cardWidth,
                         song = song,
                         isPlaying = isPlaying,
@@ -1832,7 +1897,10 @@ private fun PlayerCoverCard(
                         isNextSong = isNextSong,
                         showDisc = isVinylStyle,
                         showPointer = isVinylPointer,
-                        showBase = isVinylBase
+                        showBase = isVinylBase,
+                        pagerFlightModifier = if (pagerFlightState != null) Modifier.playerFlightEndpoint(
+                            pagerFlightState, PlayerPagerRole.COVER, PlayerFlightPiece.COVER
+                        ) else Modifier
                     )
                 } else {
                     val smoothGlideEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f)
@@ -2047,6 +2115,7 @@ private fun PlayerCoverCard(
                 interpolatePlaybackPosition = isPlaying && !isSeeking,
                 playbackSessionKey = song.filePath,
                 stableEmbeddedViewport = true,
+                userScrollEnabled = false,
                 onLyricClick = {
                     // 迷你歌词预览：**取消点击跳播放进度**（用户要求）。
                     // 无歌词时点占位行仍按整块语义翻到歌词页。

@@ -117,6 +117,8 @@ class SettingsRepository(context: Context) {
         const val BG_OPACITY = "bg_opacity"
         const val LIQUID_GLASS = "liquid_glass"
         const val HOME_PLAY_MODE = "home_play_mode"
+        // 发现页排行榜列数：1 / 2 / 3（默认 1 列，保持原有单列卡片）
+        const val DISCOVER_RANK_COLUMNS = "discover_rank_columns"
         const val AUDIO_QUALITY = "audio_quality"
         const val SERVER_URL = "server_url"
         const val DFID = "dfid"
@@ -1031,6 +1033,18 @@ class SettingsRepository(context: Context) {
             prefs.edit().putInt(Keys.HOME_PLAY_MODE, value).apply()
         }
     private var _homePlayMode: Int by mutableIntStateOf(prefs.getInt(Keys.HOME_PLAY_MODE, 0))
+
+    /** 发现页排行榜每行列数：1 / 2 / 3（默认 1） */
+    var discoverRankColumns: Int
+        get() = _discoverRankColumns
+        set(value) {
+            val clamped = value.coerceIn(1, 3)
+            _discoverRankColumns = clamped
+            prefs.edit().putInt(Keys.DISCOVER_RANK_COLUMNS, clamped).apply()
+        }
+    private var _discoverRankColumns: Int by mutableIntStateOf(
+        prefs.getInt(Keys.DISCOVER_RANK_COLUMNS, 1).coerceIn(1, 3)
+    )
 
     var audioQuality: String?
         get() = _audioQuality

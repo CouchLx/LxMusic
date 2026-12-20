@@ -4,8 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.data.SettingsRepository
 import com.example.lxmusic.ui.design.LxTheme
@@ -140,7 +141,7 @@ private fun ModernAppearanceBody(
     val packChromeKey = (activePack?.chromeMaterial ?: activePack?.material)?.key ?: PackMaterial.Glass.key
     val effectiveCardKey = if (cardOverride.isNotBlank()) cardOverride else packCardKey
     val effectiveChromeKey = if (chromeOverride.isNotBlank()) chromeOverride else packChromeKey
-    var advancedOpen by remember { mutableStateOf(false) }
+    var studioRequest by remember { mutableStateOf(0) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // ---------------- 1. 主题风格 ----------------
@@ -153,7 +154,7 @@ private fun ModernAppearanceBody(
                 SkinOption(
                     modern = false,
                     title = "原生主题",
-                    subtitle = "M3 着色块 · 贴底底栏",
+                    subtitle = "M3 主题色 · 实心图标 · 贴底底栏",
                     selected = !isModern,
                     modifier = Modifier.weight(1f),
                     onClick = { onSkinChange("dynamic") },
@@ -170,9 +171,9 @@ private fun ModernAppearanceBody(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = if (isModern) {
-                    "白灰中性背景 + 单一强调色 + 线性图标；图标、圆角、卡片与原生完全不同。"
+                    "白灰中性背景 + 单一强调色 + 线性图标 + 大圆角；材质、组件与封面标签可在主题工坊自由搭配。"
                 } else {
-                    "保持 Material3 原生观感：着色块、实心图标、贴底底栏。"
+                    "Material3 主题色 + 实心图标 + 贴底底栏；同样支持材质、组件与封面标签搭配。"
                 },
                 style = LxTheme.type.meta,
                 color = colors.textTertiary,
@@ -196,43 +197,50 @@ private fun ModernAppearanceBody(
 
         Spacer(Modifier.height(24.dp))
 
-        // ---------------- 3. 材质（之前弄了半天的玻璃 / 纸面 / 纯平） ----------------
-        ModernSectionLabel("材质")
+        // ---------------- 3. 外观搭配（详细材质/组件都收进工坊） ----------------
+        ModernSectionLabel("外观搭配")
         ModernCard {
-            Text(
-                text = "卡片与外壳分开选，可以自由搭配，比如「纸面底栏 + 玻璃卡片」。",
-                style = LxTheme.type.meta,
-                color = colors.textTertiary,
-            )
-            Spacer(Modifier.height(12.dp))
-            MaterialChoiceBlock(
-                title = "卡片材质",
-                subtitle = "设置页 / 我的页 / 外观页 / 工坊的卡片与选项块",
-                effectiveKey = effectiveCardKey,
-                overrideKey = cardOverride,
-                packName = activePackName,
-                onPick = { key -> repo.uiMaterial = key ?: "" },
-            )
-            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(LxRadius.md)
+                    .clickable { studioRequest++ }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "卡片：${PackMaterial.fromKey(effectiveCardKey).label} · 底栏/播放条：${PackMaterial.fromKey(effectiveChromeKey).label}",
+                        style = LxTheme.type.body,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = if (cardOverride.isBlank() && chromeOverride.isBlank()) {
+                            "跟随主题包" + (activePackName?.let { "「$it」" } ?: "") + " · 材质 / 组件 / 封面标签都在主题工坊里调"
+                        } else {
+                            "已手动搭配 · 点击进入工坊调整或恢复跟随"
+                        },
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = LxIcons.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = colors.iconMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             SectionDivider()
-            Spacer(Modifier.height(12.dp))
-            MaterialChoiceBlock(
-                title = "底栏与播放条材质",
-                subtitle = if (isModern) {
-                    "悬浮底栏与播放胶囊；玻璃会自动开启毛玻璃"
-                } else {
-                    "原生底栏固定 M3 纯色，这里只影响播放条（玻璃 = 毛玻璃，不含液态折射）"
-                },
-                effectiveKey = effectiveChromeKey,
-                overrideKey = chromeOverride,
-                packName = activePackName,
-                onPick = { key ->
-                    repo.chromeMaterial = key ?: ""
-                    val effective = key ?: packChromeKey
-                    val needGlass = effective == PackMaterial.Glass.key
-                    repo.liquidGlass = needGlass
-                    com.example.lxmusic.data.LiquidGlassSettings(ctx).saveEnabled(needGlass)
-                },
+            SwitchRow(
+                title = "颜色过渡动画",
+                subtitle = "切换主题 / 主色时平滑过渡",
+                checked = animateColors,
+                onCheckedChange = onAnimateColorsChange,
+                dotColor = colors.textTertiary.copy(alpha = 0.5f),
             )
         }
 
@@ -277,65 +285,13 @@ private fun ModernAppearanceBody(
 
         Spacer(Modifier.height(24.dp))
 
-        // ---------------- 4. 高级（折叠） ----------------
+        // ---------------- 5. 主题包（列表 / 快速切换 / 进入工坊） ----------------
+        ModernSectionLabel("主题包")
         ModernCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(LxRadius.md)
-                    .clickable { advancedOpen = !advancedOpen }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "高级选项",
-                        style = LxTheme.type.body,
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = "颜色动画 · 主题包 · 导入 / 工坊",
-                        style = LxTheme.type.meta,
-                        color = colors.textTertiary,
-                    )
-                }
-                Icon(
-                    imageVector = if (advancedOpen) LxIcons.ExpandLess else LxIcons.ExpandMore,
-                    contentDescription = if (advancedOpen) "收起" else "展开",
-                    tint = colors.iconMuted,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            if (advancedOpen) {
-                Spacer(Modifier.height(8.dp))
-                SectionDivider()
-                SwitchRow(
-                    title = "颜色过渡动画",
-                    subtitle = "切换主题 / 主色时平滑过渡",
-                    checked = animateColors,
-                    onCheckedChange = onAnimateColorsChange,
-                    dotColor = colors.textTertiary.copy(alpha = 0.5f),
-                )
-                if (isModern) {
-                    Text(
-                        text = "现代化主题由 OKLCH 自动推导整套三原色，不使用 MaterialKolor 算法；切到原生主题后可在上面选择。",
-                        style = LxTheme.type.meta,
-                        color = colors.textTertiary,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                SectionDivider()
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "主题包",
-                    style = LxTheme.type.meta,
-                    color = colors.textTertiary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-                ThemePackSection()
-            }
+            ThemePackSection(
+                openStudioRequest = studioRequest,
+                openStudioGroupIndex = 1,
+            )
         }
     }
 }
@@ -1029,20 +985,50 @@ internal fun HueSlider(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
+            // 方向锁定：纵向滑动放行给设置页滚动，水平明显占优才调整色相；点击仍可直接定位
             .pointerInput(thumbSize) {
-                detectTapGestures { offset ->
-                    val thumbPx = with(density) { thumbSize.toPx() }
+                val thumbPx = with(density) { thumbSize.toPx() }
+                fun update(x: Float) {
                     val usablePx = (size.width - thumbPx).coerceAtLeast(1f)
-                    val x = (offset.x - thumbPx / 2f).coerceIn(0f, usablePx)
-                    onHueChange((x / usablePx * 360f).coerceIn(0f, 359.9f))
+                    val clamped = (x - thumbPx / 2f).coerceIn(0f, usablePx)
+                    onHueChange((clamped / usablePx * 360f).coerceIn(0f, 359.9f))
                 }
-            }
-            .pointerInput(thumbSize) {
-                detectHorizontalDragGestures { change, _ ->
-                    val thumbPx = with(density) { thumbSize.toPx() }
-                    val usablePx = (size.width - thumbPx).coerceAtLeast(1f)
-                    val x = (change.position.x - thumbPx / 2f).coerceIn(0f, usablePx)
-                    onHueChange((x / usablePx * 360f).coerceIn(0f, 359.9f))
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var started = false
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (!started) {
+                                    started = true
+                                    update(down.position.x)
+                                }
+                                break
+                            }
+                            if (!started) {
+                                if (change.isConsumed) break
+                                val dx = abs(change.position.x - down.position.x)
+                                val dy = abs(change.position.y - down.position.y)
+                                val slop = viewConfiguration.touchSlop
+                                if (dx > slop || dy > slop) {
+                                    if (dx >= dy * 1.15f) {
+                                        started = true
+                                        change.consume()
+                                        update(change.position.x)
+                                    } else {
+                                        break
+                                    }
+                                }
+                            } else {
+                                change.consume()
+                                update(change.position.x)
+                            }
+                        }
+                    } finally {
+                        // 点击/拖动结束均无需额外提交，onHueChange 已实时生效
+                    }
                 }
             },
     ) {

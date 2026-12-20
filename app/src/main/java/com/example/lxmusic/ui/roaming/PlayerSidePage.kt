@@ -205,17 +205,27 @@ fun PlayerSidePageLayout(
                 val velocity = VelocityTracker()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val gestureDirection = if (scrolling()) 0f else allowedDirection()
-                    gestureStartDirection[0] = gestureDirection
+                    val initiallyOpen = state.active
+                    val gestureDirection = when {
+                        // 侧页已打开：沿当前方向反向拖回，不再依赖当前页码
+                        initiallyOpen -> state.direction
+                        scrolling() -> 0f
+                        else -> allowedDirection()
+                    }
+                    val root = coordinates
+                    val excludedAtDown = !initiallyOpen && root != null &&
+                        excluded()?.takeIf { it.isAttached }?.let { area ->
+                            val point = area.localPositionOf(root, down.position)
+                            point.x in 0f..area.size.width.toFloat() &&
+                                point.y in 0f..area.size.height.toFloat()
+                        } == true
+                    // 立即写入本次手势的起始方向，供 nestedScroll 路径使用；
+                    // 底部进度条/控制区排除后不再从嵌套滚动里偷偷开侧页。
+                    val allowGesture = gesturesEnabled && root != null &&
+                        (initiallyOpen || (gestureDirection != 0f && !excludedAtDown))
+                    gestureStartDirection[0] = if (allowGesture) gestureDirection else 0f
                     try {
-                        if (!gesturesEnabled || (!state.active && gestureDirection == 0f)) return@awaitEachGesture
-                        val initiallyOpen = state.active
-                        val root = coordinates ?: return@awaitEachGesture
-                        if (!initiallyOpen && excluded()?.takeIf { it.isAttached }?.let { area ->
-                                val point = area.localPositionOf(root, down.position)
-                                point.x in 0f..area.size.width.toFloat() && point.y in 0f..area.size.height.toFloat()
-                            } == true
-                        ) return@awaitEachGesture
+                        if (!allowGesture) return@awaitEachGesture
                         velocity.resetTracking()
                         velocity.addPosition(down.uptimeMillis, down.position)
                         var moved = Offset.Zero
@@ -237,8 +247,15 @@ fun PlayerSidePageLayout(
                                 val delta = change.positionChange()
                                 if (!started) {
                                     moved += delta
-                                    if (abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) >= abs(moved.x)) break
-                                    if (abs(moved.x) <= viewConfiguration.touchSlop) continue
+                                    val absX = abs(moved.x)
+                                    val absY = abs(moved.y)
+                                    val slop = viewConfiguration.touchSlop
+                                    if (absX <= slop && absY <= slop) continue
+                                    // 纵向优先：先达到纵向 touchSlop 直接放行给播放器下拉收起/歌词滚动
+                                    if (absY > slop && absY >= absX) break
+                                    if (absX <= slop) continue
+                                    // 斜向（水平还不够明显压过垂直）继续观察，避免把竖滑起手误认成侧页
+                                    if (absX < absY * 1.15f) continue
                                     // 只有边缘往外滑才开侧页，往内滑属于 Pager。
                                     // 注意这里只按「按下瞬间」判定的方向/是否正在滚 Pager，不在拖动中途再用
                                     // Pager.isScrollInProgress 打断自己（拖边缘时 Pager 也会把自己标记成滚动中）。
@@ -247,7 +264,7 @@ fun PlayerSidePageLayout(
                                     ) break
                                     state.begin(gestureDirection)
                                     started = true
-                                    state.drag(moved.x - sign(moved.x) * viewConfiguration.touchSlop, size.width * SIDE_TRAVEL)
+                                    state.drag(moved.x - sign(moved.x) * slop, size.width * SIDE_TRAVEL)
                                 } else state.drag(delta.x, size.width * SIDE_TRAVEL)
                                 change.consume()
                             }

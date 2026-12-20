@@ -11,7 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import kotlin.math.abs
 
 @Composable
 fun FloatingGlassPlayerCapsule(
@@ -231,21 +233,57 @@ fun FloatingGlassPlayerCapsule(
                 indication = null,
                 onClick = onClick
             )
-            // 上拉跟手展开：纵向拖拽（触摸滑动超过 touchSlop 才接管，点击不受影响）
+            // 上拉跟手展开：方向锁定纵向拖拽（超过 touchSlop 且纵向明显占优才接管，点击/横滑不受影响）
             .pointerInput(Unit) {
                 val reportDragStart = onVerticalDragStart
                 val reportDrag = onVerticalDrag
                 val reportDragEnd = onVerticalDragEnd
                 val reportDragCancel = onVerticalDragCancel
-                detectVerticalDragGestures(
-                    onDragStart = { reportDragStart() },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        reportDrag(dragAmount)
-                    },
-                    onDragEnd = { reportDragEnd() },
-                    onDragCancel = { reportDragCancel() }
-                )
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var locked = false
+                    var ended = false
+                    var lastY = down.position.y
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (locked) {
+                                    ended = true
+                                    reportDragEnd()
+                                }
+                                break
+                            }
+                            if (!locked) {
+                                if (change.isConsumed) break
+                                val dx = abs(change.position.x - down.position.x)
+                                val dy = abs(change.position.y - down.position.y)
+                                val slop = viewConfiguration.touchSlop
+                                if (dx > slop || dy > slop) {
+                                    when {
+                                        dy >= dx * 1.15f -> {
+                                            locked = true
+                                            lastY = change.position.y
+                                            reportDragStart()
+                                            reportDrag(change.position.y - down.position.y)
+                                            change.consume()
+                                        }
+                                        dx >= dy * 1.15f -> break
+                                        else -> Unit
+                                    }
+                                }
+                            } else {
+                                change.consume()
+                                val dyy = change.position.y - lastY
+                                lastY = change.position.y
+                                reportDrag(dyy)
+                            }
+                        }
+                    } finally {
+                        if (!ended && locked) reportDragCancel()
+                    }
+                }
             }
             .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center

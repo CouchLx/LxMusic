@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lxmusic.R
 import com.example.lxmusic.ui.lyrics.LyricSeekHapticFeedback
 import com.example.lxmusic.ui.theme.LxSpacing
+import kotlin.math.abs
 
 // ==================== 几何路径平滑圆角辅助函数 ====================
 
@@ -146,8 +147,6 @@ fun MinimalistProgressSection(
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        isSeekingState.value = true
                         val width = size.width.toFloat().coerceAtLeast(1f)
                         fun update(x: Float) {
                             val max = durationState.value.toFloat().coerceAtLeast(1f)
@@ -157,24 +156,52 @@ fun MinimalistProgressSection(
                                 lyricHaptic.onSeekMove(pos.toLong())
                             }
                         }
-                        if (playerLyricsSeekPreview) {
-                            lyricHaptic.onSeekStart(sliderPositionState.value.toLong())
+                        var started = false
+                        fun begin(x: Float) {
+                            started = true
+                            isSeekingState.value = true
+                            if (playerLyricsSeekPreview) {
+                                lyricHaptic.onSeekStart(sliderPositionState.value.toLong())
+                            }
+                            update(x)
                         }
                         try {
-                            update(down.position.x)
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                change.consume()
-                                update(change.position.x)
+                                if (!change.pressed) {
+                                    if (!started) {
+                                        // 纯点击：跳转到按下位置
+                                        begin(down.position.x)
+                                    }
+                                    break
+                                }
+                                if (!started) {
+                                    val dx = abs(change.position.x - down.position.x)
+                                    val dy = abs(change.position.y - down.position.y)
+                                    val slop = viewConfiguration.touchSlop
+                                    if (dx > slop || dy > slop) {
+                                        if (dx >= dy * 1.1f) {
+                                            begin(change.position.x)
+                                            change.consume()
+                                        } else {
+                                            // 纵向手势放行给整页下拉收起
+                                            break
+                                        }
+                                    }
+                                } else {
+                                    change.consume()
+                                    update(change.position.x)
+                                }
                             }
                         } finally {
-                            isSeekingState.value = false
-                            val finalPos = sliderPositionState.value.toLong()
-                            pendingPreviewState.value = finalPos
-                            onSeek(finalPos)
-                            if (playerLyricsSeekPreview) lyricHaptic.onSeekEnd()
+                            if (started) {
+                                isSeekingState.value = false
+                                val finalPos = sliderPositionState.value.toLong()
+                                pendingPreviewState.value = finalPos
+                                onSeek(finalPos)
+                                if (playerLyricsSeekPreview) lyricHaptic.onSeekEnd()
+                            }
                         }
                     }
                 },

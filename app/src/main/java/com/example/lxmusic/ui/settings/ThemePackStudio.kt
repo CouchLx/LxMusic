@@ -1,11 +1,13 @@
 package com.example.lxmusic.ui.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,11 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
@@ -87,6 +91,7 @@ internal fun ThemePackStudio(
     onOpenJson: (String) -> Unit,
     onCancel: () -> Unit,
     initial: ThemePack? = null,
+    initialGroup: Int = 0,
 ) {
     val colors = LxTheme.colors
     // 工坊是 Dialog 窗口：Activity 里的 isAppearanceLightStatusBars 作用不到这个窗口，
@@ -106,8 +111,29 @@ internal fun ThemePackStudio(
     val initialOklch = remember(initial?.seedHex) {
         initial?.seedHex?.let { runCatching { Oklch.fromHex(it) }.getOrNull() }
     }
-    var name by remember { mutableStateOf(initial?.name ?: "我的主题") }
-    var description by remember { mutableStateOf(initial?.description ?: "在主题工坊里创建") }
+    // 从内置包起稿时另存为新包：名称/简介要跟原包区分开，否则列表里会出现两个同名包，
+    // 旧简介里的「纯平材质」之类的描述也会跟改过后的材质对不上。
+    val editingBuiltIn = remember(initial?.id) {
+        initial?.id?.let { id -> LxThemePacks.all().any { it.id == id } } == true
+    }
+    var name by remember {
+        mutableStateOf(
+            when {
+                initial == null -> "我的主题"
+                editingBuiltIn -> "${initial.name} · 我的"
+                else -> initial.name
+            }
+        )
+    }
+    var description by remember {
+        mutableStateOf(
+            when {
+                initial == null -> "在主题工坊里创建"
+                editingBuiltIn -> "基于「${initial.name}」调整的主题"
+                else -> initial.description
+            }
+        )
+    }
     var hue by remember { mutableFloatStateOf(initialOklch?.third ?: 266f) }
     var chroma by remember { mutableFloatStateOf(initialOklch?.second ?: 0.105f) }
     var lightness by remember { mutableFloatStateOf(initialOklch?.first ?: 0.52f) }
@@ -119,8 +145,12 @@ internal fun ThemePackStudio(
     var tagStyle by remember { mutableStateOf(initial?.tagStyle ?: LxTagStyle.Pill) }
     var packSkin by remember { mutableStateOf(initial?.skin ?: com.example.lxmusic.ui.design.PackSkin.Follow) }
     var previewDark by remember { mutableStateOf(false) }
+    val currentSkinModern =
+        com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
+            com.example.lxmusic.ui.theme.LxSkin.Modern
+    var previewModern by remember { mutableStateOf(currentSkinModern) }
     var error by remember { mutableStateOf<String?>(null) }
-    var selectedGroup by remember { mutableIntStateOf(0) }
+    var selectedGroup by remember { mutableIntStateOf(initialGroup.coerceAtLeast(0)) }
 
     val seedHex = remember(hue, chroma, lightness) {
         Oklch.toHex(lightness, chroma, hue).removePrefix("#")
@@ -145,7 +175,8 @@ internal fun ThemePackStudio(
         chromeMaterial = chromeMaterial,
         coverStyle = coverStyle,
         tagStyle = tagStyle,
-        skin = packSkin,
+        // 皮肤由用户在外观页手动切；主题包不再携带/切换皮肤
+        skin = com.example.lxmusic.ui.design.PackSkin.Follow,
     )
 
     val listState = rememberLazyListState()
@@ -161,7 +192,7 @@ internal fun ThemePackStudio(
         add("基本信息")
     }
     // 全局项（不随包走）：跟在包属性后面，视觉上单独隔开
-    val globalGroups = listOf("我的页卡片")
+    val globalGroups = listOf("全局外观")
     val groups = packGroups + globalGroups
     // chip 下标 ↔ LazyColumn item 下标。
     // 有材质时 item: 0=颜色 1=材质 2=组件 3=基本信息 4=隔断 5=我的页卡片
@@ -172,6 +203,11 @@ internal fun ThemePackStudio(
         if (groupIndex < packItemCount) groupIndex else packItemCount + 1
     fun chipIndexOfItem(itemIndex: Int): Int =
         if (itemIndex < packItemCount) itemIndex else groups.lastIndex
+    LaunchedEffect(initialGroup, groups.size) {
+        if (initialGroup in groups.indices) {
+            listState.scrollToItem(groupItemIndex(initialGroup))
+        }
+    }
     // 滚动时让 chip 跟着高亮当前分组（和 dsh-Go 一致）
     LaunchedEffect(listState.firstVisibleItemIndex) {
         val chip = chipIndexOfItem(listState.firstVisibleItemIndex)
@@ -193,7 +229,7 @@ internal fun ThemePackStudio(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("主题工坊创作器", style = LxTheme.type.title, color = colors.textPrimary)
+            Text("主题工坊", style = LxTheme.type.title, color = colors.textPrimary)
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
@@ -214,6 +250,25 @@ internal fun ThemePackStudio(
         // 三页（列表 / 播放页 / 我的页）并排全部可见，不再需要「预览哪一页」。
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("预览", style = LxTheme.type.meta, color = colors.textTertiary)
+            Spacer(Modifier.width(8.dp))
+            listOf("现代" to true, "原生" to false).forEach { (label, isModernPreview) ->
+                val selected = previewModern == isModernPreview
+                Box(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) accent.copy(alpha = 0.16f) else colors.surfaceElevated)
+                        .clickable { previewModern = isModernPreview }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = LxTheme.type.label,
+                        color = if (selected) accent else colors.textSecondary,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
             Spacer(Modifier.weight(1f))
             listOf("浅色" to false, "深色" to true).forEach { (label, isDark) ->
                 val selected = previewDark == isDark
@@ -223,7 +278,7 @@ internal fun ThemePackStudio(
                         .clip(RoundedCornerShape(50))
                         .background(if (selected) accent.copy(alpha = 0.16f) else colors.surfaceElevated)
                         .clickable { previewDark = isDark }
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
                         text = label,
@@ -239,6 +294,7 @@ internal fun ThemePackStudio(
             draft = draft,
             accent = accent,
             dark = previewDark,
+            modern = previewModern,
         )
 
         Spacer(Modifier.height(12.dp))
@@ -397,7 +453,7 @@ internal fun ThemePackStudio(
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "全局设置 · 不随主题包走",
+                        "全局外观 · 不随主题包走",
                         style = LxTheme.type.meta,
                         color = colors.textTertiary,
                         modifier = Modifier.padding(start = 6.dp),
@@ -405,29 +461,12 @@ internal fun ThemePackStudio(
                     Spacer(Modifier.height(8.dp))
                 }
             }
-            // 我的页卡片：只作用在「我的」页面，只给两档：跟随材质 / 全透明。
+            // 全局外观（不进主题包、不随导出）
             item {
-                SectionGroup("我的页卡片") {
-                    Column {
-                        Text(
-                            "只影响「我的」页的账号卡和四个功能块。" +
-                                "「跟随」= 跟着上面的主题包材质走；" +
-                                "「透明」= 去掉卡片底色和描边，内容直接浮在壁纸上。" +
-                                "这是全局设置，切换主题包不会带走它。",
-                            style = LxTheme.type.meta,
-                            color = colors.textTertiary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        SegmentedRow(
-                            options = listOf("跟随" to "follow", "透明" to "transparent"),
-                            selected = if (repo.cardStyle == "transparent") "transparent" else "follow",
-                            accent = accent,
-                        ) { repo.cardStyle = it }
-                    }
+                SectionGroup("全局外观") {
+                    GlobalAppearanceGroup(repo = repo, accent = accent, context = context)
                 }
             }
-            // 「设备观感」（悬浮底栏/底栏高度/不透明度/毛玻璃/明暗）从工坊移除：
-            // 这些全是全局设置，设置页里本来就有入口，塞在"主题包创作器"里只会让人以为它们属于包。
             item { Spacer(Modifier.height(8.dp)) }
         }
 
@@ -767,6 +806,125 @@ private fun NativeTuningGroup(
     }
 }
 
+/**
+ * 全局外观（不进主题包、不随导出）：底栏形态 / 高度 / 不透明度 / 模糊 / 我的页卡片。
+ * 这些都是设备级观感，写进主题包会把别人手机调乱，所以单独放在工坊最后一组。
+ */
+@Composable
+private fun GlobalAppearanceGroup(
+    repo: com.example.lxmusic.data.SettingsRepository,
+    accent: Color,
+    context: android.content.Context,
+) {
+    val colors = LxTheme.colors
+    Column {
+        Text(
+            "只影响本机观感：不进主题包、不随导出。",
+            style = LxTheme.type.meta,
+            color = colors.textTertiary,
+        )
+        Spacer(Modifier.height(8.dp))
+
+        TuningSwitch(
+            label = "悬浮底栏（胶囊）",
+            checked = repo.floatingBottomBar,
+            accent = accent,
+            onChange = { repo.floatingBottomBar = it },
+        )
+        if (!repo.floatingBottomBar) {
+            TuningSlider(
+                label = "底栏高度",
+                value = repo.bottomBarHeightScale,
+                range = com.example.lxmusic.ui.theme.ScreenAdapter.MIN_BOTTOM_BAR_HEIGHT_SCALE..
+                    com.example.lxmusic.ui.theme.ScreenAdapter.MAX_BOTTOM_BAR_HEIGHT_SCALE,
+                accent = accent,
+                valueText = "${(repo.bottomBarHeightScale * 100).toInt()}%",
+                onChange = { repo.bottomBarHeightScale = it },
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text("不透明度", style = LxTheme.type.meta, color = colors.textTertiary)
+        Spacer(Modifier.height(2.dp))
+        if (repo.floatingBottomBar) {
+            TuningSlider(
+                label = "悬浮底栏",
+                value = repo.floatingBarOpacity,
+                range = 0.1f..1f,
+                accent = accent,
+                valueText = "${(repo.floatingBarOpacity * 100).toInt()}%",
+                onChange = { repo.floatingBarOpacity = it },
+            )
+            Text(
+                "作用在悬浮底栏和右侧播放胶囊上；玻璃档在 40% 表面基础上再乘这个值。",
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+            )
+        } else {
+            TuningSlider(
+                label = "贴底底栏",
+                value = repo.navBarOpacity,
+                range = 0.1f..1f,
+                accent = accent,
+                valueText = "${(repo.navBarOpacity * 100).toInt()}%",
+                onChange = { repo.navBarOpacity = it },
+            )
+            TuningSlider(
+                label = "播放条",
+                value = repo.playerBarOpacity,
+                range = 0.1f..1f,
+                accent = accent,
+                valueText = "${(repo.playerBarOpacity * 100).toInt()}%",
+                onChange = { repo.playerBarOpacity = it },
+            )
+            TuningSlider(
+                label = "播放条白混",
+                value = repo.playerBarWhiteBlend,
+                range = 0f..1f,
+                accent = accent,
+                valueText = "${(repo.playerBarWhiteBlend * 100).toInt()}%",
+                onChange = { repo.playerBarWhiteBlend = it },
+            )
+            TuningSwitch(
+                label = "贴底底栏实时模糊",
+                checked = repo.blurNavBar,
+                accent = accent,
+                onChange = { repo.blurNavBar = it },
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+        TuningSwitch(
+            label = "随主题颜色变化",
+            checked = repo.followThemeColor,
+            accent = accent,
+            onChange = { repo.followThemeColor = it },
+        )
+        Text(
+            "毛玻璃：${if (repo.liquidGlass) "已开启" else "已关闭"} · 由「材质 → 底栏与播放条材质」自动控制",
+            style = LxTheme.type.meta,
+            color = colors.textTertiary,
+        )
+
+        Spacer(Modifier.height(10.dp))
+        Text("我的页卡片", style = LxTheme.type.meta, color = colors.textTertiary)
+        Spacer(Modifier.height(6.dp))
+        SegmentedRow(
+            options = listOf("跟随材质" to "follow", "透明" to "transparent"),
+            selected = if (repo.cardStyle == "transparent") "transparent" else "follow",
+            accent = accent,
+        ) { repo.cardStyle = it }
+
+        Spacer(Modifier.height(8.dp))
+        TuningSwitch(
+            label = "播放页圆角封面（主题包未指定时生效）",
+            checked = repo.playerRoundAlbum,
+            accent = accent,
+            onChange = { repo.playerRoundAlbum = it },
+        )
+    }
+}
+
 @Composable
 private fun TuningSlider(
     label: String,
@@ -984,14 +1142,17 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 )
 
 /**
- * 工坊预览（极简版，对齐「外观与个性化」的迷你屏画法）：
- * 只画色块和横条，不画假文字、假头像、假图标；
- * 三张迷你屏（列表 / 播放页 / 我的页）并排全部可见，不用再选「预览哪一页」。
+ * 工坊预览（抽象简约版）：
+ * 只画色块和横条，不画假文字、假头像；三张迷你屏（列表 / 播放页 / 我的页）并排可见。
  *
- * 背景铺主题色渐变当壁纸，卡片与底栏按草稿材质画：
- *   · 玻璃  半透明 + 亮边 + 投影（能透出壁纸）
- *   · 纸面  不透明 + 细描边 + 投影
- *   · 纯平  不透明 + 无描边 + 无投影
+ * 皮肤差异：
+ *   · 现代化 = 固定白灰中性背景 + 纯白卡片 + 悬浮胶囊底栏 + 右侧播放胶囊
+ *   · 原生   = M3 主题色染色背景/表面 + 贴底导航栏 + 上方迷你播放条
+ * 材质差异：
+ *   · 玻璃  半透明 + 亮边 + 投影（能透出背景）
+ *   · 纸面  不透明 + 细描边
+ *   · 纯平  不透明 + 无描边无投影
+ * 播放页额外画出顶栏（返回/歌名/喜欢/更多）与播放控制栏。
  * 「我的页」卡片另跟随全局「我的页卡片」设置（跟随材质 / 透明）。
  */
 @Composable
@@ -999,6 +1160,7 @@ private fun StudioPreviewRow(
     draft: ThemePack,
     accent: Color,
     dark: Boolean,
+    modern: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cardStyleNow = com.example.lxmusic.data.SettingsRepository.get(
@@ -1009,9 +1171,9 @@ private fun StudioPreviewRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PreviewMiniScreen(0, "列表", draft, accent, dark, mineTransparent, Modifier.weight(1f))
-        PreviewMiniScreen(1, "播放页", draft, accent, dark, mineTransparent, Modifier.weight(1f))
-        PreviewMiniScreen(2, "我的页", draft, accent, dark, mineTransparent, Modifier.weight(1f))
+        PreviewMiniScreen(0, "列表", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
+        PreviewMiniScreen(1, "播放页", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
+        PreviewMiniScreen(2, "我的页", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
     }
 }
 
@@ -1030,25 +1192,64 @@ private data class PreviewLook(
     val glassShadowAlpha: Float = 0f,
 )
 
-private fun previewLook(material: PackMaterial?, dark: Boolean, fg: Color): PreviewLook {
-    val base = if (dark) Color(0xFF17181A) else Color.White
-    return when (material) {
-        PackMaterial.Glass -> PreviewLook(
-            fill = base.copy(alpha = 0.97f),
-            border = fg.copy(alpha = 0.14f),
-            elevation = 0.dp,
-            glass = true,
-            sheen = Color.White.copy(alpha = if (dark) 0.06f else 0.18f),
-            glassShadowAlpha = if (dark) 0.16f else 0.08f,
-        )
-        PackMaterial.Paper -> PreviewLook(
-            fill = base,
-            border = fg.copy(alpha = 0.24f),
-            elevation = 0.dp,
-        )
-        PackMaterial.Flat -> PreviewLook(fill = base, border = null, elevation = 0.dp)
-        null -> PreviewLook(fill = Color.Transparent, border = null, elevation = 0.dp)
+private data class PreviewTheme(
+    val canvas: Color,
+    val surface: Color,
+    val surfaceAlt: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val outline: Color,
+)
+
+private fun blendColor(base: Color, overlay: Color, ratio: Float): Color = Color(
+    red = base.red + (overlay.red - base.red) * ratio,
+    green = base.green + (overlay.green - base.green) * ratio,
+    blue = base.blue + (overlay.blue - base.blue) * ratio,
+    alpha = base.alpha,
+)
+
+/**
+ * 预览配色：
+ *  · 现代化 = 固定白灰中性背景 + 纯白/深色卡片（和真实现代化皮肤一致，不再拿主题色铺满）
+ *  · 原生   = M3 用种子色给背景/表面染色（强调它与现代化的区别）
+ */
+private fun previewTheme(modern: Boolean, dark: Boolean, accent: Color): PreviewTheme {
+    val neutralCanvas = if (dark) Color(0xFF0E0F10) else Color(0xFFF6F6F7)
+    val neutralSurface = if (dark) Color(0xFF17181A) else Color.White
+    val neutralAlt = if (dark) Color(0xFF242528) else Color(0xFFF1F1F3)
+    val onSurface = if (dark) Color(0xFFF2F2F3) else Color(0xFF17181A)
+    val onSurfaceVariant = if (dark) Color(0xFFA6A9B0) else Color(0xFF6B6E76)
+    val outline = if (dark) Color(0xFF2A2C30) else Color(0xFFE8E8EC)
+    if (modern) {
+        return PreviewTheme(neutralCanvas, neutralSurface, neutralAlt, onSurface, onSurfaceVariant, outline)
     }
+    val canvas = blendColor(neutralCanvas, accent, if (dark) 0.12f else 0.09f)
+    val surface = blendColor(neutralSurface, accent, if (dark) 0.06f else 0.05f)
+    val surfaceAlt = blendColor(neutralSurface, accent, if (dark) 0.16f else 0.12f)
+    return PreviewTheme(canvas, surface, surfaceAlt, onSurface, onSurfaceVariant, outline)
+}
+
+private fun previewLook(
+    material: PackMaterial?,
+    dark: Boolean,
+    base: Color,
+    outline: Color,
+): PreviewLook = when (material) {
+    PackMaterial.Glass -> PreviewLook(
+        fill = base.copy(alpha = if (dark) 0.72f else 0.86f),
+        border = if (dark) Color.White.copy(alpha = 0.22f) else outline.copy(alpha = 0.65f),
+        elevation = 0.dp,
+        glass = true,
+        sheen = Color.White.copy(alpha = if (dark) 0.06f else 0.22f),
+        glassShadowAlpha = if (dark) 0.18f else 0.10f,
+    )
+    PackMaterial.Paper -> PreviewLook(
+        fill = base,
+        border = outline.copy(alpha = 0.9f),
+        elevation = 0.dp,
+    )
+    PackMaterial.Flat -> PreviewLook(fill = base, border = null, elevation = 0.dp)
+    null -> PreviewLook(fill = Color.Transparent, border = null, elevation = 0.dp)
 }
 
 /** 玻璃档专用：只在形状外侧画几层极轻的底部投影，保持浮起感又不污染半透明卡底。 */
@@ -1100,233 +1301,90 @@ private fun PreviewMiniScreen(
     accent: Color,
     dark: Boolean,
     mineTransparent: Boolean,
+    modern: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val native = draft.skin == com.example.lxmusic.ui.design.PackSkin.Native
-    val bg = if (dark) Color(0xFF0E0F10) else Color(0xFFF6F6F7)
-    val fg = if (dark) Color(0xFFF2F2F3) else Color(0xFF17181A)
-    val line = if (dark) Color.White.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.16f)
-    val lineSoft = if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f)
-    val cardMaterial = draft.material
-    val cardLook = previewLook(cardMaterial, dark, fg)
-    val barLook = previewLook(draft.chromeMaterial ?: draft.material, dark, fg)
+    val theme = previewTheme(modern, dark, accent)
+    val chromeMaterial = draft.chromeMaterial ?: draft.material
+    val paperBase = if (dark) Color(0xFF1A1917) else Color(0xFFFCFBF8)
+    val cardBase = if (draft.material == PackMaterial.Paper) paperBase else theme.surface
+    val barBase = if (chromeMaterial == PackMaterial.Paper) paperBase else theme.surface
+    val cardLook = previewLook(draft.material, dark, cardBase, theme.outline)
+    val barLook = previewLook(chromeMaterial, dark, barBase, theme.outline)
     val mineLook = previewLook(
-        when {
-            mineTransparent -> null
-            else -> draft.material
-        },
-        dark, fg,
+        if (mineTransparent) null else draft.material,
+        dark,
+        cardBase,
+        theme.outline,
     )
-    val cardShape = RoundedCornerShape((12f * draft.cornerScale).coerceIn(4f, 20f).dp)
-    val itemShape = RoundedCornerShape((9f * draft.cornerScale).coerceIn(4f, 16f).dp)
+    val cardShape = RoundedCornerShape((10f * draft.cornerScale).coerceIn(4f, 18f).dp)
+    val itemShape = RoundedCornerShape((8f * draft.cornerScale).coerceIn(3f, 14f).dp)
     val coverShape = when (draft.coverStyle) {
         LxCoverStyle.Circle, LxCoverStyle.Vinyl -> CircleShape
-        LxCoverStyle.Rounded -> RoundedCornerShape((11f * draft.cornerScale).coerceIn(4f, 18f).dp)
-        LxCoverStyle.Default -> RoundedCornerShape((7f * draft.cornerScale).coerceIn(3f, 14f).dp)
+        LxCoverStyle.Rounded -> RoundedCornerShape((9f * draft.cornerScale).coerceIn(4f, 16f).dp)
+        LxCoverStyle.Default -> RoundedCornerShape((6f * draft.cornerScale).coerceIn(3f, 12f).dp)
     }
-    val coverBrush = Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.50f)))
+    val coverBrush = Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.42f)))
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
-                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
-                .background(bg)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            accent.copy(alpha = if (dark) 0.62f else 0.52f),
-                            accent.copy(alpha = if (dark) 0.24f else 0.17f),
-                            accent.copy(alpha = if (dark) 0.44f else 0.34f),
-                        )
-                    )
-                ),
+                .height(151.dp)
+                .clip(LxTheme.shapes.rounded(14.dp))
+                .background(theme.canvas),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 7.dp, vertical = 6.dp),
-            ) {
-                // 顶栏占位
+            if (!modern) {
+                // 原生：顶部一层很淡的主题色染色，体现 M3 表面
                 Box(
                     Modifier
-                        .height(4.dp)
-                        .width(26.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(lineSoft),
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    blendColor(theme.canvas, accent, if (dark) 0.08f else 0.05f),
+                                    Color.Transparent,
+                                )
+                            )
+                        )
                 )
-                Spacer(Modifier.height(6.dp))
-
-                if (page == 0) {
-                    // ---------- 列表 ----------
-                    PreviewSurface(cardLook, cardShape, Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            repeat(2) { index ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .size(17.dp)
-                                            .clip(
-                                                if (index == 0) coverShape else itemShape
-                                            )
-                                            .background(coverBrush),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .height(4.dp)
-                                                .fillMaxWidth(if (index == 0) 0.74f else 0.56f)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(line),
-                                        )
-                                        Box(
-                                            Modifier
-                                                .height(4.dp)
-                                                .fillMaxWidth(if (index == 0) 0.42f else 0.32f)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(lineSoft),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (page == 1) {
-                    // ---------- 播放页 ----------
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(coverShape)
-                                .then(
-                                    if (draft.coverStyle == LxCoverStyle.Vinyl) {
-                                        Modifier.background(Color(0xFF151312))
-                                    } else {
-                                        Modifier.background(coverBrush)
-                                    }
-                                )
-                                .then(
-                                    if (draft.coverStyle == LxCoverStyle.Vinyl) {
-                                        Modifier.border(3.dp, fg.copy(alpha = 0.55f), coverShape)
-                                    } else Modifier
-                                ),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier
-                                .height(5.dp)
-                                .width(40.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(line),
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Box(
-                            Modifier
-                                .height(4.dp)
-                                .width(24.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(lineSoft),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(lineSoft),
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(0.42f)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(accent),
-                            )
-                        }
-                    }
-                } else {
-                    // ---------- 我的页 ----------
-                    PreviewSurface(mineLook, cardShape, Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(17.dp)
-                                    .clip(itemShape)
-                                    .background(accent.copy(alpha = 0.35f)),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Box(
-                                    Modifier
-                                        .height(4.dp)
-                                        .fillMaxWidth(0.55f)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(line),
-                                )
-                                Box(
-                                    Modifier
-                                        .height(4.dp)
-                                        .fillMaxWidth(0.38f)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(lineSoft),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        repeat(4) {
-                            PreviewSurface(mineLook, itemShape, Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(19.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .height(4.dp)
-                                            .fillMaxWidth(0.45f)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(line),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                // ---------- 底栏 ----------
-                if (native) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(13.dp)
-                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                            .background(if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)),
-                    )
-                } else {
-                    PreviewSurface(barLook, RoundedCornerShape(50), Modifier.fillMaxWidth().height(15.dp)) {}
-                }
+            }
+            when (page) {
+                0 -> PreviewHomePage(
+                    draft = draft,
+                    accent = accent,
+                    theme = theme,
+                    cardLook = cardLook,
+                    cardShape = cardShape,
+                    itemShape = itemShape,
+                    coverShape = coverShape,
+                    coverBrush = coverBrush,
+                )
+                1 -> PreviewPlayerPage(
+                    draft = draft,
+                    accent = accent,
+                    theme = theme,
+                    coverShape = coverShape,
+                    coverBrush = coverBrush,
+                )
+                else -> PreviewMinePage(
+                    draft = draft,
+                    accent = accent,
+                    theme = theme,
+                    mineLook = mineLook,
+                    cardShape = cardShape,
+                    itemShape = itemShape,
+                    coverShape = coverShape,
+                )
+            }
+            if (page != 1) {
+                PreviewBottomChrome(
+                    activeIndex = if (page == 2) 2 else 0,
+                    modern = modern,
+                    theme = theme,
+                    barLook = barLook,
+                    accent = accent,
+                )
             }
         }
         Spacer(Modifier.height(5.dp))
@@ -1335,6 +1393,475 @@ private fun PreviewMiniScreen(
             style = LxTheme.type.label,
             color = LxTheme.colors.textTertiary,
         )
+    }
+}
+
+@Composable
+private fun PreviewHomePage(
+    draft: ThemePack,
+    accent: Color,
+    theme: PreviewTheme,
+    cardLook: PreviewLook,
+    cardShape: Shape,
+    itemShape: Shape,
+    coverShape: Shape,
+    coverBrush: Brush,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 38.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PreviewLine(42.dp, 7.dp, theme.onSurface)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(theme.surface)
+                    .border(1.dp, theme.outline, CircleShape)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        PreviewSurface(cardLook, cardShape, Modifier.fillMaxWidth().height(44.dp)) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(coverBrush))
+                Spacer(Modifier.width(6.dp))
+                Column(Modifier.weight(1f)) {
+                    PreviewLine(46.dp, 5.dp, theme.onSurface)
+                    Spacer(Modifier.height(3.dp))
+                    PreviewLine(30.dp, 3.5.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+                    Spacer(Modifier.height(3.dp))
+                    PreviewTag(draft.tagStyle, accent, theme)
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        PreviewSongRow(
+            theme = theme,
+            accent = accent,
+            itemShape = itemShape,
+            tagStyle = draft.tagStyle,
+            highlighted = true,
+            coverShape = coverShape,
+            coverBrush = coverBrush,
+        )
+        PreviewSongRow(
+            theme = theme,
+            accent = accent,
+            itemShape = itemShape,
+            tagStyle = draft.tagStyle,
+            highlighted = false,
+            coverShape = coverShape,
+            coverBrush = coverBrush,
+        )
+    }
+}
+
+@Composable
+private fun PreviewPlayerPage(
+    draft: ThemePack,
+    accent: Color,
+    theme: PreviewTheme,
+    coverShape: Shape,
+    coverBrush: Brush,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // 顶栏：返回/收起 + 歌名歌手 + 喜欢/更多（真实播放页的导航栏）
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(theme.surfaceAlt),
+                contentAlignment = Alignment.Center,
+            ) {
+                PreviewChevron(theme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(5.dp))
+            Column(Modifier.weight(1f)) {
+                PreviewLine(34.dp, 4.dp, theme.onSurface)
+                Spacer(Modifier.height(2.dp))
+                PreviewLine(22.dp, 3.dp, theme.onSurfaceVariant.copy(alpha = 0.65f))
+            }
+            Box(Modifier.size(11.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)))
+            Spacer(Modifier.width(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(3) {
+                    Box(Modifier.size(2.dp).clip(CircleShape).background(theme.onSurfaceVariant.copy(alpha = 0.6f)))
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        // 封面（按主题包封面形态：矩形 / 圆角 / 圆形 / 黑胶）
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(coverShape)
+                .then(
+                    if (draft.coverStyle == LxCoverStyle.Vinyl) {
+                        Modifier.background(Color(0xFF111216))
+                    } else {
+                        Modifier.background(coverBrush)
+                    }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (draft.coverStyle == LxCoverStyle.Vinyl) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(coverBrush))
+                Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0xFF111216)))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(accent.copy(alpha = 0.7f)))
+            } else {
+                Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.14f)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        PreviewLine(48.dp, 5.dp, theme.onSurface)
+        Spacer(Modifier.height(3.dp))
+        PreviewLine(28.dp, 3.5.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+        Spacer(Modifier.height(7.dp))
+        // 进度条
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(0.42f).height(3.dp).clip(RoundedCornerShape(50)).background(accent))
+            Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
+            Box(
+                Modifier
+                    .weight(0.58f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(theme.outline)
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        // 播放控制栏
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(8.dp).height(2.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.55f)))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant))
+                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.3f)))
+            }
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).background(accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                PreviewPlayIcon(Color.White)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.3f)))
+                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+                repeat(3) {
+                    Box(Modifier.width(7.dp).height(1.6.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.65f)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewMinePage(
+    draft: ThemePack,
+    accent: Color,
+    theme: PreviewTheme,
+    mineLook: PreviewLook,
+    cardShape: Shape,
+    itemShape: Shape,
+    coverShape: Shape,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 38.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PreviewLine(34.dp, 7.dp, theme.onSurface)
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.surfaceAlt))
+        }
+        Spacer(Modifier.height(6.dp))
+        PreviewSurface(mineLook, itemShape, Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(accent.copy(alpha = 0.26f)))
+                Spacer(Modifier.width(6.dp))
+                Column(Modifier.weight(1f)) {
+                    PreviewLine(42.dp, 5.dp, theme.onSurface)
+                    Spacer(Modifier.height(3.dp))
+                    PreviewLine(26.dp, 3.5.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            repeat(4) { idx ->
+                PreviewSurface(mineLook, itemShape, Modifier.weight(1f).height(24.dp)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (idx == 0) accent else theme.onSurfaceVariant.copy(alpha = 0.5f))
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        PreviewSongRow(
+            theme = theme,
+            accent = accent,
+            itemShape = itemShape,
+            tagStyle = draft.tagStyle,
+            highlighted = false,
+            coverShape = coverShape,
+            coverBrush = Brush.linearGradient(listOf(accent.copy(alpha = 0.7f), accent.copy(alpha = 0.28f))),
+        )
+        PreviewSongRow(
+            theme = theme,
+            accent = accent,
+            itemShape = itemShape,
+            tagStyle = draft.tagStyle,
+            highlighted = false,
+            coverShape = coverShape,
+            coverBrush = Brush.linearGradient(listOf(accent.copy(alpha = 0.45f), accent.copy(alpha = 0.16f))),
+        )
+    }
+}
+
+@Composable
+private fun PreviewSongRow(
+    theme: PreviewTheme,
+    accent: Color,
+    itemShape: Shape,
+    tagStyle: LxTagStyle,
+    highlighted: Boolean,
+    coverShape: Shape,
+    coverBrush: Brush,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(itemShape)
+            .background(if (highlighted) theme.surfaceAlt else Color.Transparent)
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(17.dp).clip(coverShape).background(coverBrush))
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.weight(1f)) {
+            PreviewLine(if (highlighted) 46.dp else 40.dp, 4.dp, theme.onSurface)
+            Spacer(Modifier.height(2.dp))
+            PreviewLine(if (highlighted) 28.dp else 24.dp, 3.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+        }
+        PreviewTag(tagStyle, accent, theme)
+    }
+}
+
+@Composable
+private fun BoxScope.PreviewBottomChrome(
+    activeIndex: Int,
+    modern: Boolean,
+    theme: PreviewTheme,
+    barLook: PreviewLook,
+    accent: Color,
+) {
+    if (modern) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PreviewSurface(barLook, RoundedCornerShape(50), Modifier.weight(1f).height(22.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    repeat(3) { idx ->
+                        val active = idx == activeIndex
+                        Box(
+                            Modifier
+                                .width(if (active) 16.dp else 6.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (active) accent.copy(alpha = 0.20f) else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(if (active) 4.dp else 3.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) accent else theme.onSurfaceVariant.copy(alpha = 0.55f))
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(theme.surface)
+                    .border(1.dp, theme.outline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(13.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.4f))))
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+        ) {
+            // 迷你播放条（原生）；材质为玻璃时按毛玻璃半透明表现
+            Box(Modifier.padding(horizontal = 6.dp).fillMaxWidth()) {
+                PreviewSurface(
+                    barLook,
+                    RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                    Modifier.fillMaxWidth().height(20.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(13.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(accent.copy(alpha = 0.45f))
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Column(Modifier.weight(1f)) {
+                            PreviewLine(30.dp, 3.dp, theme.onSurface)
+                            Spacer(Modifier.height(1.5.dp))
+                            PreviewLine(18.dp, 2.5.dp, theme.onSurfaceVariant.copy(alpha = 0.65f))
+                        }
+                        PreviewPlayIcon(theme.onSurfaceVariant, size = 7.dp)
+                    }
+                }
+            }
+            // 贴底 M3 导航栏（原生底栏固定纯色，不跟随玻璃）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .background(theme.surface)
+                    .padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { idx ->
+                    val active = idx == activeIndex
+                    Box(
+                        Modifier
+                            .width(if (active) 22.dp else 10.dp)
+                            .height(9.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) accent.copy(alpha = 0.18f) else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (active) accent else theme.onSurfaceVariant.copy(alpha = 0.55f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewLine(width: Dp, height: Dp, color: Color) {
+    Box(
+        Modifier
+            .width(width)
+            .height(height)
+            .clip(RoundedCornerShape(50))
+            .background(color)
+    )
+}
+
+@Composable
+private fun PreviewTag(style: LxTagStyle, accent: Color, theme: PreviewTheme) {
+    when (style) {
+        LxTagStyle.Text -> PreviewLine(12.dp, 3.dp, accent)
+        LxTagStyle.Pill -> Box(
+            Modifier
+                .width(15.dp)
+                .height(7.dp)
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = 0.18f))
+        )
+        LxTagStyle.Badge, LxTagStyle.Default -> Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accent.copy(alpha = 0.20f))
+        )
+    }
+}
+
+@Composable
+private fun PreviewChevron(color: Color) {
+    Canvas(Modifier.size(7.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 1.3.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(w * 0.15f, h * 0.30f),
+            end = Offset(w * 0.50f, h * 0.68f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.50f, h * 0.68f),
+            end = Offset(w * 0.85f, h * 0.30f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun PreviewPlayIcon(color: Color, size: Dp = 8.dp) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val path = Path().apply {
+            moveTo(w * 0.26f, h * 0.12f)
+            lineTo(w * 0.84f, h * 0.50f)
+            lineTo(w * 0.26f, h * 0.88f)
+            close()
+        }
+        drawPath(path, color)
     }
 }
 

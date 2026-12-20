@@ -28,7 +28,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,6 +102,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +112,7 @@ import com.example.lxmusic.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.core.content.ContextCompat
 import coil.compose.LocalImageLoader
@@ -325,8 +328,7 @@ fun LocalMusicPage(
     val panelWidth = actualPanelWidthPx
     val panelOffset = actualPanelOffset
     var isDragging by remember { mutableStateOf(false) }
-    var dragStartOffset by remember { mutableFloatStateOf(0f) }
-    var totalDragX by remember { mutableFloatStateOf(0f) }
+    val panelFlingThresholdPx = with(LocalDensity.current) { 500.dp.toPx() }
 
     // 非拖拽（点菜单/遮罩）时动画到目标位置；isDragging 变化时重启以取消旧动画
     LaunchedEffect(showSidePanel, isDragging) {
@@ -342,25 +344,76 @@ fun LocalMusicPage(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
+            // 方向锁定：纵向优先放行给歌曲列表滚动；水平明显占优才拖动侧栏。
+            // 锁定后消费位移并支持甩动判定，不再与列表上下滑动抢手。
             .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        isDragging = true
-                        dragStartOffset = panelOffset.value
-                        totalDragX = 0f
-                    },
-                    onDragEnd = {
-                        val shouldOpen = (dragStartOffset + totalDragX) > panelWidth / 2
-                        onShowSidePanelChange(shouldOpen)
-                        isDragging = false
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                    }
-                ) { _, dragAmount ->
-                    totalDragX += dragAmount
-                    coroutineScope.launch {
-                        panelOffset.snapTo((dragStartOffset + totalDragX).coerceIn(0f, panelWidth))
+                val velocity = VelocityTracker()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val slop = viewConfiguration.touchSlop
+                    velocity.resetTracking()
+                    velocity.addPosition(down.uptimeMillis, down.position)
+                    var locked = false
+                    var started = false
+                    var lastX = down.position.x
+                    var dragStart = 0f
+                    var totalX = 0f
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            velocity.addPosition(change.uptimeMillis, change.position)
+                            if (!change.pressed) {
+                                if (started) {
+                                    val finalOffset = (dragStart + totalX).coerceIn(0f, panelWidth)
+                                    val vx = velocity.calculateVelocity().x
+                                    val shouldOpen = when {
+                                        abs(vx) > panelFlingThresholdPx -> vx > 0f
+                                        else -> finalOffset > panelWidth / 2f
+                                    }
+                                    onShowSidePanelChange(shouldOpen)
+                                }
+                                break
+                            }
+                            if (!locked) {
+                                if (change.isConsumed) break
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (abs(dx) > slop || abs(dy) > slop) {
+                                    if (abs(dx) >= abs(dy) * 1.15f) {
+                                        val current = panelOffset.value
+                                        // 收起状态下向左滑不动侧栏，直接放行
+                                        if (current <= 0.5f && dx < 0f) break
+                                        locked = true
+                                        started = true
+                                        isDragging = true
+                                        dragStart = current
+                                        totalX = dx
+                                        lastX = change.position.x
+                                        change.consume()
+                                        coroutineScope.launch {
+                                            panelOffset.snapTo(
+                                                (dragStart + totalX).coerceIn(0f, panelWidth)
+                                            )
+                                        }
+                                    } else if (abs(dy) >= abs(dx) * 1.15f) {
+                                        // 纵向滚动优先
+                                        break
+                                    }
+                                }
+                            } else {
+                                change.consume()
+                                totalX += change.position.x - lastX
+                                lastX = change.position.x
+                                coroutineScope.launch {
+                                    panelOffset.snapTo(
+                                        (dragStart + totalX).coerceIn(0f, panelWidth)
+                                    )
+                                }
+                            }
+                        }
+                    } finally {
+                        if (started) isDragging = false
                     }
                 }
             }

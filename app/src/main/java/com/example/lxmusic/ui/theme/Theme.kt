@@ -106,10 +106,13 @@ fun LxMusicTheme(
     }
 
     // 颜色只有一个来源：现代化走 LxPalette 三原色，原生走 materialkolor。
-    val finalScheme = baseScheme
+    // 卡片材质（玻璃 / 纸面 / 纯平）在全局层面二次适配 surface 系列，
+    // 让发现、歌单、搜索、本地等所有使用 colorScheme.surfaceContainer* 的页面也跟随材质。
+    val cardMaterial = com.example.lxmusic.ui.effect.LiquidGlassTokens.cardMaterial
+    val materialScheme = adaptSchemeToCardMaterial(baseScheme, cardMaterial, darkTheme, modernPalette)
 
     // 全色系颜色过渡动画（对齐 Neri 的 animateColorScheme，切换主题/种子色时平滑过渡）
-    val colorScheme = if (colorAnimation) animateColorScheme(finalScheme) else finalScheme
+    val colorScheme = if (colorAnimation) animateColorScheme(materialScheme) else materialScheme
 
     // ===== 统一缩放体系：屏幕宽度自适应 + 用户 UI 缩放 + 系统字体阻尼 =====
     // 自适应（宽度比例适配）：以 400dp（小米14 实测 1200px/480dpi）为基准，
@@ -162,6 +165,68 @@ fun LxMusicTheme(
                 content = content,
             )
         }
+    }
+}
+
+/**
+ * 卡片材质 → 全站表面色适配。
+ *
+ *  · 纸面：现代化用暖白（#FCFBF8 / 深色 #1A1917），原生在 M3 主题色上混入暖纸色
+ *  · 玻璃：surfaceContainer 系列带半透明，叠在背景/壁纸上能透出下层
+ *  · 纯平：保持纯白中性表面，无额外染色
+ */
+private fun adaptSchemeToCardMaterial(
+    scheme: ColorScheme,
+    material: com.example.lxmusic.ui.design.PackMaterial,
+    dark: Boolean,
+    modern: Boolean,
+): ColorScheme {
+    val paper = if (dark) Color(0xFF1A1917) else Color(0xFFFCFBF8)
+    val paperAlt = if (dark) Color(0xFF22211E) else Color(0xFFF4F1EA)
+    return when (material) {
+        com.example.lxmusic.ui.design.PackMaterial.Paper -> if (modern) {
+            scheme.copy(
+                surface = paper,
+                surfaceContainerLowest = paper,
+                surfaceContainerLow = paper,
+                surfaceContainer = paper,
+                surfaceContainerHigh = paper,
+                surfaceContainerHighest = paperAlt,
+                surfaceVariant = paperAlt,
+            )
+        } else {
+            scheme.copy(
+                surface = tintWith(scheme.surface, paper, 0.35f),
+                surfaceContainerLow = tintWith(scheme.surfaceContainerLow, paper, 0.45f),
+                surfaceContainer = tintWith(scheme.surfaceContainer, paper, 0.50f),
+                surfaceContainerHigh = tintWith(scheme.surfaceContainerHigh, paper, 0.55f),
+                surfaceContainerHighest = tintWith(scheme.surfaceContainerHighest, paperAlt, 0.45f),
+                surfaceVariant = tintWith(scheme.surfaceVariant, paperAlt, 0.35f),
+            )
+        }
+
+        com.example.lxmusic.ui.design.PackMaterial.Glass -> if (modern) {
+            val base = if (dark) Color(0xFF17181A) else Color.White
+            scheme.copy(
+                surface = base.copy(alpha = if (dark) 0.94f else 0.95f),
+                surfaceContainerLow = base.copy(alpha = if (dark) 0.90f else 0.92f),
+                surfaceContainer = base.copy(alpha = if (dark) 0.87f else 0.90f),
+                surfaceContainerHigh = base.copy(alpha = if (dark) 0.84f else 0.87f),
+                surfaceContainerHighest = base.copy(alpha = if (dark) 0.80f else 0.83f),
+                surfaceVariant = base.copy(alpha = if (dark) 0.80f else 0.84f),
+            )
+        } else {
+            scheme.copy(
+                surface = scheme.surface.copy(alpha = if (dark) 0.94f else 0.95f),
+                surfaceContainerLow = scheme.surfaceContainerLow.copy(alpha = if (dark) 0.90f else 0.92f),
+                surfaceContainer = scheme.surfaceContainer.copy(alpha = if (dark) 0.87f else 0.90f),
+                surfaceContainerHigh = scheme.surfaceContainerHigh.copy(alpha = if (dark) 0.84f else 0.87f),
+                surfaceContainerHighest = scheme.surfaceContainerHighest.copy(alpha = if (dark) 0.80f else 0.83f),
+                surfaceVariant = scheme.surfaceVariant.copy(alpha = if (dark) 0.80f else 0.84f),
+            )
+        }
+
+        com.example.lxmusic.ui.design.PackMaterial.Flat -> scheme
     }
 }
 

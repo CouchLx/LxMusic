@@ -42,6 +42,9 @@ object LxIcons {
     val Animation: ImageVector
         @Composable get() = pick(Icons.Filled.Animation, Icons.Outlined.Animation)
 
+    val Apps: ImageVector
+        @Composable get() = pick(Icons.Filled.Apps, Icons.Outlined.Apps)
+
     val ArrowBack: ImageVector
         @Composable get() = pick(Icons.AutoMirrored.Filled.ArrowBack, Icons.AutoMirrored.Outlined.ArrowBack)
 
@@ -366,6 +369,9 @@ object LxIcons {
     val Usb: ImageVector
         @Composable get() = pick(Icons.Filled.Usb, Icons.Outlined.Usb)
 
+    val ViewAgenda: ImageVector
+        @Composable get() = pick(Icons.Filled.ViewAgenda, Icons.Outlined.ViewAgenda)
+
     val VolumeDown: ImageVector
         @Composable get() = pick(Icons.Filled.VolumeDown, Icons.Outlined.VolumeDown)
 
@@ -380,6 +386,9 @@ object LxIcons {
 
     val WaterDrop: ImageVector
         @Composable get() = pick(Icons.Filled.WaterDrop, Icons.Outlined.WaterDrop)
+
+    val Window: ImageVector
+        @Composable get() = pick(Icons.Filled.Window, Icons.Outlined.Window)
 
     val Waves: ImageVector
         @Composable get() = pick(Icons.Filled.Waves, Icons.Outlined.Waves)

@@ -11,16 +11,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toBitmap
 import androidx.palette.graphics.Palette
 import coil.ImageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import com.example.lxmusic.ui.design.Oklch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * 播放器全屏动态渐变背景。
@@ -140,45 +143,143 @@ suspend fun extractAlbumColors(context: Context, imageLoader: ImageLoader, model
         }.getOrDefault(emptyList())
     }
 
+/** 进程级封面种子色缓存：key = 封面 model 字符串。避免切回上一首时重新提色。 */
+private val albumSeedCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+private fun albumSeedKey(model: Any?): String? =
+    model?.toString()?.takeIf { it.isNotBlank() }
+
 /**
  * 从专辑封面提取单个种子色（6 位 HEX，不含 #），供动态主题取色使用。
  *
- * 与 [extractAlbumColors] 同源：优先取鲜艳色（vibrant），
- * 其次主导色（dominant）、柔和色（muted）等，回退到封面最大面积色。
- * 提取失败返回 null，调用方应回退到用户种子色。
+ * 之前用 Palette 的 vibrantSwatch，暗色 / 粉彩 / 低饱和封面取不到只能回退到
+ * dominant/muted，clearFilters() 又让白底黑底进候选 → 很多封面都落到灰或同一个色；
+ * 上一版改成拿 Palette 量化后的 swatch 按彩度挑，但 Palette 的 median-cut 会把
+ * 相邻颜色（红 + 白、黄 + 黑…）平均成棕色，而且每个 swatch 人口近似相等，
+ * 导致暖色 / 棕色系被高频选中。
+ *
+ * 现在直接采样像素做「OKLCH 色相直方图」：每个像素按彩度^1.5 加权投票，
+ * 取票数最高的色相簇（±22.5°）再算加权平均色。面积大、饱和的色块胜出，
+ * 量化混色产生的假棕色不再出现；纯黑白 / 灰封面才退回整图平均色（保持中性）。
  */
-suspend fun extractAlbumSeedHex(context: Context, imageLoader: ImageLoader, model: Any): String? =
-    withContext(Dispatchers.Default) {
+suspend fun extractAlbumSeedHex(context: Context, imageLoader: ImageLoader, model: Any): String? {
+    val key = albumSeedKey(model)
+    key?.let { albumSeedCache[it] }?.let { return it }
+    val hex = withContext(Dispatchers.Default) {
         runCatching {
             val request = ImageRequest.Builder(context)
                 .data(model)
+                // 只为了取色，96px 足够；不缩放会把整张原图读进内存
+                .size(96)
                 .allowHardware(false)
                 .build()
             val result = imageLoader.execute(request)
             val bitmap = (result as? SuccessResult)?.drawable?.toBitmap()
                 ?: return@runCatching null
-            val palette = Palette.from(bitmap)
-                .maximumColorCount(16)
-                .clearFilters()
-                .generate()
-
-            val heroSwatch = palette.vibrantSwatch
-                ?: palette.dominantSwatch
-                ?: palette.mutedSwatch
-                ?: palette.darkVibrantSwatch
-                ?: palette.lightVibrantSwatch
-                ?: palette.swatches.maxByOrNull { it.population }
-                ?: return@runCatching null
-
-            val rgb = heroSwatch.rgb
-            String.format(
-                "%02X%02X%02X",
-                (rgb shr 16) and 0xFF,
-                (rgb shr 8) and 0xFF,
-                rgb and 0xFF
-            )
+            extractAlbumSeedHexFromBitmap(bitmap)
         }.getOrNull()
     }
+    if (hex != null && key != null) {
+        if (albumSeedCache.size > 256) albumSeedCache.clear()
+        albumSeedCache[key] = hex
+    }
+    return hex
+}
+
+internal fun extractAlbumSeedHexFromBitmap(bitmap: Bitmap): String? {
+    val width = bitmap.width
+    val height = bitmap.height
+    if (width <= 0 || height <= 0) return null
+
+    // 采样步长：最多约 48×48 个像素，低端机也能毫秒级跑完
+    val step = max(1, max(width, height) / 48)
+
+    val bins = 24
+    val binW = FloatArray(bins)
+    val binL = FloatArray(bins)
+    val binC = FloatArray(bins)
+    val binCos = FloatArray(bins)
+    val binSin = FloatArray(bins)
+    var totalW = 0f
+
+    var sumR = 0f
+    var sumG = 0f
+    var sumB = 0f
+    var sampleCount = 0
+
+    var y = 0
+    while (y < height) {
+        var x = 0
+        while (x < width) {
+            val argb = bitmap.getPixel(x, y)
+            x += step
+            if (((argb ushr 24) and 0xFF) < 128) continue
+            val r = ((argb shr 16) and 0xFF) / 255f
+            val g = ((argb shr 8) and 0xFF) / 255f
+            val b = (argb and 0xFF) / 255f
+            sumR += r; sumG += g; sumB += b; sampleCount++
+
+            // 便宜的预筛：近白 / 近黑 / 近灰不贡献色相
+            val maxC = max(r, max(g, b))
+            val minC = min(r, min(g, b))
+            if (maxC - minC < 0.06f) continue
+            val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+            if (luma < 0.04f || luma > 0.96f) continue
+
+            val (l, c, h) = Oklch.fromColor(Color(r, g, b))
+            if (c < 0.025f || l < 0.10f || l > 0.94f) continue
+
+            // 彩度^1.5 × 像素数：大面积的鲜明色块胜出，小噪点 / 淡底色权重低
+            val w = c.pow(1.5f)
+            val idx = ((h / 360f) * bins).toInt().coerceIn(0, bins - 1)
+            val hRad = Math.toRadians(h.toDouble())
+            binW[idx] += w
+            binL[idx] += w * l
+            binC[idx] += w * c
+            binCos[idx] += w * kotlin.math.cos(hRad).toFloat()
+            binSin[idx] += w * kotlin.math.sin(hRad).toFloat()
+            totalW += w
+        }
+        y += step
+    }
+    if (sampleCount == 0) return null
+
+    if (totalW <= 0f) {
+        return hexOfColor(Color(sumR / sampleCount, sumG / sampleCount, sumB / sampleCount))
+    }
+
+    // 票数最高的色相簇，连同左右邻格（约 45° 窗口）做加权平均
+    var peak = 0
+    for (i in 1 until bins) if (binW[i] > binW[peak]) peak = i
+    var w = 0f
+    var lSum = 0f
+    var cSum = 0f
+    var cosSum = 0f
+    var sinSum = 0f
+    for (offset in -1..1) {
+        val i = (peak + offset + bins) % bins
+        w += binW[i]
+        lSum += binL[i]
+        cSum += binC[i]
+        cosSum += binCos[i]
+        sinSum += binSin[i]
+    }
+    if (w <= 0f) {
+        return hexOfColor(Color(sumR / sampleCount, sumG / sampleCount, sumB / sampleCount))
+    }
+    val meanHue = Math.toDegrees(Math.atan2(sinSum.toDouble(), cosSum.toDouble()))
+        .toFloat()
+        .let { if (it < 0f) it + 360f else it }
+    val meanL = (lSum / w).coerceIn(0f, 1f)
+    val meanC = (cSum / w).coerceIn(0f, 0.25f)
+    if (meanC < 0.02f) {
+        return hexOfColor(Color(sumR / sampleCount, sumG / sampleCount, sumB / sampleCount))
+    }
+    return hexOfColor(Oklch.toColor(meanL, meanC, meanHue))
+}
+
+private fun hexOfColor(color: Color): String =
+    String.format("%06X", 0xFFFFFF and color.toArgb())
 
 /**
  * 从 bitmap 提取封面主色调与氛围色，生成 4 个丰富且深邃的高级渐变色。

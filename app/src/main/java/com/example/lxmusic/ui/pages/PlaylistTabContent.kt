@@ -324,7 +324,7 @@ fun PlaylistTabContent(
                     columns = GridCells.Fixed(3),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 180.dp),
+                    contentPadding = PaddingValues(start = LxSpacing.l, end = LxSpacing.l, top = LxSpacing.s, bottom = 180.dp),
                     horizontalArrangement = Arrangement.spacedBy(LxSpacing.s),
                     verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
                 ) {

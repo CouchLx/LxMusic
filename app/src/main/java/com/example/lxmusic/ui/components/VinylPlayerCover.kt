@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,8 +82,14 @@ fun VinylPlayerCover(
     isNextSong: Boolean = true,
     showDisc: Boolean = true,
     showPointer: Boolean = true,
-    showBase: Boolean = true
+    showBase: Boolean = true,
+    // 页内翻页共享封面端点（挂在盘芯封面上，位置/大小与圆形封面一致）
+    pagerFlightModifier: Modifier = Modifier
 ) {
+    // 展开/收起形变进度（0=收起，1=展开）：底座跟随机壳一起「长出来」，
+    // 不再在卡片还很小的时候整块白玉底板突然出现（会跟深色卡片打架、显脏）。
+    val coverFlight = LocalSharedCoverFlight.current
+    fun morphProgress(): Float = coverFlight?.nowPlayingMorphProgressState?.value ?: 1f
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center
@@ -93,7 +100,18 @@ fun VinylPlayerCover(
                 modifier = Modifier
                     .requiredWidth(cardWidth)
                     .fillMaxHeight()
-                    .aspectRatio(1.10f),
+                    .aspectRatio(1.10f)
+                    .graphicsLayer {
+                        val p = morphProgress()
+                        // 黑胶盘本体在飞行层里画（与封面同心）；底座在飞行中段就淡入，
+                        // 并且必须早早达到完全不透明（不能拖到最后几帧，否则会像「突然冒出来」）
+                        val t = ((p - .46f) / .22f).coerceIn(0f, 1f)
+                        val eased = t * t * (3f - 2f * t)
+                        alpha = eased
+                        val s = .94f + .06f * eased
+                        scaleX = s
+                        scaleY = s
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 VinylBaseCard(modifier = Modifier.fillMaxSize())
@@ -168,7 +186,8 @@ fun VinylPlayerCover(
                             .aspectRatio(1f),
                         albumPainter = targetPainter,
                         rotationAngle = rotationAngle,
-                        showDiscTexture = showDisc
+                        showDiscTexture = showDisc,
+                        flightModifier = pagerFlightModifier
                     )
                 }
             }
@@ -180,7 +199,19 @@ fun VinylPlayerCover(
                 modifier = Modifier
                     .requiredWidth(cardWidth)
                     .fillMaxHeight()
-                    .aspectRatio(1.10f),
+                    .aspectRatio(1.10f)
+                    .graphicsLayer {
+                        val p = morphProgress()
+                        // 唱臂略晚于底座落位：0.54→0.76 渐显，0.76 后完全实心，
+                        // 避免金属指针在最后半透明状态下顶部配重被浅色背景「吃掉」、
+                        // 再到动画结束才突然完整显示。
+                        val t = ((p - .54f) / .22f).coerceIn(0f, 1f)
+                        val eased = t * t * (3f - 2f * t)
+                        alpha = eased
+                        val s = .95f + .05f * eased
+                        scaleX = s
+                        scaleY = s
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 VinylTonearm(
@@ -254,7 +285,8 @@ fun VinylDisc(
     modifier: Modifier = Modifier,
     albumPainter: Painter?,
     rotationAngle: () -> Float,
-    showDiscTexture: Boolean = true
+    showDiscTexture: Boolean = true,
+    flightModifier: Modifier = Modifier
 ) {
     val coverFraction = if (showDiscTexture) 0.64f else 1.0f
     val coverFlight = LocalSharedCoverFlight.current
@@ -266,19 +298,11 @@ fun VinylDisc(
             // 用「形变进度」而不是 hidesCovers 控制显隐 —— hidesCovers 要等 spring 完全落定
             // 才 endLinked，圆盘会晚一截才出现（用户看到的就是「打开后过一秒才显示黑胶」）。
             .graphicsLayer {
-                // 形变进度 p：0=收起、1=展开。黑胶盘在最后一段「淡入 + 轻微放大」出现，
-                // 范围给足（0.84→0.98）+ smoothstep，否则是一帧蹦出黑圈（用户看到的闪烁）。
-                val p = coverFlight?.nowPlayingMorphProgressState?.value ?: 1f
-                // 区间给足（0.72→0.95，约展开动画的最后四分之一）：黑胶圈是「长出来」的，
-                // 不是最后一帧蹦出来；此时飞行封面已经接近落点，圈套在外面也不违和。
-                val t = ((p - .80f) / .17f).coerceIn(0f, 1f)
-                val eased = t * t * (3f - 2f * t)
-                alpha = eased
-                if (eased < 1f) {
-                    val s = .94f + .06f * eased
-                    scaleX = s
-                    scaleY = s
-                }
+                // 展开/收起形变期间，黑胶盘由 NowPlayingContainerMorph 的飞行层绘制
+                // （黑胶盘+盘芯封面跟飞行封面同心同轨迹）；真实盘等到落位那一刻才显示，
+                // 几何完全一致，无缝交接且不会出现「封面在盘里偏一边」。
+                val linked = coverFlight?.hidesCovers == true
+                alpha = if (linked) 0f else 1f
             }
             .shadow(
                 elevation = if (showDiscTexture) 14.dp else 8.dp,
@@ -298,97 +322,13 @@ fun VinylDisc(
             contentAlignment = Alignment.Center
         ) {
         if (showDiscTexture) {
-            // 黑胶外盘 Canvas 绘制：深邃纯黑底色 + 24 圈精密微音轨 + 柔顺扇形高光 + 防露白遮罩
+            // 黑胶外盘 Canvas：共用 drawVinylDiscTexture（飞行层也用同一套材质绘制）
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
                 val outerRadius = size.minDimension / 2f
-                val innerRadius = outerRadius * coverFraction
-
-                // 1. 底盘黑胶深邃纯黑背景
-                drawCircle(
-                    color = Color(0xFF0A0A0D),
-                    radius = outerRadius,
-                    center = center
-                )
-
-                // 2. 拟真幽微密集黑胶微音轨
-                val trackStartRadius = innerRadius + 5.dp.toPx()
-                val trackSpan = outerRadius - trackStartRadius
-                val trackCount = 24
-                for (i in 0 until trackCount) {
-                    val fraction = (i + 1).toFloat() / (trackCount + 1).toFloat()
-                    val r = trackStartRadius + trackSpan * fraction
-                    val alpha = when (i % 4) {
-                        0 -> 0.055f
-                        1 -> 0.025f
-                        2 -> 0.040f
-                        else -> 0.015f
-                    }
-                    drawCircle(
-                        color = Color.White.copy(alpha = alpha),
-                        radius = r,
-                        center = center,
-                        style = Stroke(width = 0.6.dp.toPx())
-                    )
-                }
-
-                // 3. 经典黑胶柔润主扇形高光
-                val softHighlightBrush = Brush.sweepGradient(
-                    0.00f to Color.Transparent,
-                    0.07f to Color.White.copy(alpha = 0.05f),
-                    0.14f to Color.White.copy(alpha = 0.15f),
-                    0.21f to Color.White.copy(alpha = 0.05f),
-                    0.28f to Color.Transparent,
-                    0.50f to Color.Transparent,
-                    0.57f to Color.White.copy(alpha = 0.05f),
-                    0.64f to Color.White.copy(alpha = 0.15f),
-                    0.71f to Color.White.copy(alpha = 0.05f),
-                    0.78f to Color.Transparent,
-                    1.00f to Color.Transparent,
-                    center = center
-                )
-                drawCircle(
-                    brush = softHighlightBrush,
-                    radius = outerRadius,
-                    center = center
-                )
-
-                // 4. 次级交叉微柔光区
-                val crossHighlightBrush = Brush.sweepGradient(
-                    0.32f to Color.Transparent,
-                    0.39f to Color.White.copy(alpha = 0.04f),
-                    0.46f to Color.Transparent,
-                    0.82f to Color.Transparent,
-                    0.89f to Color.White.copy(alpha = 0.04f),
-                    0.96f to Color.Transparent,
-                    center = center
-                )
-                drawCircle(
-                    brush = crossHighlightBrush,
-                    radius = outerRadius,
-                    center = center
-                )
-
-                // 5. 外边缘立体光泽凹槽与微高光外圈
-                drawCircle(
-                    color = Color(0xFF1E1E24),
-                    radius = outerRadius - 1f,
-                    center = center,
-                    style = Stroke(width = 2.0f)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.10f),
-                    radius = outerRadius - 2.0f,
-                    center = center,
-                    style = Stroke(width = 0.8f)
-                )
-
-                // 6. 盘芯垫底（只比封面大一点点，防止高光残留/接缝露白；
-                //    原来 +4dp 再叠 4dp 粗描边 → 封面外侧一圈厚黑边，观感很差）
-                drawCircle(
-                    color = Color(0xFF0A0A0D),
-                    radius = innerRadius + 1.5.dp.toPx(),
-                    center = center
+                drawVinylDiscTexture(
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    outerRadius = outerRadius,
+                    innerRadius = outerRadius * coverFraction
                 )
             }
         }
@@ -433,8 +373,116 @@ fun VinylDisc(
             modifier = Modifier
                 .fillMaxSize(coverFraction)
                 .coverFlightTarget(cornerRadius = 999.dp)
+                .then(flightModifier)
         )
     }
+}
+
+/**
+ * 黑胶唱片盘面材质（深邃黑底 + 24 圈微音轨 + 双重扇形高光 + 边缘立体光泽 + 盘芯垫底）。
+ * 真实播放器里的 VinylDisc 与展开/收起/翻页的飞行层共用这一份绘制，保证飞行中
+ * 和落位后的黑胶材质完全一致（不会出现飞行是一套材质、落位又换一套的闪跳）。
+ */
+fun DrawScope.drawVinylDiscTexture(
+    center: Offset,
+    outerRadius: Float,
+    innerRadius: Float,
+    alpha: Float = 1f,
+    shadow: Boolean = false
+) {
+    if (alpha <= 0f || outerRadius <= 1f) return
+    val a = alpha.coerceIn(0f, 1f)
+    // 0. 软阴影光晕（与真实 VinylDisc 的 14dp elevation 阴影近似，落位交接时不闪阴影）
+    if (shadow) {
+        val haloR = outerRadius * 1.14f
+        drawCircle(
+            brush = Brush.radialGradient(
+                0.0f to Color.Black.copy(alpha = .30f * a),
+                0.74f to Color.Black.copy(alpha = .24f * a),
+                0.84f to Color.Black.copy(alpha = .10f * a),
+                1.0f to Color.Transparent,
+                center = center,
+                radius = haloR
+            ),
+            radius = haloR,
+            center = center
+        )
+    }
+    // 1. 底盘黑胶深邃纯黑背景
+    drawCircle(
+        color = Color(0xFF0A0A0D).copy(alpha = a),
+        radius = outerRadius,
+        center = center
+    )
+    // 2. 拟真幽微密集黑胶微音轨
+    val trackStartRadius = innerRadius + (outerRadius - innerRadius) * 0.09f
+    val trackSpan = (outerRadius - trackStartRadius).coerceAtLeast(0f)
+    val trackCount = 24
+    val grooveWidth = (outerRadius * 0.0045f).coerceAtLeast(1f)
+    for (i in 0 until trackCount) {
+        val fraction = (i + 1).toFloat() / (trackCount + 1).toFloat()
+        val r = trackStartRadius + trackSpan * fraction
+        val ta = when (i % 4) {
+            0 -> 0.055f
+            1 -> 0.025f
+            2 -> 0.040f
+            else -> 0.015f
+        }
+        drawCircle(
+            color = Color.White.copy(alpha = ta * a),
+            radius = r,
+            center = center,
+            style = Stroke(width = grooveWidth)
+        )
+    }
+    // 3. 经典黑胶柔润主扇形高光
+    val softHighlightBrush = Brush.sweepGradient(
+        0.00f to Color.Transparent,
+        0.07f to Color.White.copy(alpha = 0.05f * a),
+        0.14f to Color.White.copy(alpha = 0.15f * a),
+        0.21f to Color.White.copy(alpha = 0.05f * a),
+        0.28f to Color.Transparent,
+        0.50f to Color.Transparent,
+        0.57f to Color.White.copy(alpha = 0.05f * a),
+        0.64f to Color.White.copy(alpha = 0.15f * a),
+        0.71f to Color.White.copy(alpha = 0.05f * a),
+        0.78f to Color.Transparent,
+        1.00f to Color.Transparent,
+        center = center
+    )
+    drawCircle(brush = softHighlightBrush, radius = outerRadius, center = center)
+    // 4. 次级交叉微柔光区
+    val crossHighlightBrush = Brush.sweepGradient(
+        0.32f to Color.Transparent,
+        0.39f to Color.White.copy(alpha = 0.04f * a),
+        0.46f to Color.Transparent,
+        0.82f to Color.Transparent,
+        0.89f to Color.White.copy(alpha = 0.04f * a),
+        0.96f to Color.Transparent,
+        center = center
+    )
+    drawCircle(brush = crossHighlightBrush, radius = outerRadius, center = center)
+    // 5. 外边缘立体光泽凹槽与微高光外圈
+    val rim1 = (outerRadius * 0.006f).coerceAtLeast(1f)
+    val rim2 = (outerRadius * 0.0025f).coerceAtLeast(0.6f)
+    drawCircle(
+        color = Color(0xFF1E1E24).copy(alpha = a),
+        radius = outerRadius - rim1 * .5f,
+        center = center,
+        style = Stroke(width = rim1)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.10f * a),
+        radius = outerRadius - rim1 * .5f - rim2,
+        center = center,
+        style = Stroke(width = rim2)
+    )
+    // 6. 盘芯垫底
+    drawCircle(
+        color = Color(0xFF0A0A0D).copy(alpha = a),
+        radius = innerRadius * 1.012f,
+        center = center
+    )
 }
 
 /**

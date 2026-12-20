@@ -5,6 +5,7 @@ import com.example.lxmusic.ui.icons.LxIcons
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,12 +38,16 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -90,6 +96,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,9 +111,12 @@ import com.example.lxmusic.fetchIpZoneBatch
 import com.example.lxmusic.RankItem
 import com.example.lxmusic.RankSongBrief
 import com.example.lxmusic.SearchPlaylistItem
+import com.example.lxmusic.data.SettingsRepository
 import com.example.lxmusic.data.search.PublicPlaylistProviders
 import com.example.lxmusic.model.SongInfo
+import com.example.lxmusic.ui.components.HapticFeedbackEffect
 import com.example.lxmusic.ui.components.SongContextMenuActions
+import com.example.lxmusic.ui.components.performHapticFeedback
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
@@ -133,8 +144,9 @@ private var discoverSubTabIndex = 0
 // 发现页统一平台（排行榜/歌单/专区共用，固定在顶部选栏左侧）
 internal var discoverPlatform by mutableStateOf("kg")
 
-// 排行榜各平台滚动位置（离开页面/进榜单详情再返回时保持）
-private val discoverRankScrollIndex = mutableMapOf<String, Int>()
+// 排行榜各平台/列数组合的滚动位置（离开页面/进榜单详情/切换列数再返回时保持）
+// key = "platform|columns"，value = (firstVisibleItemIndex, firstVisibleItemScrollOffset)
+private val discoverRankScrollState = mutableMapOf<String, Pair<Int, Int>>()
 private val discoverRankCache = mutableMapOf<String, List<RankItem>>()
 
 // 专区缓存/滚动位置
@@ -171,6 +183,9 @@ fun DiscoverPage(
     contentReady: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val settingsRepo = remember(context) { SettingsRepository.get(context) }
+    val rankColumns = settingsRepo.discoverRankColumns
     val tabs = if (showYueku) {
         listOf(
             DiscoverSubTab("排行榜", LxIcons.Leaderboard),
@@ -204,7 +219,11 @@ fun DiscoverPage(
                 }
             },
             contentHeight = topBarContentHeight,
-            modernTopBar = modernTopBar
+            modernTopBar = modernTopBar,
+            rankColumns = rankColumns,
+            onCycleRankColumns = {
+                settingsRepo.discoverRankColumns = if (rankColumns >= 3) 1 else rankColumns + 1
+            }
         )
 
         // 子页面内容 Pager：只让「当前页 + 相邻各 1 页」常驻组合。
@@ -221,7 +240,8 @@ fun DiscoverPage(
                     RankTabContent(
                         onRankClick = onRankClick,
                         listState = listState,
-                        contentReady = contentReady
+                        contentReady = contentReady,
+                        columns = rankColumns
                     )
                 }
                 1 -> {
@@ -274,7 +294,9 @@ private fun DiscoverTopTabBar(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     contentHeight: Dp,
-    modernTopBar: Boolean
+    modernTopBar: Boolean,
+    rankColumns: Int = 1,
+    onCycleRankColumns: () -> Unit = {}
 ) {
     val platforms = listOf(
         "kg" to "酷狗",
@@ -299,7 +321,7 @@ private fun DiscoverTopTabBar(
                 .fillMaxWidth()
                 .padding(top = rowTopPadding)
                 .height(42.dp)
-                .padding(start = 12.dp, end = 16.dp),
+                .padding(start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 左侧：子 tab 选栏（左对齐；可横向滚动，平台切换按钮固定在右侧不参与滚动）
@@ -389,22 +411,65 @@ private fun DiscoverTopTabBar(
                 }
             }
 
+            // 右侧：排行榜列数切换键（仅排行榜子页显示，1→2→3 循环；与首页 42dp 圆钮同尺寸）
+            if (selectedIndex == 0) {
+                val context = LocalContext.current
+                Spacer(modifier = Modifier.width(LxSpacing.s))
+                Surface(
+                    onClick = {
+                        context.performHapticFeedback(HapticFeedbackEffect.Tick)
+                        val next = if (rankColumns >= 3) 1 else rankColumns + 1
+                        onCycleRankColumns()
+                        Toast.makeText(context, "排行榜已切换为 $next 列", Toast.LENGTH_SHORT).show()
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .semantics {
+                            contentDescription = "切换排行榜列数，当前 $rankColumns 列"
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Crossfade(
+                            targetState = rankColumns,
+                            animationSpec = tween(180),
+                            label = "rank_columns_icon"
+                        ) { cols ->
+                            // 1 列 = 横分方块（ViewAgenda）；2 列 = 窗户（Window）；3 列 = 九宫格（Apps）
+                            Icon(
+                                imageVector = when (cols) {
+                                    1 -> LxIcons.ViewAgenda
+                                    2 -> LxIcons.Window
+                                    else -> LxIcons.Apps
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
             // 右侧：平台切换按钮（固定位置，不随选栏滚动；乐库页隐藏）
+            // 与首页「顺序」胶囊一致：42dp 高胶囊 + 13sp 文字，与列数圆钮齐高
             if (showPlatform) {
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(LxSpacing.s))
                 Box {
                     Surface(
                         onClick = { showMenu = true },
-                        shape = LxRadius.md,
-                        color = MaterialTheme.colorScheme.secondaryContainer
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.height(42.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = platforms.firstOrNull { it.first == discoverPlatform }?.second ?: "酷狗",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -412,7 +477,7 @@ private fun DiscoverTopTabBar(
                             Icon(
                                 LxIcons.ArrowDropDown,
                                 contentDescription = "切换平台",
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
@@ -1283,7 +1348,8 @@ private fun JingxuanTabContent(
                 else -> LazyColumn(
                     state = perPlatformState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 180.dp)
+                    // 与排行榜/歌单子页一致：顶部留 8dp，避免标题紧贴顶栏
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp)
                 ) {
                     itemsIndexed(
                         items = categories,
@@ -1689,7 +1755,8 @@ private fun PindaoTabContent(
 fun RankTabContent(
     onRankClick: (RankItem) -> Unit,
     listState: LazyListState = rememberLazyListState(),
-    contentReady: Boolean = true
+    contentReady: Boolean = true,
+    columns: Int = 1
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1699,14 +1766,17 @@ fun RankTabContent(
 
     val platform = discoverPlatform
 
-    // 每个平台独立的滚动位置（切平台/进详情再返回都保持）
-    val perPlatformState = remember(platform) {
-        LazyListState(discoverRankScrollIndex[platform] ?: 0)
+    // 每个平台 + 列数独立的滚动位置（切平台/切列数/进详情再返回都保持）
+    val scrollKey = "$platform|$columns"
+    val gridState = remember(scrollKey) {
+        val saved = discoverRankScrollState[scrollKey]
+        LazyGridState(saved?.first ?: 0, saved?.second ?: 0)
     }
-    LaunchedEffect(perPlatformState, platform) {
-        snapshotFlow { perPlatformState.firstVisibleItemIndex }.collect { idx ->
-            discoverRankScrollIndex[platform] = idx
-        }
+    LaunchedEffect(gridState, scrollKey) {
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+            .collect { (idx, offset) ->
+                discoverRankScrollState[scrollKey] = idx to offset
+            }
     }
     var rankList by remember(platform) {
         mutableStateOf(discoverRankCache[platform] ?: emptyList())
@@ -1719,7 +1789,8 @@ fun RankTabContent(
     fun preloadCovers(list: List<RankItem>) {
         // 只预热首屏那一屏的封面：整列表全量 enqueue 会把 Coil 的解码线程占满，
         // 正好和进场动画抢 CPU
-        list.take(12).forEach { rank ->
+        // 网格列数越多首屏可见卡片越多：按列数放宽预热数，仍封顶 18 避免占满 Coil 解码线程
+        list.take((columns * 6).coerceAtMost(18)).forEach { rank ->
             val url = rank.coverUrl
             if (url.isNotBlank()) {
                 imageLoader.enqueue(
@@ -1825,6 +1896,11 @@ fun RankTabContent(
         }
     }
 
+    // 网格 key 去重：个别平台源可能在不同分组返回相同 rankid，LazyVerticalGrid 下重复 key 会直接崩
+    val displayList = remember(rankList) {
+        rankList.distinctBy { "${it.platform}_${it.rankid}" }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -1859,48 +1935,69 @@ fun RankTabContent(
                     }) { Text("重试") }
                 }
             } else {
-                LazyColumn(
-                    state = perPlatformState,
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp, start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        when (columns) {
+                            1 -> 0.dp
+                            2 -> LxSpacing.m
+                            else -> LxSpacing.s
+                        }
+                    ),
                     verticalArrangement = Arrangement.spacedBy(LxSpacing.m)
                 ) {
                     items(
-                        count = rankList.size,
-                        key = { "${rankList[it].platform}_${rankList[it].rankid}" }
-                    ) { index ->
-                        val rank = rankList[index]
-                        // 网易云/QQ 的榜单列表接口不带预览歌曲，进入可视区域后补前 3 首（带缓存）
-                        var previews by remember(rank.platform, rank.rankid) {
-                            mutableStateOf(rank.songinfo)
+                        count = displayList.size,
+                        key = {
+                            val item = displayList[it]
+                            "${item.platform}_${item.rankid}"
                         }
-                        if (rank.platform != "kg" && previews.isNullOrEmpty()) {
-                            LaunchedEffect(rank.platform, rank.rankid) {
-                                val (songs, _) = runCatching {
-                                    com.example.lxmusic.data.search.PublicRankingProviders.rankSongs(
-                                        rank.platform, rank.rankid, 1, 3
-                                    )
-                                }.getOrElse { emptyList<com.example.lxmusic.model.SongInfo>() to 0 }
-                                if (songs.isNotEmpty()) {
-                                    val briefs = songs.map { RankSongBrief(name = it.title, author = it.artist) }
-                                    previews = briefs
-                                    // 写回列表与内存缓存，切换平台再回来不再重新加载
-                                    val current = rankList.toMutableList()
-                                    val idx = current.indexOfFirst {
-                                        it.platform == rank.platform && it.rankid == rank.rankid
-                                    }
-                                    if (idx >= 0) {
-                                        current[idx] = current[idx].copy(songinfo = briefs)
-                                        rankList = current
-                                        discoverRankCache[rank.platform] = current
+                    ) { index ->
+                        val rank = displayList[index]
+                        if (columns == 1) {
+                            // 1 列：网易云/QQ 的榜单列表接口不带预览歌曲，进入可视区域后补前 3 首（带缓存）
+                            var previews by remember(rank.platform, rank.rankid) {
+                                mutableStateOf(rank.songinfo)
+                            }
+                            if (rank.platform != "kg" && previews.isNullOrEmpty()) {
+                                LaunchedEffect(rank.platform, rank.rankid) {
+                                    val (songs, _) = runCatching {
+                                        com.example.lxmusic.data.search.PublicRankingProviders.rankSongs(
+                                            rank.platform, rank.rankid, 1, 3
+                                        )
+                                    }.getOrElse { emptyList<com.example.lxmusic.model.SongInfo>() to 0 }
+                                    if (songs.isNotEmpty()) {
+                                        val briefs = songs.map { RankSongBrief(name = it.title, author = it.artist) }
+                                        previews = briefs
+                                        // 写回列表与内存缓存，切换平台再回来不再重新加载
+                                        val current = rankList.toMutableList()
+                                        val idx = current.indexOfFirst {
+                                            it.platform == rank.platform && it.rankid == rank.rankid
+                                        }
+                                        if (idx >= 0) {
+                                            current[idx] = current[idx].copy(songinfo = briefs)
+                                            rankList = current
+                                            discoverRankCache[rank.platform] = current
+                                        }
                                     }
                                 }
                             }
+                            RankCard(
+                                rank = if (previews.isNullOrEmpty()) rank else rank.copy(songinfo = previews),
+                                onClick = { onRankClick(rank) },
+                                columns = 1
+                            )
+                        } else {
+                            // 2/3 列：网格卡片只展示封面 + 标题，不再按 item 发预览请求（避免同屏请求放大）
+                            RankCard(
+                                rank = rank,
+                                onClick = { onRankClick(rank) },
+                                columns = columns
+                            )
                         }
-                        RankCard(
-                            rank = if (previews.isNullOrEmpty()) rank else rank.copy(songinfo = previews),
-                            onClick = { onRankClick(rank) }
-                        )
                     }
                 }
             }
@@ -1909,7 +2006,11 @@ fun RankTabContent(
 }
 
 @Composable
-fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier, columns: Int = 1) {
+    if (columns >= 2) {
+        RankGridCard(rank = rank, onClick = onClick, compact = columns >= 3, modifier = modifier)
+        return
+    }
     val rankColors = listOf(
         Color(0xFFFF4444),
         Color(0xFFFF8800),
@@ -2067,3 +2168,116 @@ fun RankCard(rank: RankItem, onClick: () -> Unit, modifier: Modifier = Modifier)
         }
     }
 }
+
+/** 2/3 列网格用的纵向榜单卡片：1:1 封面 + 底部播放量遮罩 + 固定两行标题（保证同行等高） */
+@Composable
+private fun RankGridCard(
+    rank: RankItem,
+    onClick: () -> Unit,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = LxRadius.md,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+            ) {
+                val imgUrl = rank.coverUrl
+                if (imgUrl.isNotBlank()) {
+                    val painter = rememberAsyncImagePainter(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(imgUrl)
+                            .memoryCacheKey(imgUrl)
+                            .crossfade(150)
+                            .build()
+                    )
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LxIcons.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // 底部播放量遮罩
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.6f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = formatPlayTimes(rank.play_times),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = LxIcons.PlayArrow,
+                            contentDescription = "播放",
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            // 标题固定单行：避免短榜名下方留空行；长榜名省略号，同行卡片天然等高
+            Text(
+                text = rank.rankname ?: "排行榜",
+                style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
+                else MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(
+                    horizontal = if (compact) LxSpacing.s + LxSpacing.xxs else LxSpacing.m,
+                    vertical = LxSpacing.s + LxSpacing.xxs
+                )
+            )
+        }
+    }
+}
+

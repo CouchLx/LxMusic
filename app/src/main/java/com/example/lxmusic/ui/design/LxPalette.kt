@@ -134,7 +134,8 @@ object Oklch {
  *
  *   2. 按键  primary / primaryContainer / accentSoft
  *            只由种子色的「色相 + 受控彩度」推导，整站唯一彩色。
- *            彩度上限压到 0.12，避免霓虹色；明度固定，换色不破坏对比度与层级。
+ *            彩度上限压到 0.16：既保留封面提取色的辨识度，又不会变成霓虹色；
+ *            明度固定，换色不破坏对比度与层级。
  *
  *   3. 图标/文字  onSurface / onSurfaceVariant / outline*
  *            固定中性灰阶。secondary / tertiary 也**不再偏移色相**（旧实现把 tertiary
@@ -189,7 +190,7 @@ object LxPalette {
         return h to c.coerceIn(0f, MAX_ACCENT_CHROMA)
     }
 
-    private const val MAX_ACCENT_CHROMA = 0.12f
+    private const val MAX_ACCENT_CHROMA = 0.16f
 
     fun scheme(seedHex: String, dark: Boolean): ColorScheme {
         val (lightness, chroma, hue) = Oklch.fromHex(seedHex)
@@ -202,19 +203,18 @@ object LxPalette {
         dark: Boolean,
         seedLightness: Float = 0.52f,
     ): ColorScheme {
-        // 彩度上限 0.12：足够辨认色相（蓝/绿/红），又不会变成荧光色。
+        // 彩度上限 0.16：足够辨认色相（蓝/绿/红）并跟上专辑封面的鲜明度，又不会变成荧光色。
         // 低彩度种子（接近灰）不再强行补色，保持中性。
         val chroma = rawChroma.coerceIn(0f, MAX_ACCENT_CHROMA)
         val h = hue
 
-        // 亮度滑杆只温和影响主色明度，并夹在可读区间内；
-        // 它**不再**影响背景明度/彩度（背景永远是固定中性表）。
-        val lightnessDelta = (seedLightness - 0.52f).coerceIn(-0.20f, 0.20f)
-
+        // 主色明度跟随种子的明度（同样夹在可读区间内）：
+        // 明亮种子（如封面的明黄 / 亮橙）在浅色下要拉高明度，否则 OKLCH 的 L=0.5
+        // 会把黄橙色压成棕色 / 土色；深色种子则保持沉稳。
         val primaryLightness = if (dark) {
-            (0.75f + lightnessDelta * 0.20f).coerceIn(0.68f, 0.82f)
+            (0.75f + (seedLightness - 0.52f) * 0.25f).coerceIn(0.68f, 0.86f)
         } else {
-            (0.50f + lightnessDelta * 0.18f).coerceIn(0.43f, 0.57f)
+            (0.34f + seedLightness * 0.34f).coerceIn(0.44f, 0.64f)
         }
         val primaryColor = Oklch.toColor(primaryLightness, chroma, h)
         // 按实际对比度选前景色，保证按钮文字始终可读

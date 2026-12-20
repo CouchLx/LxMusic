@@ -27,7 +27,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -145,31 +146,56 @@ fun WaveformSlider(
             onValueChangeStarted,
             onValueChangeCanceled
         ) {
-            detectDragGestures(
-                onDragStart = { offset ->
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                var started = false
+                var cancelled = false
+                fun begin(x: Float) {
+                    started = true
                     isDragging = true
-                    val width = size.width.toFloat()
-                    if (width > 0f) {
-                        val startValue = (offset.x / width).coerceIn(0f, 1f)
-                        onValueChangeStarted(startValue)
+                    val value = (x.coerceIn(0f, width) / width).coerceIn(0f, 1f)
+                    onValueChangeStarted(value)
+                    onValueChange(value)
+                }
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            if (started) cancelled = true
+                            break
+                        }
+                        if (!change.pressed) {
+                            if (!started) begin(down.position.x)
+                            break
+                        }
+                        if (!started) {
+                            val dx = abs(change.position.x - down.position.x)
+                            val dy = abs(change.position.y - down.position.y)
+                            val slop = viewConfiguration.touchSlop
+                            if (dx > slop || dy > slop) {
+                                if (dx >= dy * 1.1f) {
+                                    begin(change.position.x)
+                                    change.consume()
+                                } else {
+                                    // 纵向手势放行给播放页下拉收起
+                                    break
+                                }
+                            }
+                        } else {
+                            change.consume()
+                            val newValue = (change.position.x.coerceIn(0f, width) / width)
+                            onValueChange(newValue)
+                        }
                     }
-                },
-                onDragEnd = {
-                    isDragging = false
-                    onValueChangeFinished()
-                },
-                onDragCancel = {
-                    isDragging = false
-                    onValueChangeCanceled()
-                },
-                onDrag = { change, _ ->
-                    val width = size.width.toFloat()
-                    if (width > 0f) {
-                        val newValue = (change.position.x / width).coerceIn(0f, 1f)
-                        onValueChange(newValue)
+                } finally {
+                    if (started) {
+                        isDragging = false
+                        if (cancelled) onValueChangeCanceled() else onValueChangeFinished()
                     }
                 }
-            )
+            }
         }
     } else {
         Modifier

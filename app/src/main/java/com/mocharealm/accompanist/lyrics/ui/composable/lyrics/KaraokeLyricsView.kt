@@ -513,6 +513,9 @@ fun KaraokeLyricsView(
         Box(modifier = modifier.clipToBounds()) {
             LazyColumn(
                     state = listState,
+                    // 关闭默认过度滚动光效：歌词置顶后继续下拉的剩余位移交给
+                    // 播放页「下拉收起」手势，避免光效先把位移吃掉 / 与收起争斗。
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {

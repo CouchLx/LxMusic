@@ -37,10 +37,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.example.lxmusic.ui.gestures.PlayerCollapseGesture
+import com.example.lxmusic.ui.gestures.PlayerCollapseNestedScrollConnection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -732,6 +735,8 @@ fun AppScaffold(
     var themeRevealFallbackColor by remember { mutableStateOf<Color?>(null) }
     val currentBgColor = MaterialTheme.colorScheme.background
     var showPlayerPage by rememberSaveable { mutableStateOf(false) }
+    // 播放器侧页（私人漫游 / 歌曲详情）是否打开：打开期间禁用整页下拉收起，避免手势冲突
+    var playerSidePageActive by remember { mutableStateOf(false) }
     // ===== 展开/收起：沿用 NeriPlayer 的「共享封面飞行 + 容器形变」=====
     // 整页作为一张卡片从播放条矩形缩放到全屏（progress 0..1）；
     // 手指拖动时直接拥有 progress，松手交给 spring/250ms。
@@ -3309,8 +3314,13 @@ fun AppScaffold(
     val miniBarTopY = (screenHeightPx - miniPlayerBottomPaddingPx - miniBarHeightPx).coerceAtLeast(0f)
     // 展开/收起手势速度判定（快速滑动提前判定）
     val revealVelocityTracker = remember { VelocityTracker() }
-    var miniBarDragAccumulated by remember { mutableFloatStateOf(0f) }
-    var playerDragAccumulated by remember { mutableFloatStateOf(0f) }
+    // 纯数值容器：拖动中每帧读取但不触发重组（之前用 mutableFloatStateOf 会整页重组导致跟手卡顿）
+    val miniBarDragAccumulated = remember { floatArrayOf(0f) }
+    // 整页下拉收起手势：指针路径 + 歌词置顶后的嵌套滚动路径共用（见 PlayerCollapseGesture）
+    val playerCollapseGesture = remember { PlayerCollapseGesture() }
+    val playerCollapseNestedScroll = remember {
+        PlayerCollapseNestedScrollConnection(playerCollapseGesture)
+    }
 
 
     // 迷你播放条（带滑入动画 + 上滑手势跟随展开）
@@ -3392,16 +3402,16 @@ fun AppScaffold(
         ?: with(density) { (configuration.screenHeightDp.dp * 0.5f).toPx() }).coerceAtLeast(1f)
     // 抓取瞬间的 morph 进度：中途反向/二次抓取不会被重置成 0
     val revealDragStart: () -> Unit = {
-        miniBarDragAccumulated = 0f
+        miniBarDragAccumulated[0] = 0f
         revealVelocityTracker.resetTracking()
         // 手指直接拥有 morph 进度：从当前进度续接
         playerMorph.beginDrag()
     }
     val revealDrag: (Float) -> Unit = { delta ->
-        miniBarDragAccumulated += delta
+        miniBarDragAccumulated[0] += delta
         revealVelocityTracker.addPosition(
             SystemClock.uptimeMillis(),
-            Offset(0f, miniBarDragAccumulated)
+            Offset(0f, miniBarDragAccumulated[0])
         )
         playerMorph.drag(-delta / openDragDistancePx)
     }
@@ -3414,6 +3424,36 @@ fun AppScaffold(
     }
     val revealDragCancel: () -> Unit = {
         playerMorph.finishDrag(open = false)
+    }
+    // 整页下拉收起：两个输入路径（指针/嵌套滚动）都走这一套回调，避免各自算进度
+    playerCollapseGesture.canStart = {
+        // 漫游/歌曲详情侧页打开时不允许收起整页（先把侧页收回）
+        !playerSidePageActive
+    }
+    playerCollapseGesture.onStart = {
+        playerMorph.beginDrag()
+    }
+    playerCollapseGesture.onDrag = { deltaY ->
+        // 手指往下 = 卡片缩小（1:1 跟手）
+        playerMorph.drag(-deltaY / openDragDistancePx)
+    }
+    playerCollapseGesture.onEnd = { velocityY ->
+        // 速度用 dp/s，屏幕密度不同手感一致
+        val velocityDp = velocityY / density.density
+        val progress = playerMorph.value
+        // 与 CurrentMusicX PlayerSheetDragController.end 对齐：
+        //  · 甩手 |v| > 600dp/s：向上甩=保持展开，向下甩=收起；
+        //  · 否则进度 > 82%（下拉不到 18%）保持展开，<= 82% 收起。
+        val shouldCollapse = if (kotlin.math.abs(velocityDp) > 600f) {
+            velocityDp > 0f
+        } else {
+            progress <= 0.82f
+        }
+        if (shouldCollapse) scope.launch { collapsePlayer() }
+        playerMorph.finishDrag(open = !shouldCollapse)
+    }
+    playerCollapseGesture.onCancel = {
+        playerMorph.finishDrag(open = true)
     }
     // 展开/收起动画进行中（底栏/播放条必须保持组合，才能跟手消失/回来，而不是动画结束才弹出）
     val revealBusy = playerMorph.mounted
@@ -3508,6 +3548,20 @@ fun AppScaffold(
         // zIndex 把播放页抬到悬浮底栏之上（对应参考项目里 dock 在 overlay 下面）：
         // 否则底栏的液态玻璃会去采样“正在长大的卡片”，拖动时底部糊成一条，很难看。
         Box(Modifier.fillMaxSize().zIndex(2f)) {
+        // 与 PlayerStage 相同的封面形态解析：主题包可覆盖用户开关
+        val morphCoverStyle = com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle
+        val morphRoundAlbum = when (morphCoverStyle) {
+            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
+            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
+            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
+            else -> playerRoundAlbum
+        }
+        val morphVinylStyle = when (morphCoverStyle) {
+            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
+            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
+            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
+            else -> playerVinylStyle && playerRoundAlbum
+        }
         NowPlayingContainerMorph(
             morph = playerMorph,
             flight = morphFlight,
@@ -3520,46 +3574,86 @@ fun AppScaffold(
             useEntryColor = !capsuleMorphEntry,
             linearCover = capsuleMorphEntry,
             // 圆形 / 黑胶 / 唱片机页面：整页是一张大圆盘，卡片还小时被裁成残缺圆弧很难看 → 延后显影
-            contentFadeStart = if (playerRoundAlbum) .5f else null
+            contentFadeStart = if (playerRoundAlbum) .5f else null,
+            // 黑胶样式：展开/收起时黑胶盘直接跟着飞行封面一起飞，落点无缝交给真实唱盘
+            vinylDiscRing = morphRoundAlbum && morphVinylStyle,
+            // 飞行封面/黑胶盘同步播放器的旋转角度，落位时不会跳角度闪一下
+            artworkRotation = { if (morphRoundAlbum) rotationAngle.value else 0f }
         ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // 歌词等纵向滚动列表：列表到顶后继续下拉的剩余位移交给收起手势
+                .nestedScroll(playerCollapseNestedScroll)
                 // 整页下拉收起（纵向；横向翻页在卡片区，歌词滚动优先、滚动到顶后下拉才收起）
+                // 自定义方向锁定：必须纵向明显占优才接管，横向/斜向优先让给 Pager 与侧页
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            playerDragAccumulated = 0f
-                            revealVelocityTracker.resetTracking()
-                            playerMorph.beginDrag()
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            change.consume()
-                            playerDragAccumulated += dragAmount
-                            revealVelocityTracker.addPosition(change.uptimeMillis, change.position)
-                            // 手指往下 = 卡片缩小；不松手也能看到整页形变（1:1 跟手）
-                            playerMorph.drag(-dragAmount / openDragDistancePx)
-                        },
-                        onDragEnd = {
-                            val velocityDp =
-                                revealVelocityTracker.calculateVelocity().y / density.density
-                            // 与 CurrentMusicX PlayerSheetDragController.end 对齐：
-                            //  · 甩手 |v| > 600dp/s：向上甩=保持展开，向下甩=收起；
-                            //  · 否则进度 > 82%（下拉不到 18%）保持展开，<= 82% 收起。
-                            val progress = playerMorph.value
-                            val shouldCollapse = if (kotlin.math.abs(velocityDp) > 600f) {
-                                velocityDp > 0f
-                            } else {
-                                progress <= 0.82f
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                        playerCollapseGesture.resetVelocity(
+                            down.position.x, down.position.y, down.uptimeMillis
+                        )
+                        // 可滚动子节点认领后会消费位移（change.isConsumed），此时不再抢麦；
+                        // 点击态子节点只消费 down，纵向拉动仍可从卡片/按钮上起手收起（与原手势一致）
+                        var decided = false
+                        var startedHere = false
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var finished = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                playerCollapseGesture.addVelocitySample(
+                                    change.position.x, change.position.y, change.uptimeMillis
+                                )
+                                if (!change.pressed) {
+                                    if (playerCollapseGesture.active) {
+                                        playerCollapseGesture.end()
+                                        finished = true
+                                    }
+                                    break
+                                }
+                                if (startedHere) {
+                                    val dy = change.positionChangeIgnoreConsumed().y
+                                    playerCollapseGesture.drag(dy)
+                                    change.consume()
+                                    continue
+                                }
+                                // 嵌套滚动路径已接管（歌词置顶下拉）：指针只负责跟踪速度与结束
+                                if (playerCollapseGesture.active) continue
+                                if (decided) continue
+                                totalDx = change.position.x - down.position.x
+                                totalDy = change.position.y - down.position.y
+                                val absX = kotlin.math.abs(totalDx)
+                                val absY = kotlin.math.abs(totalDy)
+                                if (change.isConsumed) {
+                                    decided = true
+                                    continue
+                                }
+                                if (absX > slop || absY > slop) {
+                                    val verticalDominant = absY >= absX * 1.15f
+                                    if (verticalDominant && totalDy > 0f &&
+                                        playerCollapseGesture.canStart()
+                                    ) {
+                                        startedHere = true
+                                        playerCollapseGesture.start()
+                                        // 从按下点算起，手指与卡片 1:1 跟手
+                                        playerCollapseGesture.drag(totalDy)
+                                        change.consume()
+                                    } else {
+                                        // 横向/斜向/向上：完全放行，不抢 Pager 与侧页的滑动
+                                        decided = true
+                                    }
+                                }
                             }
-                            if (shouldCollapse) scope.launch { collapsePlayer() }
-                            playerMorph.finishDrag(open = !shouldCollapse)
-                        },
-                        onDragCancel = {
-                            // 没到阈值：交给 morph 用 spring 弹回全屏
-                            playerMorph.finishDrag(open = true)
+                        } finally {
+                            if (!finished && playerCollapseGesture.active) {
+                                playerCollapseGesture.cancel()
+                            }
                         }
-                    )
+                    }
                 }
         ) {
                     // ===== 播放器单页面（顶栏/进度/控制固定，中间卡片翻页） =====
@@ -3573,6 +3667,7 @@ fun AppScaffold(
                         roamingController = if (mineAccountPlatform == ACCOUNT_PLATFORM_NETEASE) roamingController else null,
                         roamingLoggedIn = neteaseLoggedIn,
                         onRoamingLogin = { showNeteaseLoginPage = true },
+                        onSidePageActiveChange = { playerSidePageActive = it },
                         onPlayPause = { playerViewModel.playPause() },
                         onNext = { playNext() },
                         onPrevious = { playPrevious() },

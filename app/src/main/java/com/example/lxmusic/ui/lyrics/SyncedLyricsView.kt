@@ -292,7 +292,9 @@ fun SyncedLyricsView(
     playbackSessionKey: String? = null,
     stableEmbeddedViewport: Boolean = false,
     // 点击歌词行回调（NeriPlayer 嵌入式预览同款：点击行 = 跳转）；null = 行不可点
-    onLyricClick: ((LyricEntry) -> Unit)? = null
+    onLyricClick: ((LyricEntry) -> Unit)? = null,
+    // 是否允许用户手动滚动（封面卡预览条关闭：纵向手势直接交给播放页下拉收起）
+    userScrollEnabled: Boolean = true
 ) {
     val lyricScrollSessionKey = remember(playbackSessionKey, lyrics) {
         resolveLyricScrollSessionKey(playbackSessionKey, lyrics)
@@ -384,6 +386,7 @@ fun SyncedLyricsView(
 
         LazyColumn(
             state = listState,
+            userScrollEnabled = userScrollEnabled,
             contentPadding = PaddingValues(top = centerPad, bottom = centerPad),
             // 行对齐跟随 textAlign：居左/居右时整行（含视觉特效）靠视口边缘，
             // 与行内 Text 对齐一致，保证歌词卡/预览条对齐真正生效

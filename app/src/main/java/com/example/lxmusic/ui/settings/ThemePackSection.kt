@@ -45,6 +45,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +69,6 @@ import com.example.lxmusic.ui.design.LxCoverStyle
 import com.example.lxmusic.ui.design.LxTagStyle
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.ui.design.LxThemePacks
-import com.example.lxmusic.ui.design.PackMaterial
 import com.example.lxmusic.ui.design.ThemePack
 import com.example.lxmusic.ui.design.ThemePackException
 import com.example.lxmusic.ui.design.ThemePackJson
@@ -85,7 +85,11 @@ import com.example.lxmusic.ui.theme.LxSpacing
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThemePackSection(modifier: Modifier = Modifier) {
+internal fun ThemePackSection(
+    modifier: Modifier = Modifier,
+    openStudioRequest: Int = 0,
+    openStudioGroupIndex: Int = 0,
+) {
     val context = LocalContext.current
     val repo = remember { SettingsRepository.get(context) }
 
@@ -98,6 +102,15 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
     var studioOpen by remember { mutableStateOf(false) }
     // 从哪一行打开创作器：null = 新建（用当前生效的包做起点）
     var studioInitial by remember { mutableStateOf<ThemePack?>(null) }
+    var studioInitialGroup by remember { mutableStateOf(0) }
+
+    LaunchedEffect(openStudioRequest) {
+        if (openStudioRequest > 0) {
+            studioInitial = null
+            studioInitialGroup = openStudioGroupIndex
+            studioOpen = true
+        }
+    }
     // 当前打开"更多操作"抽屉的包（一次只处理一个）
     var menuPack by remember { mutableStateOf<ThemePack?>(null) }
     var deleteTarget by remember { mutableStateOf<ThemePack?>(null) }
@@ -122,6 +135,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
         LxThemePacks.all().forEach { pack ->
             ThemePackRow(
                 pack = pack,
+                isBuiltIn = true,
                 selected = activeId == pack.id,
                 onClick = {
                     // 选包 = 整套一起换：包含默认的「晨雾蓝」也写实 id，
@@ -135,6 +149,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
         userPacks.forEach { pack ->
             ThemePackRow(
                 pack = pack,
+                isBuiltIn = false,
                 selected = activeId == pack.id,
                 onClick = {
                     applyPack(context, repo, pack)
@@ -154,19 +169,12 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
 
         ActionRow(
             icon = LxIcons.Add,
-            title = "新建主题包（工坊）",
-            subtitle = "调颜色、卡片/外壳材质、封面与标签形态",
+            title = "打开主题工坊",
+            subtitle = "材质 / 组件 / 配色自由搭配，实时预览",
         ) {
             studioInitial = null
+            studioInitialGroup = 0
             studioOpen = true
-        }
-        ActionRow(
-            icon = LxIcons.Create,
-            title = "用 JSON 编辑主题包",
-            subtitle = "写一段 theme.json，保存即生效",
-        ) {
-            editorText = ThemePackJson.template()
-            editorError = null
         }
         ActionRow(
             icon = LxIcons.FileUpload,
@@ -202,6 +210,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
                     initial = studioInitial ?: remember(activeId, ThemePackStore.revision) {
                         activeId?.let { id -> ThemePackStore.find(context, id) }
                     },
+                    initialGroup = studioInitialGroup,
                     onSaved = { pack ->
                         applyPack(context, repo, pack)
                         studioOpen = false
@@ -330,6 +339,7 @@ internal fun ThemePackSection(modifier: Modifier = Modifier) {
 @Composable
 private fun ThemePackRow(
     pack: ThemePack,
+    isBuiltIn: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onMenu: () -> Unit,
@@ -361,12 +371,12 @@ private fun ThemePackRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            // 不点菜单也能看出这个包会改什么：皮肤 / 材质 / 圆角（+组件）
+            // 不点菜单也能看出这个包会改什么：来源 / 材质（+外壳、组件）
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                packMetaChips(pack).forEach { chip ->
+                packMetaChips(pack, isBuiltIn = isBuiltIn).forEach { chip ->
                     Text(
                         text = chip,
                         style = LxTheme.type.label,
@@ -408,20 +418,20 @@ private fun ThemePackRow(
     }
 }
 
-/** 主题包行里的参数小标签：皮肤 / 材质 / 圆角（非默认时补封面、标签）。 */
-private fun packMetaChips(pack: ThemePack): List<String> {
+/** 主题包行里的参数小标签：来源 / 材质（非默认时补外壳、封面、标签）。圆角已不在工坊里编辑，不再展示。 */
+private fun packMetaChips(pack: ThemePack, isBuiltIn: Boolean): List<String> {
     val chips = mutableListOf<String>()
-    chips += when (pack.skin) {
-        com.example.lxmusic.ui.design.PackSkin.Modern -> "现代化"
-        com.example.lxmusic.ui.design.PackSkin.Native -> "原生"
-        com.example.lxmusic.ui.design.PackSkin.Follow -> "跟随当前皮肤"
+    if (!isBuiltIn) chips += "自定义"
+    // 皮肤不再随主题包切换（工坊里固定 Follow），不再给每个包都挂一条"跟随当前皮肤"
+    when (pack.skin) {
+        com.example.lxmusic.ui.design.PackSkin.Modern -> chips += "现代化"
+        com.example.lxmusic.ui.design.PackSkin.Native -> chips += "原生"
+        com.example.lxmusic.ui.design.PackSkin.Follow -> Unit
     }
-    chips += when (pack.material) {
-        PackMaterial.Glass -> "玻璃"
-        PackMaterial.Paper -> "纸面"
-        PackMaterial.Flat -> "纯平"
+    chips += pack.material.label
+    pack.chromeMaterial?.let { chrome ->
+        if (chrome != pack.material) chips += "外壳 ${chrome.label}"
     }
-    chips += "圆角 ${"%.2f".format(pack.cornerScale)}×"
     when (pack.coverStyle) {
         LxCoverStyle.Circle -> chips += "圆形封面"
         LxCoverStyle.Vinyl -> chips += "黑胶封面"
@@ -523,7 +533,7 @@ private fun PackActionsSheet(
             ActionRow(
                 icon = LxIcons.Create,
                 title = if (isBuiltIn) "在创作器里另存一份" else "编辑主题包",
-                subtitle = if (isBuiltIn) "内置包不会改，保存后成为你自己的包" else "调颜色、圆角、材质与组件形态",
+                subtitle = if (isBuiltIn) "内置包不会改，保存后成为你自己的包" else "调颜色、材质与组件形态",
                 onClick = onEditStudio,
             )
             ActionRow(
@@ -551,13 +561,8 @@ private fun PackActionsSheet(
     }
 }
 
-/** 参数摘要：圆角 1.25× · 纸面 · 圆形封面 · 胶囊标签 */
+/** 参数摘要：自定义 · 卡片 纸面 · 圆形封面 · 胶囊标签 */
 private fun packMetaLine(pack: ThemePack): String {
-    val material = when (pack.material) {
-        PackMaterial.Glass -> "玻璃"
-        PackMaterial.Paper -> "纸面"
-        PackMaterial.Flat -> "纯平"
-    }
     val cover = when (pack.coverStyle) {
         LxCoverStyle.Default -> "默认封面"
         LxCoverStyle.Rounded -> "圆角封面"
@@ -570,12 +575,21 @@ private fun packMetaLine(pack: ThemePack): String {
         LxTagStyle.Pill -> "胶囊标签"
         LxTagStyle.Badge -> "角标标签"
     }
-    val skin = when (pack.skin) {
-        com.example.lxmusic.ui.design.PackSkin.Modern -> " · 现代化皮肤"
-        com.example.lxmusic.ui.design.PackSkin.Native -> " · 原生皮肤"
-        com.example.lxmusic.ui.design.PackSkin.Follow -> ""
+    val builtIn = LxThemePacks.all().any { it.id == pack.id }
+    val parts = mutableListOf<String>()
+    if (!builtIn) parts += "自定义"
+    parts += "卡片 ${pack.material.label}"
+    pack.chromeMaterial?.let { chrome ->
+        if (chrome != pack.material) parts += "外壳 ${chrome.label}"
     }
-    return "圆角 ${"%.2f".format(pack.cornerScale)}× · $material · $cover · $tag$skin"
+    parts += cover
+    parts += tag
+    when (pack.skin) {
+        com.example.lxmusic.ui.design.PackSkin.Modern -> parts += "现代化皮肤"
+        com.example.lxmusic.ui.design.PackSkin.Native -> parts += "原生皮肤"
+        com.example.lxmusic.ui.design.PackSkin.Follow -> Unit
+    }
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -583,7 +597,12 @@ private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
     val colors = LxTheme.colors
     val bg = LxThemePacks.thumbnailBackground(pack, colors.isDark)
     val accent = LxThemePacks.accentOf(pack)
-    val shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp)
+    // 缩略图也体现圆角系数，圆润/方正一眼可辨
+    val shape = RoundedCornerShape((10f * pack.cornerScale).coerceIn(4f, 14f).dp)
+    val dotShape = when (pack.coverStyle) {
+        LxCoverStyle.Circle, LxCoverStyle.Vinyl -> CircleShape
+        else -> LxRadius.xs
+    }
 
     Box(
         modifier = Modifier
@@ -600,7 +619,7 @@ private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
         Box(
             Modifier
                 .size(7.dp)
-                .clip(LxRadius.xs)
+                .clip(dotShape)
                 .background(accent),
         )
     }
@@ -763,7 +782,8 @@ private fun applyPack(
     // 启用包后材质恢复「跟随主题包」：清掉之前的手动覆盖，由包的卡片/外壳材质决定。
     repo.uiMaterial = ""
     repo.chromeMaterial = ""
-    applyPackSkin(context, repo, pack)
+    // 不再改动皮肤（原生 / 现代化）：主题包只影响配色、材质、圆角与组件形态，
+    // 用户当前选的是原生就保持原生，是现代化就保持现代化。
 }
 
 /**
@@ -823,6 +843,5 @@ internal fun duplicatePackWithSeed(
     ThemePackStore.save(context, copy)
     repo.themePackId = copy.id
     repo.dynamicColor = false
-    applyPackSkin(context, repo, copy)
     return copy
 }

@@ -18,7 +18,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,12 +161,13 @@ fun MiniPlayerBar(
     val progressState by progress.collectAsState()
     val currentPosition = progressState.positionMs
     val totalDuration = progressState.durationMs
-    var dragAccumulated by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     // 横滑跟手位移（歌名信息跟手平移；0 = 归位）
     val dragOffset = remember { Animatable(0f) }
     // 切换触发距离（跟手位移超过该值，松手即切换）
     val switchThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    // 速度阈值统一用 dp/s，避免不同屏幕密度下手感飘/太灵敏
+    val switchVelocityThresholdPx = with(LocalDensity.current) { 600.dp.toPx() }
     // 横滑速度追踪：轻快滑动（位移小但速度快）也能触发切换
     val swipeVelocityTracker = remember { VelocityTracker() }
     // 拖动方向（-1=下一首左滑，1=上一首右滑，0=无）；derivedStateOf 只在方向变化时触发重组
@@ -370,109 +372,112 @@ fun MiniPlayerBar(
                 // 累计位移超过 touchSlop 时按 |dx| vs |dy| 锁定方向，锁定后只分发该轴，
                 // 斜向滑动的另一方向分量被丢弃
                 .pointerInput(Unit) {
-                    var lockedAxis = 0  // 0=未锁定, 1=水平, 2=垂直
-                    var pendingX = 0f
-                    var pendingY = 0f
-                    detectDragGestures(
-                        onDragStart = {
-                            lockedAxis = 0
-                            pendingX = 0f
-                            pendingY = 0f
-                        },
-                        onDragEnd = {
-                            when (lockedAxis) {
-                                1 -> {
-                                    // 水平结束：切歌判定（位移阈值或轻快速度）
-                                    val current = dragOffset.value
-                                    val velocityX = swipeVelocityTracker.calculateVelocity().x
-                                    val shouldSwitch =
-                                        abs(current) > switchThresholdPx * 0.65f || abs(velocityX) > 600f
-                                    if (shouldSwitch) {
-                                        context.performHapticFeedback(HapticFeedbackEffect.Click)
-                                        if (current < 0) {
-                                            onNext()
-                                        } else {
-                                            onPrevious()
-                                        }
-                                    }
-                                    // 切换后归位 / 未超阈值回弹：弹簧复位
-                                    scope.launch {
-                                        dragOffset.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
-                                        )
-                                    }
-                                }
-                                2 -> onVerticalDragEnd()
-                            }
-                        },
-                        onDragCancel = {
-                            when (lockedAxis) {
-                                1 -> scope.launch {
-                                    dragOffset.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        )
+                    // 从按下点就累计位移并做方向锁定：
+                    // 不再等 detectDragGestures 吃掉一层 touchSlop 才锁轴，起手更跟手；
+                    // 只有某一轴明显占优（>= 另一轴 1.15 倍）才接管，斜向不误触。
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        swipeVelocityTracker.resetTracking()
+                        swipeVelocityTracker.addPosition(down.uptimeMillis, down.position)
+                        var lockedAxis = 0  // 0=未锁定, 1=水平, 2=垂直
+                        var lastY = down.position.y
+                        var dragAccumulated = 0f
+                        var ended = false
+
+                        fun animateBack() {
+                            scope.launch {
+                                dragOffset.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
                                     )
-                                }
-                                2 -> onVerticalDragCancel()
-                            }
-                        },
-                        onDrag = { change, dragAmount ->
-                            val dx = dragAmount.x
-                            val dy = dragAmount.y
-                            if (lockedAxis == 0) {
-                                // 方向锁定：按累计位移绝对值比较
-                                pendingX += dx
-                                pendingY += dy
-                                val slop = viewConfiguration.touchSlop
-                                if (abs(pendingX) > slop || abs(pendingY) > slop) {
-                                    lockedAxis = if (abs(pendingX) > abs(pendingY)) 1 else 2
-                                    if (lockedAxis == 1) {
-                                        // 水平锁定：初始化横滑状态并补发积累位移
-                                        dragAccumulated = 0f
-                                        swipeVelocityTracker.resetTracking()
-                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                            dragOffset.stop()
-                                        }
-                                        dragAccumulated += pendingX
-                                        swipeVelocityTracker.addPosition(
-                                            SystemClock.uptimeMillis(),
-                                            Offset(dragAccumulated, 0f)
-                                        )
-                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                            dragOffset.snapTo(dragAccumulated)
-                                        }
-                                    } else {
-                                        // 垂直锁定：上拉展开
-                                        onVerticalDragStart()
-                                        onVerticalDrag(pendingY)
-                                    }
-                                    pendingX = 0f
-                                    pendingY = 0f
-                                }
-                            } else if (lockedAxis == 1) {
-                                change.consume()
-                                dragAccumulated += dx
-                                swipeVelocityTracker.addPosition(
-                                    SystemClock.uptimeMillis(),
-                                    Offset(dragAccumulated, 0f)
                                 )
-                                // 跟手：立即更新歌名位移（UNDISPATCHED，无动画延迟）
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    dragOffset.snapTo(dragAccumulated)
-                                }
-                            } else {
-                                change.consume()
-                                onVerticalDrag(dy)
                             }
                         }
-                    )
+
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                swipeVelocityTracker.addPosition(change.uptimeMillis, change.position)
+                                if (!change.pressed) {
+                                    ended = true
+                                    when (lockedAxis) {
+                                        1 -> {
+                                            // 水平结束：切歌判定（位移阈值或轻快速度）
+                                            val current = dragOffset.value
+                                            val velocityX = swipeVelocityTracker.calculateVelocity().x
+                                            val shouldSwitch =
+                                                abs(current) > switchThresholdPx * 0.65f ||
+                                                    abs(velocityX) > switchVelocityThresholdPx
+                                            if (shouldSwitch) {
+                                                context.performHapticFeedback(HapticFeedbackEffect.Click)
+                                                if (current < 0) onNext() else onPrevious()
+                                            }
+                                            animateBack()
+                                        }
+                                        2 -> onVerticalDragEnd()
+                                    }
+                                    break
+                                }
+                                if (lockedAxis == 0) {
+                                    if (change.isConsumed) break
+                                    val totalX = change.position.x - down.position.x
+                                    val totalY = change.position.y - down.position.y
+                                    lastY = change.position.y
+                                    val absX = abs(totalX)
+                                    val absY = abs(totalY)
+                                    val slop = viewConfiguration.touchSlop
+                                    if (absX <= slop && absY <= slop) continue
+                                    when {
+                                        absX >= absY * 1.15f -> {
+                                            // 水平锁定：跟手切换歌曲
+                                            lockedAxis = 1
+                                            dragAccumulated = 0f
+                                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                                dragOffset.stop()
+                                            }
+                                            dragAccumulated = totalX
+                                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                                dragOffset.snapTo(dragAccumulated)
+                                            }
+                                            change.consume()
+                                        }
+                                        absY >= absX * 1.15f -> {
+                                            // 垂直锁定：上拉展开
+                                            lockedAxis = 2
+                                            onVerticalDragStart()
+                                            onVerticalDrag(totalY)
+                                            change.consume()
+                                        }
+                                        else -> {
+                                            // 接近 45° 斜向：继续观察，不抢轴
+                                        }
+                                    }
+                                } else if (lockedAxis == 1) {
+                                    change.consume()
+                                    dragAccumulated = change.position.x - down.position.x
+                                    // 跟手：立即更新歌名位移（UNDISPATCHED，无动画延迟）
+                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                        dragOffset.snapTo(dragAccumulated)
+                                    }
+                                } else {
+                                    change.consume()
+                                    val dy = change.position.y - lastY
+                                    lastY = change.position.y
+                                    onVerticalDrag(dy)
+                                }
+                            }
+                        } finally {
+                            if (!ended) {
+                                when (lockedAxis) {
+                                    1 -> animateBack()
+                                    2 -> onVerticalDragCancel()
+                                }
+                            }
+                        }
+                    }
                 }
                 .clickable(
                     indication = null,

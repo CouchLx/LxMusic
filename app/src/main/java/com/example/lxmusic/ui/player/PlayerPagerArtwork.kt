@@ -1,5 +1,6 @@
 package com.example.lxmusic.ui.player
 
+import coil.compose.AsyncImagePainter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -275,31 +276,36 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlayerSharedTe
 @Composable
 fun PlayerPagerArtworkOverlay(
     state: PlayerPagerArtworkState,
-    coverModel: Any?,
+    painter: AsyncImagePainter,
     progress: () -> Float,
     rotationDegrees: () -> Float,
     startCorner: Dp,
     endCorner: Dp,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.enabled) return
-    val p = progress().coerceIn(0f, 1f)
-    if (p <= 0.0005f || p >= 0.9995f) return
-    val coverStart = state.coverStart ?: return
-    val coverEnd = state.coverEnd ?: return
     val density = LocalDensity.current
     val bend = with(density) { 20.dp.toPx() }
-    val coverRect = playerElementArc(coverStart, coverEnd, p, bend)
-    val cornerPx = with(density) { (startCorner.value * (1 - p) + endCorner.value * p).dp.toPx() }
-    val painter = rememberAsyncImagePainter(model = coverModel)
-    val coverPath = remember(coverRect, cornerPx) {
-        Path().apply { addRoundRect(RoundRect(coverRect, CornerRadius(cornerPx, cornerPx))) }
-    }
-
+    val startCornerPx = with(density) { startCorner.toPx() }
+    val endCornerPx = with(density) { endCorner.toPx() }
+    // ⚠️ 必须始终组合 Canvas，并把进度/端点/旋转全部放到绘制阶段读取：
+    // 否则滑动起止时真实封面已经在 graphicsLayer（绘制阶段）隐藏，而浮层要等下一帧重组
+    // 才出现/消失，中间会空一帧 → 肉眼就是「闪一下」。
     Canvas(modifier.fillMaxSize()) {
-        // 封面：按当前弧线矩形 + 插值圆角裁切；封面页旋转时保持连续旋转
-        clipPath(coverPath) {
-            rotate(rotationDegrees(), pivot = coverRect.center) {
+        if (!state.enabled) return@Canvas
+        val p = progress().coerceIn(0f, 1f)
+        if (p <= 0.0005f || p >= 0.9995f) return@Canvas
+        val coverStart = state.coverStart ?: return@Canvas
+        val coverEnd = state.coverEnd ?: return@Canvas
+        val coverRect = playerElementArc(coverStart, coverEnd, p, bend)
+        val cornerPx = startCornerPx * (1f - p) + endCornerPx * p
+        val coverPath = Path().apply {
+            addRoundRect(RoundRect(coverRect, CornerRadius(cornerPx, cornerPx)))
+        }
+        val rot = rotationDegrees()
+        rotate(rot, pivot = coverRect.center) {
+            // 封面：按当前弧线矩形 + 插值圆角裁切；封面页旋转时保持连续旋转
+            // （黑胶样式页内翻页也只飞圆形封面，不把黑胶大圆盘带到歌词页小封面上）
+            clipPath(coverPath) {
                 translate(left = coverRect.left, top = coverRect.top) {
                     with(painter) {
                         draw(
