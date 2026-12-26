@@ -281,6 +281,7 @@ data class NeteaseLoginStatusData(
 data class NeteaseUserPlaylistResponse(
     val code: Int = 0,
     val more: Boolean = false,
+    val message: String? = null,
     val playlist: List<NeteasePlaylist>? = null
 )
 
@@ -305,6 +306,55 @@ data class NeteasePlaylistTracksResponse(
     val code: Int = 0,
     val songs: List<NeteaseSong>? = null
 )
+
+/** /like 响应（喜欢/取消喜欢音乐；成功 code=200，部分版本回 status=200） */
+data class NeteaseLikeResponse(
+    val code: Int = 0,
+    val status: Int = 0,
+    val message: String? = null,
+    val msg: String? = null
+) {
+    val ok: Boolean
+        get() = code == 200 || status == 200
+    val reason: String?
+        get() = message?.takeIf { it.isNotBlank() } ?: msg?.takeIf { it.isNotBlank() }
+}
+
+/** /likelist 响应：已喜欢音乐 id 数组 */
+data class NeteaseLikelistResponse(
+    val code: Int = 0,
+    val ids: List<Long>? = null,
+    val message: String? = null,
+    val msg: String? = null
+)
+
+/** /playlist/tracks 响应（添加/删除歌单歌曲；常见形态 status=200 + body） */
+data class NeteasePlaylistTracksEditResponse(
+    val code: Int = 0,
+    val status: Int = 0,
+    val message: String? = null,
+    val msg: String? = null,
+    val body: com.google.gson.JsonElement? = null
+) {
+    val ok: Boolean
+        get() = code == 200 || status == 200
+    val reason: String?
+        get() = message?.takeIf { it.isNotBlank() } ?: msg?.takeIf { it.isNotBlank() }
+}
+
+/** /playlist/create 响应 */
+data class NeteasePlaylistCreateResponse(
+    val code: Int = 0,
+    val id: Long = 0,
+    val playlist: NeteasePlaylist? = null,
+    val message: String? = null,
+    val msg: String? = null
+) {
+    val playlistId: Long
+        get() = playlist?.id?.takeIf { it > 0L } ?: id
+    val reason: String?
+        get() = message?.takeIf { it.isNotBlank() } ?: msg?.takeIf { it.isNotBlank() }
+}
 
 // ==================== Retrofit 接口 ====================
 // 单曲搜索/取流/歌词 + 登录/账号；歌单与推荐按后续轮次接入
@@ -457,6 +507,54 @@ interface NeteaseService {
         @Query("offset") offset: Int,
         @Query("timestamp") timestamp: Long
     ): NeteasePlaylistTracksResponse
+
+    // ========== 喜欢 / 官方歌单写入 ==========
+
+    /** 喜欢 / 取消喜欢一首歌（需登录；like=false 取消） */
+    @GET("like")
+    suspend fun like(
+        @Query("id") id: Long,
+        @Query("like") like: Boolean,
+        @Query("timestamp") timestamp: Long
+    ): NeteaseLikeResponse
+
+    /** 已喜欢音乐 id 列表（需登录） */
+    @GET("likelist")
+    suspend fun likelist(
+        @Query("uid") uid: Long,
+        @Query("timestamp") timestamp: Long
+    ): NeteaseLikelistResponse
+
+    /** 向歌单添加 / 从歌单删除歌曲（op=add/del，tracks 逗号分隔） */
+    @GET("playlist/tracks")
+    suspend fun editPlaylistTracks(
+        @Query("op") op: String,
+        @Query("pid") pid: Long,
+        @Query("tracks") tracks: String,
+        @Query("timestamp") timestamp: Long
+    ): NeteasePlaylistTracksEditResponse
+
+    /** 新建歌单 */
+    @GET("playlist/create")
+    suspend fun createPlaylist(
+        @Query("name") name: String,
+        @Query("timestamp") timestamp: Long
+    ): NeteasePlaylistCreateResponse
+
+    /** 更新歌单信息（重命名；文档：/playlist/update?id=&name=） */
+    @GET("playlist/update")
+    suspend fun updatePlaylist(
+        @Query("id") id: Long,
+        @Query("name") name: String,
+        @Query("timestamp") timestamp: Long
+    ): NeteaseBaseResponse
+
+    /** 删除歌单（可多个 id 逗号分隔） */
+    @GET("playlist/delete")
+    suspend fun deletePlaylist(
+        @Query("id") id: String,
+        @Query("timestamp") timestamp: Long
+    ): NeteaseBaseResponse
 }
 
 // ==================== 单例 ====================

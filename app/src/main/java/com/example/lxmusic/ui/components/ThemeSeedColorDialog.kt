@@ -2,6 +2,12 @@
 @file:Suppress("DEPRECATION")
 
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxOutlinedButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
+import com.example.lxmusic.ui.design.lxCombinedClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -234,7 +240,7 @@ fun ThemeSeedColorDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -273,7 +279,7 @@ fun ThemeSeedColorDialog(
                     )
                 }
 
-                IconButton(
+                LxIconButton(
                     onClick = {
                         coroutineScope.launch { sheetState.hide() }
                         onDismiss()
@@ -539,7 +545,7 @@ fun ThemeSeedColorDialog(
                             )
 
                             // 粘贴剪贴板
-                            IconButton(
+                            LxIconButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     val clip = clipboard?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
@@ -567,7 +573,7 @@ fun ThemeSeedColorDialog(
                             }
 
                             // 随机骰子灵感
-                            IconButton(
+                            LxIconButton(
                                 onClick = {
                                     val randomHex = String.format("%02X%02X%02X", Random.nextInt(256), Random.nextInt(256), Random.nextInt(256))
                                     val newHsv = hexToHsv(randomHex)
@@ -657,7 +663,7 @@ fun ThemeSeedColorDialog(
                                     "深邃沉稳" to Pair(0.85f, 0.55f)
                                 )
                                 moodOptions.forEach { (label, satVal) ->
-                                    Surface(
+                                    LxPressSurface(
                                         onClick = {
                                             saturation = satVal.first
                                             value = satVal.second
@@ -697,7 +703,7 @@ fun ThemeSeedColorDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 收藏按钮
-                OutlinedButton(
+                LxOutlinedButton(
                     onClick = {
                         onAddColor(pickedHex)
                         Toast.makeText(context, "已将 #$pickedHex 加入收藏色板", Toast.LENGTH_SHORT).show()
@@ -714,7 +720,7 @@ fun ThemeSeedColorDialog(
                 }
 
                 // 应用主题主按钮 (采用真实推导出的 primary 颜色)
-                Button(
+                LxButton(
                     onClick = {
                         coroutineScope.launch { sheetState.hide() }
                         onColorSelected(pickedHex)
@@ -798,7 +804,7 @@ private fun ThemeRealtimePreviewCard(
                 }
 
                 // 复制色码按钮
-                Surface(
+                LxPressSurface(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         clipboard?.setPrimaryClip(ClipData.newPlainText("SeedColor", "#$seedHex"))
@@ -981,7 +987,7 @@ private fun PresetColorCircleItem(
         modifier = Modifier
             .width(72.dp)
             .clip(LxRadius.md)
-            .clickable(onClick = onClick)
+            .lxClickable(onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1039,7 +1045,7 @@ private fun FavoriteColorChipItem(
         shape = LxRadius.md,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = Modifier.combinedClickable(
+        modifier = Modifier.lxCombinedClickable(
             onClick = onClick,
             onLongClick = onRemove
         )
@@ -1074,7 +1080,7 @@ private fun FavoriteColorChipItem(
                 color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.width(6.dp))
-            IconButton(
+            LxIconButton(
                 onClick = onRemove,
                 modifier = Modifier.size(18.dp)
             ) {

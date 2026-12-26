@@ -116,7 +116,7 @@ internal fun SettingsPluginsContent() {
                 Column(Modifier.weight(1f)) {
                     Text("优先用插件解析播放地址", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = "开启后：酷狗/网易云的歌曲会先交给插件取流，失败自动回退内置链路",
+                        text = "默认关闭：先用服务器/内置链路取流，失败后再用插件兜底；开启后酷狗/网易云会先交给插件取流，失败自动回退内置链路",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

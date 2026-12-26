@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -93,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -479,7 +481,7 @@ fun MiniPlayerBar(
                         }
                     }
                 }
-                .clickable(
+                .lxClickable(
                     indication = null,
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 ) { onClick() }
@@ -618,7 +620,7 @@ fun MiniPlayerBar(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clickable(
+                        .lxClickable(
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         ) {
@@ -639,7 +641,7 @@ fun MiniPlayerBar(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clickable(
+                        .lxClickable(
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         ) {
@@ -707,6 +709,57 @@ internal fun com.example.lxmusic.model.SongInfo.resolveCoverModel(): Any? =
     resolveCoverModel(filePath, albumArtUri)
 
 /**
+ * 迷你播放条封面图：加载失败或长时间停在未出图状态时自动重试（最多 [maxRetries] 次）。
+ *
+ * 切歌瞬间（尤其私人漫游整队替换首曲）封面请求可能被组合波动取消；只靠一次请求失败后
+ * 不会自动重新发起，表现为播放条封面一直空白，直到切歌/换模式才恢复。这里按尝试次数
+ * 重建 ImageRequest，配合调用方底层的占位图标兜底。
+ */
+@Composable
+internal fun CoverImageWithRetry(
+    model: Any,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    maxRetries: Int = 2,
+) {
+    val context = LocalContext.current
+    var attempt by remember(model) { mutableIntStateOf(0) }
+    val request = remember(model, attempt) {
+        ImageRequest.Builder(context)
+            .data(model)
+            .crossfade(false)
+            .build()
+    }
+    val painter = rememberAsyncImagePainter(model = request)
+    val state = painter.state
+    LaunchedEffect(state, attempt, model) {
+        if (state is coil.compose.AsyncImagePainter.State.Error && attempt < maxRetries) {
+            delay(600L * (attempt + 1))
+            if (painter.state is coil.compose.AsyncImagePainter.State.Error) attempt++
+        }
+    }
+    LaunchedEffect(model, attempt) {
+        // 兜底：请求被取消/卡在 Empty/Loading 超过 3 秒也重新发起
+        delay(3000L)
+        if (attempt < maxRetries) {
+            val s = painter.state
+            if (s is coil.compose.AsyncImagePainter.State.Empty ||
+                s is coil.compose.AsyncImagePainter.State.Loading
+            ) {
+                attempt++
+            }
+        }
+    }
+    Image(
+        painter = painter,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale,
+    )
+}
+
+/**
  * 简化的专辑封面组件
  */
 @Composable
@@ -721,7 +774,6 @@ private fun AlbumCoverSimple(
         val model: Any? = remember(filePath, albumArtUri) {
             resolveCoverModel(filePath, albumArtUri)
         }
-        val painter = if (model != null) rememberAsyncImagePainter(model = model) else null
 
         Box(
             modifier = Modifier
@@ -740,9 +792,9 @@ private fun AlbumCoverSimple(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             // 上层：异步封面（仅在当前歌曲有封面模型时绘制）
-            if (painter != null) {
-                Image(
-                    painter = painter,
+            if (model != null) {
+                CoverImageWithRetry(
+                    model = model,
                     contentDescription = "专辑封面",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop

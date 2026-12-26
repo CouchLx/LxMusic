@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+   Android 12+ 备份/换机规则：壁纸媒体体积大，不进云备份；换机保留本地即可。
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="file" path="wallpapers" />
+        <exclude domain="file" path="wallpaper_applied" />
+        <exclude domain="file" path="bg_image.jpg" />
+        <exclude domain="file" path="bg_media.mp4" />
+        <exclude domain="file" path="bg_media.webm" />
+        <exclude domain="file" path="bg_media.mkv" />
+        <exclude domain="file" path="bg_media.m4v" />
+        <exclude domain="file" path="bg_media.gif" />
+        <exclude domain="file" path="bg_media.jpg" />
+        <exclude domain="file" path="bg_media.jpeg" />
+        <exclude domain="file" path="bg_media.png" />
+        <exclude domain="file" path="bg_media.webp" />
     </cloud-backup>
-    <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
-    -->
 </data-extraction-rules>

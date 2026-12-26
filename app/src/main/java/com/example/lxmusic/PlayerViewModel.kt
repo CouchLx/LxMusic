@@ -128,9 +128,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         connectController()
-        // 当前播放歌曲变化（切歌/播放完成/重新播放）时，重置排队偏移
+        // 当前播放歌曲变化（切歌/播放完成/重新播放/整队替换）时，重置排队偏移。
+        // 用 (当前路径, 当前索引) 而不是只看 currentIndex：整队替换（如漫游起播首曲）时
+        // 新旧索引可能都是 0，只看索引不会触发重置，残留的偏移会让「下一首播放」插到后面。
         viewModelScope.launch {
-            _uiState.map { it.currentIndex }
+            _uiState.map { it.currentPlayingPath to it.currentIndex }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { nextInsertOffset = 0 }
@@ -297,6 +299,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
         // ===== 声音设置状态同步（系统音量键/其他控制器改动时界面跟随） =====
         override fun onVolumeChanged(volume: Float) {
+            // 服务侧淡入淡出会临时改 player.volume；此时不要把中间音量同步到界面，
+            // 否则切歌/暂停时音量条会掉到 0 再弹回来。
+            if (PlayerService.isFadingVolume) return
             _soundState.update { it.copy(volume = volume) }
         }
 
@@ -326,6 +331,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
         val safeIndex = index.coerceIn(0, songs.lastIndex.coerceAtLeast(0))
         val firstSong = songs.getOrNull(safeIndex)
+        nextInsertOffset = 0
         _uiState.update {
             it.copy(
                 queue = songs,
@@ -386,6 +392,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (songs.isEmpty()) return
         val safeIndex = index.coerceIn(0, songs.lastIndex)
         val restoredSong = songs.getOrNull(safeIndex)
+        nextInsertOffset = 0
         _uiState.update {
             it.copy(
                 queue = songs,
@@ -408,6 +415,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         val q = _uiState.value.queue
         if (index !in q.indices) return
+        nextInsertOffset = 0
         c.seekTo(index, startPositionMs.coerceAtLeast(0L))
         c.play()
         val song = q.getOrNull(index)
@@ -449,20 +457,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return
         viewModelScope.launch {
-            crossfadeToNext {
-                // 单曲循环（REPEAT_MODE_ONE）下 seekToNext 会重播当前曲目（Media3 行为）：
-                // 临时切到顺序模式再切歌，随后恢复单曲循环
-                val prevRepeat = c.repeatMode
-                if (prevRepeat == Player.REPEAT_MODE_ONE) {
-                    c.repeatMode = Player.REPEAT_MODE_OFF
-                }
-                if (c.hasNextMediaItem()) c.seekToNext() else c.seekTo(0, 0)
-                if (prevRepeat == Player.REPEAT_MODE_ONE) {
-                    c.repeatMode = Player.REPEAT_MODE_ONE
-                }
-                c.prepare()
-                c.play()
-            }
+            // 服务侧 seekToNext 已改为忽略单曲循环、直接切下一首，
+            // 这里不再临时改 repeatMode（旧写法在交叉淡化延迟执行时会与恢复的循环模式竞态）。
+            if (c.hasNextMediaItem()) c.seekToNext() else c.seekTo(0, 0)
+            c.prepare()
+            c.play()
         }
     }
 
@@ -470,29 +469,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return
         viewModelScope.launch {
-            crossfadeToNext {
-                // 单曲循环下临时切顺序模式再切歌，随后恢复（同 playNext）
-                val prevRepeat = c.repeatMode
-                if (prevRepeat == Player.REPEAT_MODE_ONE) {
-                    c.repeatMode = Player.REPEAT_MODE_OFF
-                }
-                // 必须用 seekToPreviousMediaItem：seekToPrevious 是 Media3 的"3 秒内才切上一首，
-                // 否则重播当前曲"语义，歌播到中段时点上一首会变成从头播放
-                if (c.hasPreviousMediaItem()) c.seekToPreviousMediaItem() else c.seekTo(0, 0)
-                if (prevRepeat == Player.REPEAT_MODE_ONE) {
-                    c.repeatMode = Player.REPEAT_MODE_ONE
-                }
-                c.prepare()
-                c.play()
-            }
+            // 服务侧 seekToPreviousMediaItem 已处理到首曲回退，这里直接调用即可。
+            if (c.hasPreviousMediaItem()) c.seekToPreviousMediaItem() else c.seekTo(0, 0)
+            c.prepare()
+            c.play()
         }
-    }
-
-    // 切歌交叉淡化统一由 PlayerService 的服务侧播放器处理：
-    // UI、通知栏、锁屏、蓝牙按键走同一条淡出→切歌→淡入链路，这里只执行切歌动作，
-    // 避免 ViewModel 和 Service 两层各淡出一次。
-    private fun crossfadeToNext(block: () -> Unit) {
-        block()
     }
 
     // ==================== 声音设置 ====================

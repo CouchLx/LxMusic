@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxPressSurface
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -109,7 +110,7 @@ private fun GuestEntryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    LxPressSurface(
         onClick = onClick,
         modifier = modifier.height(132.dp),
         shape = LxRadius.xl,

@@ -1,4 +1,5 @@
 ﻿package com.example.lxmusic.ui.components.topbar
+import com.example.lxmusic.ui.design.lxClickable
 import com.example.lxmusic.ui.icons.LxIcons
 
 import com.example.lxmusic.ui.design.LxChrome
@@ -221,7 +222,7 @@ fun ModernHomeTopBar(
     if (showModeSheet) {
         ModalBottomSheet(
             onDismissRequest = { showModeSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         ) {
             Text(
@@ -390,7 +391,7 @@ fun ModernMineTopBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
-                        .clickable(
+                        .lxClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onSettings() }
@@ -483,7 +484,7 @@ private fun ModernPlayModeCapsule(
                 color = capsuleAccent,
                 modifier = Modifier
                     .clip(LxRadius.sm)
-                    .clickable(
+                    .lxClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { onPlayAll() }
@@ -496,7 +497,7 @@ private fun ModernPlayModeCapsule(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable(
+                    .lxClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { onPlayAll() }
@@ -523,7 +524,7 @@ private fun ModernPlayModeCapsule(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .clickable(
+                    .lxClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { onShowModeSheet() }
@@ -561,7 +562,7 @@ private fun ModernSearchCapsule(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .clickable(
+                .lxClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { onSearch() }

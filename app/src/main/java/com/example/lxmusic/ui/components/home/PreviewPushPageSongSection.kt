@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components.home
+import com.example.lxmusic.ui.design.LxIconButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -111,7 +112,7 @@ fun PreviewPushPageSongSection(
     onSongClick: (Int) -> Unit,
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
-    onAddToQueueNext: (SongInfo) -> Unit = {},
+    onAddToQueueNext: ((SongInfo) -> Unit)? = null,
     action: (@Composable () -> Unit)? = null
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "push_page_eq")
@@ -225,7 +226,7 @@ fun PreviewPushPageSongSection(
                                             else Color.Transparent
                                         )
                                         .clickable { onSongClick(globalIndex) }
-                                        .padding(horizontal = if (isCurrent) 8.dp else 4.dp, vertical = 4.dp),
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // 封面图 + 正在播放动效遮罩
@@ -350,7 +351,7 @@ fun PreviewPushPageSongSection(
                                     }
 
                                     // 右侧更多操作菜单按钮
-                                    IconButton(
+                                    LxIconButton(
                                         onClick = { showSheet = true },
                                         modifier = Modifier.size(36.dp)
                                     ) {
@@ -366,7 +367,7 @@ fun PreviewPushPageSongSection(
                                 if (showSheet) {
                                     ModalBottomSheet(
                                         onDismissRequest = { showSheet = false },
-                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                                         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                                     ) {
                                         Row(
@@ -387,7 +388,7 @@ fun PreviewPushPageSongSection(
                                                 )
                                                 Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                             } else {
-                                                Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                                Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                                     Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             }
@@ -400,7 +401,11 @@ fun PreviewPushPageSongSection(
 
                                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
-                                        SongContextMenuActions(song = song, onDismiss = { showSheet = false }, onAddToQueueNext = { onAddToQueueNext(song) })
+                                        SongContextMenuActions(
+                                            song = song,
+                                            onDismiss = { showSheet = false },
+                                            onAddToQueueNext = onAddToQueueNext?.let { cb -> { cb(song) } }
+                                        )
                                     }
                                 }
                             }

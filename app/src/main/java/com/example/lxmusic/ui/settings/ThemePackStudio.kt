@@ -185,24 +185,17 @@ internal fun ThemePackStudio(
     // 材质已改为全局设置（两套皮肤都生效）；组件形态（封面 / 标签）恢复可编辑，
     // 避免之前弄好的外观设计没有入口。皮肤套餐仍不放在包里（避免偷偷切皮肤）。
     val materialIrrelevant = false
-    val packGroups = buildList {
+    // 工坊只编辑「主题包」本身：颜色 → 材质 → 组件 → 基本信息（名称/简介）。
+    // 底栏 / 我的页样式 / 播放页圆角封面等设备级设置已移到「外观与个性化 → 底栏与页面」。
+    val groups = buildList {
         add("颜色")
         if (!materialIrrelevant) add("材质")
         add("组件")
         add("基本信息")
     }
-    // 全局项（不随包走）：跟在包属性后面，视觉上单独隔开
-    val globalGroups = listOf("全局外观")
-    val groups = packGroups + globalGroups
-    // chip 下标 ↔ LazyColumn item 下标。
-    // 有材质时 item: 0=颜色 1=材质 2=组件 3=基本信息 4=隔断 5=我的页卡片
-    // 无材质时 item: 0=颜色 1=组件 2=基本信息 3=隔断 4=我的页卡片
-    val materialGroupPresent = !materialIrrelevant
-    val packItemCount = packGroups.size
-    fun groupItemIndex(groupIndex: Int): Int =
-        if (groupIndex < packItemCount) groupIndex else packItemCount + 1
-    fun chipIndexOfItem(itemIndex: Int): Int =
-        if (itemIndex < packItemCount) itemIndex else groups.lastIndex
+    val packItemCount = groups.size
+    fun groupItemIndex(groupIndex: Int): Int = groupIndex
+    fun chipIndexOfItem(itemIndex: Int): Int = itemIndex
     LaunchedEffect(initialGroup, groups.size) {
         if (initialGroup in groups.indices) {
             listState.scrollToItem(groupItemIndex(initialGroup))
@@ -308,16 +301,6 @@ internal fun ThemePackStudio(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             groups.forEachIndexed { index, label ->
-                // 包属性和全局设置之间插一根竖线，视觉上分开两段
-                if (index == packGroups.size) {
-                    Box(
-                        Modifier
-                            .padding(horizontal = 2.dp)
-                            .width(1.dp)
-                            .height(18.dp)
-                            .background(colors.hairline.copy(alpha = 0.7f)),
-                    )
-                }
                 val selected = index == selectedGroup
                 Box(
                     modifier = Modifier
@@ -370,7 +353,7 @@ internal fun ThemePackStudio(
                     SectionGroup("材质") {
                         Column {
                             Text(
-                                "上面选卡片材质，下面选底栏 / 播放条材质；两者可以自由混搭（比如纸面底栏 + 玻璃卡片）。",
+                                "卡片与底栏 / 播放条材质可自由混搭",
                                 style = LxTheme.type.meta,
                                 color = colors.textTertiary,
                             )
@@ -382,7 +365,7 @@ internal fun ThemePackStudio(
                             )
                             Spacer(Modifier.height(14.dp))
                             Text(
-                                "外壳材质（底栏 / 播放条）",
+                                "外壳材质",
                                 style = LxTheme.type.meta,
                                 color = colors.textTertiary,
                             )
@@ -406,12 +389,7 @@ internal fun ThemePackStudio(
             item {
                 SectionGroup("组件") {
                     Column {
-                        Text(
-                            "改完点底部「保存并启用」才会应用到 App；上面的预览三屏会实时反映封面 / 标签形状。",
-                            style = LxTheme.type.meta,
-                            color = colors.textTertiary,
-                        )
-                        Spacer(Modifier.height(8.dp))
+
                         Text("播放页封面", style = LxTheme.type.meta, color = colors.textTertiary)
                         Spacer(Modifier.height(6.dp))
                         SegmentedRow(
@@ -441,32 +419,6 @@ internal fun ThemePackStudio(
                 }
             }
             item { BasicsGroup(name, description, { name = it }, { description = it }, draft.id) }
-            // ---- 全局设置区：不属于主题包，单独隔开放在最后 ----
-            item {
-                Column {
-                    Spacer(Modifier.height(2.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(colors.hairline.copy(alpha = 0.6f)),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "全局外观 · 不随主题包走",
-                        style = LxTheme.type.meta,
-                        color = colors.textTertiary,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
-            // 全局外观（不进主题包、不随导出）
-            item {
-                SectionGroup("全局外观") {
-                    GlobalAppearanceGroup(repo = repo, accent = accent, context = context)
-                }
-            }
             item { Spacer(Modifier.height(8.dp)) }
         }
 
@@ -807,24 +759,21 @@ private fun NativeTuningGroup(
 }
 
 /**
- * 全局外观（不进主题包、不随导出）：底栏形态 / 高度 / 不透明度 / 模糊 / 我的页卡片。
- * 这些都是设备级观感，写进主题包会把别人手机调乱，所以单独放在工坊最后一组。
+ * 底栏与页面（不进主题包、不随导出）：底栏形态 / 高度 / 不透明度 / 模糊 / 我的页样式 / 播放页圆角封面。
+ * 这些都是设备级观感，写进主题包会把别人手机调乱，所以放在「外观与个性化」独立分组里。
  */
 @Composable
-private fun GlobalAppearanceGroup(
+internal fun GlobalAppearanceGroup(
     repo: com.example.lxmusic.data.SettingsRepository,
     accent: Color,
     context: android.content.Context,
 ) {
     val colors = LxTheme.colors
-    Column {
-        Text(
-            "只影响本机观感：不进主题包、不随导出。",
-            style = LxTheme.type.meta,
-            color = colors.textTertiary,
-        )
-        Spacer(Modifier.height(8.dp))
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Spacer(Modifier.height(4.dp))
 
+        // ---- 底栏 ----
+        GlobalGroupLabel("底栏")
         TuningSwitch(
             label = "悬浮底栏（胶囊）",
             checked = repo.floatingBottomBar,
@@ -841,28 +790,8 @@ private fun GlobalAppearanceGroup(
                 valueText = "${(repo.bottomBarHeightScale * 100).toInt()}%",
                 onChange = { repo.bottomBarHeightScale = it },
             )
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Text("不透明度", style = LxTheme.type.meta, color = colors.textTertiary)
-        Spacer(Modifier.height(2.dp))
-        if (repo.floatingBottomBar) {
             TuningSlider(
-                label = "悬浮底栏",
-                value = repo.floatingBarOpacity,
-                range = 0.1f..1f,
-                accent = accent,
-                valueText = "${(repo.floatingBarOpacity * 100).toInt()}%",
-                onChange = { repo.floatingBarOpacity = it },
-            )
-            Text(
-                "作用在悬浮底栏和右侧播放胶囊上；玻璃档在 40% 表面基础上再乘这个值。",
-                style = LxTheme.type.meta,
-                color = colors.textTertiary,
-            )
-        } else {
-            TuningSlider(
-                label = "贴底底栏",
+                label = "底栏不透明度",
                 value = repo.navBarOpacity,
                 range = 0.1f..1f,
                 accent = accent,
@@ -870,7 +799,7 @@ private fun GlobalAppearanceGroup(
                 onChange = { repo.navBarOpacity = it },
             )
             TuningSlider(
-                label = "播放条",
+                label = "播放条不透明度",
                 value = repo.playerBarOpacity,
                 range = 0.1f..1f,
                 accent = accent,
@@ -891,38 +820,85 @@ private fun GlobalAppearanceGroup(
                 accent = accent,
                 onChange = { repo.blurNavBar = it },
             )
+        } else {
+            TuningSlider(
+                label = "底栏不透明度",
+                value = repo.floatingBarOpacity,
+                range = 0.1f..1f,
+                accent = accent,
+                valueText = "${(repo.floatingBarOpacity * 100).toInt()}%",
+                onChange = { repo.floatingBarOpacity = it },
+            )
+            Text(
+                "同时作用于底栏与播放胶囊",
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+            )
         }
-
-        Spacer(Modifier.height(6.dp))
         TuningSwitch(
-            label = "随主题颜色变化",
+            label = "底栏随主题颜色变化",
             checked = repo.followThemeColor,
             accent = accent,
             onChange = { repo.followThemeColor = it },
         )
-        Text(
-            "毛玻璃：${if (repo.liquidGlass) "已开启" else "已关闭"} · 由「材质 → 底栏与播放条材质」自动控制",
-            style = LxTheme.type.meta,
-            color = colors.textTertiary,
-        )
+        // 玻璃材质自带折射指示器；纸面/纯平默认只有图标变色，这里给一个同款滑动（去掉折射/高光）开关。
+        if (repo.floatingBottomBar &&
+            com.example.lxmusic.ui.effect.LiquidGlassTokens.material != PackMaterial.Glass
+        ) {
+            TuningSwitch(
+                label = "底栏指示器",
+                checked = repo.bottomBarIndicator,
+                accent = accent,
+                onChange = { repo.bottomBarIndicator = it },
+            )
+            if (repo.bottomBarIndicator) {
+                TuningSwitch(
+                    label = "指示器点击放大",
+                    checked = repo.bottomBarIndicatorScale,
+                    accent = accent,
+                    onChange = { repo.bottomBarIndicatorScale = it },
+                )
+                Text(
+                    if (repo.bottomBarIndicatorScale) "点击/长按整体放大，保留拖动拉伸"
+                    else "不整体放大，保留拖动拉伸",
+                    style = LxTheme.type.meta,
+                    color = colors.textTertiary,
+                )
+            } else {
+                Text(
+                    "主题色指示器，随切换滑动，无玻璃折射",
+                    style = LxTheme.type.meta,
+                    color = colors.textTertiary,
+                )
+            }
+        }
 
         Spacer(Modifier.height(10.dp))
-        Text("我的页卡片", style = LxTheme.type.meta, color = colors.textTertiary)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline.copy(alpha = 0.6f)))
+        Spacer(Modifier.height(10.dp))
+
+        // ---- 我的页面 ----
+        GlobalGroupLabel("我的页面")
+        Text("页面样式", style = LxTheme.type.meta, color = colors.textSecondary)
         Spacer(Modifier.height(6.dp))
         SegmentedRow(
-            options = listOf("跟随材质" to "follow", "透明" to "transparent"),
-            selected = if (repo.cardStyle == "transparent") "transparent" else "follow",
+            options = listOf("居中卡片" to "centered", "横向卡片" to "compact"),
+            selected = if (repo.minePageStyle == "compact") "compact" else "centered",
             accent = accent,
-        ) { repo.cardStyle = it }
+        ) { repo.minePageStyle = it }
 
-        Spacer(Modifier.height(8.dp))
-        TuningSwitch(
-            label = "播放页圆角封面（主题包未指定时生效）",
-            checked = repo.playerRoundAlbum,
-            accent = accent,
-            onChange = { repo.playerRoundAlbum = it },
-        )
     }
+}
+
+@Composable
+private fun GlobalGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = LxTheme.type.meta,
+        color = LxTheme.colors.accent,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
 }
 
 @Composable
@@ -1153,7 +1129,7 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
  *   · 纸面  不透明 + 细描边
  *   · 纯平  不透明 + 无描边无投影
  * 播放页额外画出顶栏（返回/歌名/喜欢/更多）与播放控制栏。
- * 「我的页」卡片另跟随全局「我的页卡片」设置（跟随材质 / 透明）。
+ * 「我的页」卡片固定为透明样式（不再跟随材质）。
  */
 @Composable
 private fun StudioPreviewRow(
@@ -1163,17 +1139,16 @@ private fun StudioPreviewRow(
     modern: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val cardStyleNow = com.example.lxmusic.data.SettingsRepository.get(
+    val mineCompact = com.example.lxmusic.data.SettingsRepository.get(
         androidx.compose.ui.platform.LocalContext.current
-    ).cardStyle
-    val mineTransparent = cardStyleNow == "transparent"
+    ).minePageStyle == "compact"
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PreviewMiniScreen(0, "列表", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
-        PreviewMiniScreen(1, "播放页", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
-        PreviewMiniScreen(2, "我的页", draft, accent, dark, mineTransparent, modern, Modifier.weight(1f))
+        PreviewMiniScreen(0, "列表", draft, accent, dark, true, modern, mineCompact, Modifier.weight(1f))
+        PreviewMiniScreen(1, "播放页", draft, accent, dark, true, modern, mineCompact, Modifier.weight(1f))
+        PreviewMiniScreen(2, "我的页", draft, accent, dark, true, modern, mineCompact, Modifier.weight(1f))
     }
 }
 
@@ -1302,6 +1277,7 @@ private fun PreviewMiniScreen(
     dark: Boolean,
     mineTransparent: Boolean,
     modern: Boolean,
+    mineCompact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val theme = previewTheme(modern, dark, accent)
@@ -1375,6 +1351,7 @@ private fun PreviewMiniScreen(
                     cardShape = cardShape,
                     itemShape = itemShape,
                     coverShape = coverShape,
+                    mineCompact = mineCompact,
                 )
             }
             if (page != 1) {
@@ -1491,8 +1468,6 @@ private fun PreviewPlayerPage(
                 Spacer(Modifier.height(2.dp))
                 PreviewLine(22.dp, 3.dp, theme.onSurfaceVariant.copy(alpha = 0.65f))
             }
-            Box(Modifier.size(11.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)))
-            Spacer(Modifier.width(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 repeat(3) {
                     Box(Modifier.size(2.dp).clip(CircleShape).background(theme.onSurfaceVariant.copy(alpha = 0.6f)))
@@ -1540,32 +1515,20 @@ private fun PreviewPlayerPage(
             )
         }
         Spacer(Modifier.height(7.dp))
-        // 播放控制栏
+        // 播放控制栏：只保留上一首 / 播放暂停 / 下一首（上一首下一首用简洁三角）
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(8.dp).height(2.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.55f)))
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant))
-                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.3f)))
-            }
+            PreviewSkipTriangle(theme.onSurfaceVariant, size = 8.dp, pointsLeft = true)
             Box(
                 Modifier.size(22.dp).clip(CircleShape).background(accent),
                 contentAlignment = Alignment.Center,
             ) {
                 PreviewPlayIcon(Color.White)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.3f)))
-                Box(Modifier.width(2.dp).height(7.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
-                repeat(3) {
-                    Box(Modifier.width(7.dp).height(1.6.dp).clip(RoundedCornerShape(50)).background(theme.onSurfaceVariant.copy(alpha = 0.65f)))
-                }
-            }
+            PreviewSkipTriangle(theme.onSurfaceVariant, size = 8.dp, pointsLeft = false)
         }
     }
 }
@@ -1579,6 +1542,7 @@ private fun PreviewMinePage(
     cardShape: Shape,
     itemShape: Shape,
     coverShape: Shape,
+    mineCompact: Boolean,
 ) {
     Column(
         modifier = Modifier
@@ -1592,13 +1556,56 @@ private fun PreviewMinePage(
         }
         Spacer(Modifier.height(6.dp))
         PreviewSurface(mineLook, itemShape, Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(accent.copy(alpha = 0.26f)))
-                Spacer(Modifier.width(6.dp))
-                Column(Modifier.weight(1f)) {
-                    PreviewLine(42.dp, 5.dp, theme.onSurface)
-                    Spacer(Modifier.height(3.dp))
-                    PreviewLine(26.dp, 3.5.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+            if (mineCompact) {
+                // 横向卡片：左上圆角方形头像 + 右侧两行信息 + 右上平台切换小圆钮
+                Box(Modifier.fillMaxWidth().padding(5.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(accent.copy(alpha = 0.26f))
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Column(Modifier.weight(1f)) {
+                            PreviewLine(40.dp, 4.5.dp, theme.onSurface)
+                            Spacer(Modifier.height(2.5.dp))
+                            PreviewLine(24.dp, 3.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.22f))
+                    )
+                }
+            } else {
+                // 居中卡片：圆头像居中 + 居中两行信息 + 右上平台切换小圆钮
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = 0.26f))
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        PreviewLine(40.dp, 4.dp, theme.onSurface)
+                        Spacer(Modifier.height(1.5.dp))
+                        PreviewLine(24.dp, 3.dp, theme.onSurfaceVariant.copy(alpha = 0.7f))
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.22f))
+                    )
                 }
             }
         }
@@ -1700,16 +1707,8 @@ private fun BoxScope.PreviewBottomChrome(
                                 .width(if (active) 16.dp else 6.dp)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (active) accent.copy(alpha = 0.20f) else Color.Transparent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(if (active) 4.dp else 3.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) accent else theme.onSurfaceVariant.copy(alpha = 0.55f))
-                            )
-                        }
+                                .background(if (active) accent.copy(alpha = 0.20f) else Color.Transparent)
+                        )
                     }
                 }
             }
@@ -1847,6 +1846,27 @@ private fun PreviewChevron(color: Color) {
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
+    }
+}
+
+@Composable
+private fun PreviewSkipTriangle(color: Color, size: Dp = 8.dp, pointsLeft: Boolean = false) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val path = Path().apply {
+            if (pointsLeft) {
+                moveTo(w * 0.82f, h * 0.12f)
+                lineTo(w * 0.20f, h * 0.50f)
+                lineTo(w * 0.82f, h * 0.88f)
+            } else {
+                moveTo(w * 0.18f, h * 0.12f)
+                lineTo(w * 0.80f, h * 0.50f)
+                lineTo(w * 0.18f, h * 0.88f)
+            }
+            close()
+        }
+        drawPath(path, color)
     }
 }
 

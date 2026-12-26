@@ -55,7 +55,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
             Surface(
                 modifier = Modifier.size(64.dp),
                 shape = LxRadius.sm,
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted
             ) {
                 val imgUrl = playlist.coverUrl
                 if (imgUrl.isNotBlank()) {
@@ -78,7 +78,7 @@ fun PlaylistCard(playlist: UserPlaylistItem, onClick: () -> Unit = {}, countOver
                             imageVector = LxIcons.LibraryMusic,
                             contentDescription = null,
                             modifier = Modifier.size(32.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = com.example.lxmusic.ui.design.LxTheme.colors.accent
                         )
                     }
                 }

@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -104,7 +105,7 @@ fun PlaylistPage(
             TopAppBar(
                 title = { Text("我的歌单") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    LxIconButton(onClick = onBack) {
                         Icon(LxIcons.ArrowBack, contentDescription = "返回")
                     }
                 },

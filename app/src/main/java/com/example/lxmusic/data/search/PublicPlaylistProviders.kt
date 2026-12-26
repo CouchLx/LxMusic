@@ -305,7 +305,7 @@ object PublicPlaylistProviders {
         when (platform) {
             "kg" -> kugouSongs(playlistId)
             "wy" -> neteaseSongs(playlistId)
-            "tx" -> qqSongs(playlistId)
+            "tx" -> qqOfficialAllSongs(playlistId) ?: qqSongs(playlistId)
             else -> emptyList()
         }
     }
@@ -320,7 +320,7 @@ object PublicPlaylistProviders {
         when (platform) {
             "kg" -> kugouSongsPage(playlistId, page, pageSize)
             "wy" -> neteaseSongsPage(playlistId, page, pageSize)
-            "tx" -> qqSongsPage(playlistId, page, pageSize)
+            "tx" -> qqOfficialSongsPage(playlistId, page, pageSize) ?: qqSongsPage(playlistId, page, pageSize)
             else -> SongPage(emptyList(), 0)
         }
     }
@@ -455,7 +455,11 @@ object PublicPlaylistProviders {
             }.getOrNull()
             if (resp != null && resp.code == 200) {
                 // 官方接口不返回总数，total 交 0：详情页会用 playlist.trackCount 兜底
-                return SongPage(resp.songs.orEmpty().map { it.toSongInfo() }, 0)
+                val songs = resp.songs.orEmpty().map { it.toSongInfo() }
+                val merged = if (page <= 1) {
+                    com.example.lxmusic.data.netease.NeteaseLibrary.applyLocalOps(pid, songs)
+                } else songs
+                return SongPage(merged, 0)
             }
         }
         val ids = neteaseTrackIds(id)
@@ -490,7 +494,10 @@ object PublicPlaylistProviders {
                 if (pageSongs.size < 1000) break
                 offset += pageSongs.size
             }
-            if (reached && all.isNotEmpty()) return all.distinctBy { it.filePath }
+            if (reached && all.isNotEmpty()) {
+                val distinct = all.distinctBy { it.filePath }
+                return com.example.lxmusic.data.netease.NeteaseLibrary.applyLocalOps(pid, distinct)
+            }
         }
         val ids = neteaseTrackIds(id)
         if (ids.isNotEmpty()) {
@@ -555,6 +562,66 @@ object PublicPlaylistProviders {
     }
 
     /** QQ 一次返回全量，缓存后本地切片，避免每次翻页重复请求 */
+    /** QQ 音乐已登录时走官方接口（支持自己的私密歌单 / 我喜欢；id="liked" 或 "201" 表示我喜欢）。 */
+    private suspend fun qqOfficialSongsPage(playlistId: String, page: Int, pageSize: Int): SongPage? {
+        val cred = com.example.lxmusic.data.qq.QqAuth.current?.takeIf { it.valid } ?: return null
+        return runCatching {
+            val offset = ((page - 1).coerceAtLeast(0)) * pageSize
+            val isLiked = playlistId == "liked" || playlistId == "201"
+            val res = if (isLiked) {
+                com.example.lxmusic.data.qq.QqDirectClient.likedSongs(cred, offset, pageSize)
+            } else {
+                com.example.lxmusic.data.qq.QqDirectClient.playlistSongs(cred, playlistId, offset, pageSize)
+            }
+            if (isLiked) {
+                com.example.lxmusic.data.qq.QqAuth.context()?.let {
+                    runCatching { com.example.lxmusic.data.qq.QqLibrary.ensureLoaded(it) }
+                }
+                val songs = if (page <= 1) {
+                    com.example.lxmusic.data.qq.QqLibrary.applyRecentOps(res.songs)
+                } else res.songs
+                SongPage(songs, maxOf(res.total, songs.size))
+            } else {
+                val songs = if (page <= 1) {
+                    // 已登录 + 自己的歌单：合并本地已确认的新增/删除（官方读端可能滞后）
+                    com.example.lxmusic.data.qq.QqLibrary.applyLocalOps(playlistId, res.songs)
+                } else res.songs
+                SongPage(songs, maxOf(res.total, songs.size))
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun qqOfficialAllSongs(playlistId: String): List<SongInfo>? {
+        val cred = com.example.lxmusic.data.qq.QqAuth.current?.takeIf { it.valid } ?: return null
+        return runCatching {
+            val all = ArrayList<SongInfo>()
+            var offset = 0
+            repeat(30) {
+                val isLiked = playlistId == "liked" || playlistId == "201"
+                val res = if (isLiked) {
+                    com.example.lxmusic.data.qq.QqDirectClient.likedSongs(cred, offset, 100)
+                } else {
+                    com.example.lxmusic.data.qq.QqDirectClient.playlistSongs(cred, playlistId, offset, 100)
+                }
+                all.addAll(res.songs)
+                if (!res.hasMore || res.songs.isEmpty()) {
+                    val distinct = all.distinctBy { it.filePath }
+                    return@runCatching if (isLiked) {
+                        com.example.lxmusic.data.qq.QqAuth.context()?.let {
+                            runCatching { com.example.lxmusic.data.qq.QqLibrary.ensureLoaded(it) }
+                        }
+                        com.example.lxmusic.data.qq.QqLibrary.applyRecentOps(distinct)
+                    } else com.example.lxmusic.data.qq.QqLibrary.applyLocalOps(playlistId, distinct)
+                }
+                offset += res.songs.size
+            }
+            val distinct = all.distinctBy { it.filePath }
+            if (playlistId == "liked" || playlistId == "201") {
+                com.example.lxmusic.data.qq.QqLibrary.applyRecentOps(distinct)
+            } else com.example.lxmusic.data.qq.QqLibrary.applyLocalOps(playlistId, distinct)
+        }.getOrNull()
+    }
+
     private fun qqSongsPage(id: String, page: Int, pageSize: Int): SongPage {
         val all = qqSongs(id)
         if (all.isEmpty()) return SongPage(emptyList(), 0)

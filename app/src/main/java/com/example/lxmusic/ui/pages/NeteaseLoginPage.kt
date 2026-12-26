@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -277,7 +279,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         )
 
         if (qrExpired) {
-            TextButton(onClick = { qrRefreshTick++ }) {
+            LxTextButton(onClick = { qrRefreshTick++ }) {
                 Icon(LxIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("刷新二维码")
@@ -300,7 +302,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
             HorizontalDivider(modifier = Modifier.weight(1f))
         }
 
-        TextButton(onClick = { showPhoneForm = !showPhoneForm }) {
+        LxTextButton(onClick = { showPhoneForm = !showPhoneForm }) {
             Text(if (showPhoneForm) "收起验证码登录" else "使用手机验证码登录")
         }
 
@@ -346,11 +348,11 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                     shape = LxRadius.md
                 )
 
-                Button(
+                LxButton(
                     onClick = {
                         if (phone.length != 11) {
                             errorMessage = "请输入正确的手机号"
-                            return@Button
+                            return@LxButton
                         }
                         scope.launch {
                             isLoading = true
@@ -383,15 +385,15 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
 
             Spacer(modifier = Modifier.height(LxSpacing.xl))
 
-            Button(
+            LxButton(
                 onClick = {
                     if (phone.length != 11) {
                         errorMessage = "请输入正确的手机号"
-                        return@Button
+                        return@LxButton
                     }
                     if (code.isBlank()) {
                         errorMessage = "请输入验证码"
-                        return@Button
+                        return@LxButton
                     }
                     scope.launch {
                         isLoading = true
@@ -443,7 +445,7 @@ fun NeteaseLoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
 
         Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
-        TextButton(onClick = onBack) { Text("返回") }
+        LxTextButton(onClick = onBack) { Text("返回") }
 
         val navBarHeight = remember {
             val resId = context.resources.getIdentifier("navigation_bar_height", "dimen", "android")

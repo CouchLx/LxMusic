@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.theme
+import com.example.lxmusic.ui.design.lxClickable
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -270,15 +271,24 @@ data class LxCardLook(
     val border: Color?,
     /** 投影高度（0dp = 无投影） */
     val elevation: Dp,
+    /** 是否幽灵透明档：内容层据此给图标 / 文字做可读性补偿 */
+    val ghost: Boolean = false,
 )
+
+/** 卡片外观档位：Standard = 跟随材质；Ghost = 透明但保留可读性保护。 */
+enum class LxCardTone { Standard, Ghost }
 
 /**
  * 卡片外观的唯一来源。
  *
- * @param material 材质档位；传 null 表示"透明"（无底色、无描边、无投影）。
+ * @param material 材质档位；传 null 表示"无底"
+ * @param tone Standard 跟随材质；Ghost 为透明档（卡片本身不着底，可读性由页面 wash + 内容层补偿）
  */
 @Composable
-fun lxCardLook(material: com.example.lxmusic.ui.design.PackMaterial?): LxCardLook {
+fun lxCardLook(
+    material: com.example.lxmusic.ui.design.PackMaterial?,
+    tone: LxCardTone = LxCardTone.Standard,
+): LxCardLook {
     val scheme = MaterialTheme.colorScheme
     val skin = LocalLxChrome.current.skin
     val isDark = scheme.background.luminance() < 0.5f
@@ -290,11 +300,22 @@ fun lxCardLook(material: com.example.lxmusic.ui.design.PackMaterial?): LxCardLoo
     } else {
         Color.White
     }
+    if (tone == LxCardTone.Ghost) {
+        // 透明档：卡片本身完全不着底（不再给每块套一层白盒子，避免"盒中盒"）；
+        // 可读性交给页面级浅 wash + 内容层图标 / 文字光晕
+        return LxCardLook(
+            fill = Color.Transparent,
+            border = null,
+            elevation = 0.dp,
+            ghost = true,
+        )
+    }
     return when (material) {
         null -> LxCardLook(
             fill = Color.Transparent,
             border = null,
             elevation = 0.dp,
+            ghost = true,
         )
         com.example.lxmusic.ui.design.PackMaterial.Glass -> LxCardLook(
             // 真正的玻璃：半透明 + 边光 + 投影，不再是三档都一样的白卡
@@ -337,11 +358,12 @@ fun LxGlassCard(
     shape: Shape,
     modifier: Modifier = Modifier,
     material: com.example.lxmusic.ui.design.PackMaterial? = null,
+    tone: LxCardTone = LxCardTone.Standard,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val look = lxCardLook(material)
-    val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    val look = lxCardLook(material, tone)
+    val clickable = if (onClick != null) Modifier.lxClickable(onClick = onClick) else Modifier
     Box(
         modifier = modifier
             .then(clickable)

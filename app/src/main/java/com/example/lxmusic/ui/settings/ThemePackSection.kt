@@ -170,7 +170,7 @@ internal fun ThemePackSection(
         ActionRow(
             icon = LxIcons.Add,
             title = "打开主题工坊",
-            subtitle = "材质 / 组件 / 配色自由搭配，实时预览",
+            subtitle = "调颜色 / 材质 / 组件",
         ) {
             studioInitial = null
             studioInitialGroup = 0
@@ -179,7 +179,7 @@ internal fun ThemePackSection(
         ActionRow(
             icon = LxIcons.FileUpload,
             title = "导入主题包（.zip / .json）",
-            subtitle = "从文件导入别人分享的包",
+            subtitle = "",
         ) {
             picker.launch(arrayOf("application/zip", "application/json", "text/plain", "*/*"))
         }
@@ -449,7 +449,7 @@ private fun packMetaChips(pack: ThemePack, isBuiltIn: Boolean): List<String> {
 
 /**
  * 主题包的二次操作抽屉：一个入口收掉"编辑 / 导出 / 删除"，
- * 顶部把包的身份和参数（圆角、材质、封面、标签）摊开，避免用户猜。
+ * 顶部把包的身份和参数（材质、外壳、封面、标签）摊开，避免用户猜。
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -532,27 +532,27 @@ private fun PackActionsSheet(
 
             ActionRow(
                 icon = LxIcons.Create,
-                title = if (isBuiltIn) "在创作器里另存一份" else "编辑主题包",
-                subtitle = if (isBuiltIn) "内置包不会改，保存后成为你自己的包" else "调颜色、材质与组件形态",
+                title = if (isBuiltIn) "另存一份" else "编辑主题包",
+                subtitle = if (isBuiltIn) "保存后成为你的主题包" else "",
                 onClick = onEditStudio,
             )
             ActionRow(
                 icon = LxIcons.Code,
                 title = if (isBuiltIn) "查看 theme.json" else "用 JSON 编辑",
-                subtitle = "直接改字段，保存即生效",
+                subtitle = "",
                 onClick = onEditJson,
             )
             ActionRow(
                 icon = LxIcons.FileDownload,
                 title = "导出主题包",
-                subtitle = "打包成 .zip 分享给别人",
+                subtitle = "打包为 .zip",
                 onClick = onExport,
             )
             if (onDelete != null) {
                 ActionRow(
                     icon = LxIcons.Delete,
                     title = "删除主题包",
-                    subtitle = "从本机移除，不可恢复",
+                    subtitle = "不可恢复",
                     danger = true,
                     onClick = onDelete,
                 )
@@ -663,13 +663,15 @@ private fun ActionRow(
                 color = if (danger) dangerColor else colors.textPrimary,
                 maxLines = 1,
             )
-            Text(
-                text = subtitle,
-                style = LxTheme.type.meta,
-                color = colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = LxTheme.type.meta,
+                    color = colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (badge != null) {
             Text(
@@ -700,10 +702,10 @@ private fun ThemePackEditor(
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
     ) {
-        Text("新建主题包", style = LxTheme.type.title, color = colors.textPrimary)
+        Text("编辑 theme.json", style = LxTheme.type.title, color = colors.textPrimary)
         Spacer(Modifier.height(4.dp))
         Text(
-            "写一段 theme.json：palette.seed 定主色，shapes.cornerScale 定圆角，material 定材质（glass / paper / flat）。",
+            "字段：palette.seed / material / chromeMaterial / components",
             style = LxTheme.type.meta,
             color = colors.textTertiary,
         )
@@ -782,7 +784,7 @@ private fun applyPack(
     // 启用包后材质恢复「跟随主题包」：清掉之前的手动覆盖，由包的卡片/外壳材质决定。
     repo.uiMaterial = ""
     repo.chromeMaterial = ""
-    // 不再改动皮肤（原生 / 现代化）：主题包只影响配色、材质、圆角与组件形态，
+    // 不再改动皮肤（原生 / 现代化）：主题包只影响配色、材质与组件形态，
     // 用户当前选的是原生就保持原生，是现代化就保持现代化。
 }
 
@@ -828,18 +830,34 @@ internal fun applyPackSkin(
  * 用在「配色」里改色时发现主题包正在生效：不再静默退出包，而是把包（含圆角 / 材质 /
  * 皮肤 / 组件形态）复制成用户自己的包，只替换配色 —— 用户看到的就是"只改颜色，别的都没变"。
  */
+internal fun duplicatePackAsUser(
+    context: android.content.Context,
+    repo: SettingsRepository,
+    source: ThemePack,
+    description: String,
+): ThemePack {
+    val copy = source.copy(
+        id = "studio-" + java.util.UUID.randomUUID().toString().replace("-", "").take(10),
+        name = "${source.name} · 我的",
+        description = description,
+    )
+    ThemePackStore.save(context, copy)
+    repo.themePackId = copy.id
+    return copy
+}
+
 internal fun duplicatePackWithSeed(
     context: android.content.Context,
     repo: SettingsRepository,
     source: ThemePack,
     seedHex: String,
 ): ThemePack {
-    val copy = source.copy(
-        id = "studio-" + java.util.UUID.randomUUID().toString().replace("-", "").take(10),
-        name = "${source.name} · 我的",
+    val copy = duplicatePackAsUser(
+        context = context,
+        repo = repo,
+        source = source,
         description = "从「${source.name}」复制，只改了配色",
-        seedHex = seedHex.removePrefix("#").uppercase(),
-    )
+    ).copy(seedHex = seedHex.removePrefix("#").uppercase())
     ThemePackStore.save(context, copy)
     repo.themePackId = copy.id
     repo.dynamicColor = false

@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -72,7 +74,7 @@ fun AudioPageTopBar(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onBack) {
+        LxIconButton(onClick = onBack) {
             Icon(
                 imageVector = LxIcons.ArrowBack,
                 contentDescription = "返回",
@@ -189,7 +191,7 @@ fun AudioSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(LxRadius.md)
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
+            .lxClickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
             .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -373,7 +375,7 @@ fun AudioChip(
             .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
             .background(container)
             .then(
-                if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick)
+                if (onClick != null) Modifier.lxClickable(enabled = enabled, onClick = onClick)
                 else Modifier
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -408,17 +411,24 @@ fun LxFilterChip(
     shape: Shape = FilterChipDefaults.shape,
     colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource, 0.94f, enabled)
+    val pressModifier = modifier.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
     if (LocalLxChrome.current.skin == LxSkin.Native) {
         FilterChip(
             selected = selected,
             onClick = onClick,
             label = label,
-            modifier = modifier,
+            modifier = pressModifier,
             enabled = enabled,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             shape = shape,
             colors = colors,
+            interactionSource = interactionSource,
         )
         return
     }
@@ -428,10 +438,11 @@ fun LxFilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier,
+        modifier = pressModifier,
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(percent = 50),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = scheme.surfaceVariant,

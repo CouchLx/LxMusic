@@ -135,7 +135,6 @@ import com.example.lxmusic.ui.components.IOLoadingIndicator
 import com.example.lxmusic.ui.components.ThemeCustomizationSection
 import com.example.lxmusic.ui.components.ThemePreset
 import com.example.lxmusic.ui.components.ThemeSeedColorDialog
-import com.example.lxmusic.ui.components.NavBarCustomizationSection
 import com.example.lxmusic.ui.theme.PALETTE_STYLES
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -493,8 +492,15 @@ fun SettingsPage(
     bgOpacity: Float = 0.5f,
     onPickImage: () -> Unit = {},
     onOpacityChange: (Float) -> Unit = {},
+    bgBlur: Float = 0f,
+    onBlurChange: (Float) -> Unit = {},
     onReset: () -> Unit = {},
-    onLogout: () -> Unit = {},
+    // 平台账号管理：各平台登录/退出与版本号（登录态变化时递增触发重组）
+    loginVersion: Int = 0,
+    neteaseVersion: Int = 0,
+    qqVersion: Int = 0,
+    onOpenPlatformLogin: (String) -> Unit = {},
+    onPlatformAuthChanged: (String) -> Unit = {},
     onDynamicColorChange: (Boolean) -> Unit = {},
     onThemeColorChange: (String) -> Unit = {},
     onBackgroundImageChange: (String?) -> Unit = {},
@@ -573,8 +579,6 @@ fun SettingsPage(
     onPlayerLyricBlurAmountChange: (Float) -> Unit = {},
     playerTapCoverToLyrics: Boolean = false,
     onPlayerTapCoverToLyricsChange: (Boolean) -> Unit = {},
-    playerCompactControls: Boolean = false,
-    onPlayerCompactControlsChange: (Boolean) -> Unit = {},
     playerMinimalistControls: Boolean = true,
     onPlayerMinimalistControlsChange: (Boolean) -> Unit = {},
     playerShowTopFavorite: Boolean = false,
@@ -593,8 +597,6 @@ fun SettingsPage(
     onPlaybackCrossfadeNextChange: (Boolean) -> Unit = {},
     playbackCrossfadeInMs: Int = 500,
     onPlaybackCrossfadeInMsChange: (Int) -> Unit = {},
-    playbackCrossfadeOutMs: Int = 500,
-    onPlaybackCrossfadeOutMsChange: (Int) -> Unit = {},
     playbackVolumeNormalization: Boolean = false,
     onPlaybackVolumeNormalizationChange: (Boolean) -> Unit = {},
     playbackVolumeBalance: Float = 0f,
@@ -623,23 +625,27 @@ fun SettingsPage(
     onHapticEnabledChange: (Boolean) -> Unit = {},
     preferHighRefreshRate: Boolean = false,
     onPreferHighRefreshRateChange: (Boolean) -> Unit = {},
-    favoriteToKugou: Boolean = false,
+    favoriteToKugou: Boolean = true,
     onFavoriteToKugouChange: (Boolean) -> Unit = {},
+    favoriteToNetease: Boolean = true,
+    onFavoriteToNeteaseChange: (Boolean) -> Unit = {},
+    favoriteToQq: Boolean = true,
+    onFavoriteToQqChange: (Boolean) -> Unit = {},
     favoriteSyncLocal: Boolean = false,
     onFavoriteSyncLocalChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val authPrefs = remember { context.getSharedPreferences("auth", Context.MODE_PRIVATE) }
-    val isLoggedIn = authPrefs.getString("token", null) != null
     val navBarHeight = remember {
         val resId = context.resources.getIdentifier("navigation_bar_height", "dimen", "android")
         if (resId > 0) context.resources.getDimensionPixelSize(resId) else 0
     }
     val navBarDp = with(LocalDensity.current) { navBarHeight.toDp() }
 
-    // 返回手势处理：子页面时返回到主菜单（USB 独占模式为独立顶级入口）
+    // 返回手势处理：平台账号详情 → 平台账号管理列表 → 设置主菜单（其余子页直接回主菜单）
     BackHandler(enabled = settingsSubPage != null) {
-        onSettingsSubPageChange(null)
+        onSettingsSubPageChange(
+            if (settingsSubPage?.startsWith("account_") == true) "accounts" else null
+        )
     }
     val settingsPrefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 
@@ -648,6 +654,7 @@ fun SettingsPage(
     LaunchedEffect(settingsSubPage) { scrollState.scrollTo(0) }
     var onAddWallpaperAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    com.example.lxmusic.ui.design.LxDefaultRippleProvider {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -714,7 +721,7 @@ fun SettingsPage(
                             SettingsGroupItemRow(
                                 icon = LxIcons.Palette,
                                 title = "外观与个性化",
-                                subtitle = "主题色彩、深浅模式、动效与背景壁纸",
+                                subtitle = "主题、配色、壁纸与页面",
                                 statusBadge = appearanceBadge,
                                 onClick = { onSettingsSubPageChange("appearance") },
                                 showDivider = true
@@ -722,7 +729,7 @@ fun SettingsPage(
                             SettingsGroupItemRow(
                                 icon = LxIcons.MusicNote,
                                 title = "播放界面与动效",
-                                subtitle = "黑胶唱机、动效氛围、歌词排版与播放控制",
+                                subtitle = "背景动效、歌词与播放控制",
                                 statusBadge = playerStageBadge,
                                 onClick = { onSettingsSubPageChange("player_stage") },
                                 showDivider = true
@@ -730,7 +737,7 @@ fun SettingsPage(
                             SettingsGroupItemRow(
                                 icon = LxIcons.PlaylistPlay,
                                 title = "声音与播放",
-                                subtitle = "播放音质、淡入淡出、响度均衡与输出偏好",
+                                subtitle = "音质、淡入淡出与输出",
                                 statusBadge = audioQualityBadge,
                                 onClick = { onSettingsSubPageChange("playback") },
                                 showDivider = false
@@ -739,19 +746,41 @@ fun SettingsPage(
 
                         Spacer(modifier = Modifier.height(LxSpacing.l))
 
-                        // —— 第 2 组：系统与交互（通用与交互 / USB 独占模式） ——
+                        // —— 第 2 组：账号与系统（平台账号管理 / 通用与交互 / USB 独占模式） ——
+                        val accountsLoggedInCount = remember(loginVersion, neteaseVersion, qqVersion) {
+                            val kugou = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
+                                .getString("token", null) != null
+                            val netease = com.example.lxmusic.NeteaseAuth.isLoggedIn(context)
+                            val qq = com.example.lxmusic.data.qq.QqAuth.isLoggedIn(context)
+                            listOf(kugou, netease, qq).count { it }
+                        }
                         SettingsGroupCard {
+                            SettingsGroupItemRow(
+                                icon = LxIcons.Person,
+                                title = "平台账号管理",
+                                subtitle = "各平台账号登录与退出",
+                                statusBadge = accountsLoggedInCount.takeIf { it > 0 }?.let { "$it 个已登录" },
+                                onClick = { onSettingsSubPageChange("accounts") },
+                                showDivider = true
+                            )
+                            SettingsGroupItemRow(
+                                icon = LxIcons.Favorite,
+                                title = "音乐库与同步",
+                                subtitle = "官方收藏、歌单与本地收藏",
+                                onClick = { onSettingsSubPageChange("library_sync") },
+                                showDivider = true
+                            )
                             SettingsGroupItemRow(
                                 icon = LxIcons.Settings,
                                 title = "通用与交互",
-                                subtitle = "首页模块排序、触觉反馈、高刷新率",
+                                subtitle = "首页排序、触觉反馈、高刷新率",
                                 onClick = { onSettingsSubPageChange("general") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
                                 icon = LxIcons.Usb,
                                 title = "USB 独占模式",
-                                subtitle = "原生驱动直连 USB DAC，绕过系统混音输出",
+                                subtitle = "USB DAC 直连输出",
                                 statusBadge = if (settingsPrefs.getBoolean("usb_exclusive_playback", false)) "已开启" else "已关闭",
                                 onClick = { onSettingsSubPageChange("usb") },
                                 showDivider = false
@@ -765,111 +794,69 @@ fun SettingsPage(
                             SettingsGroupItemRow(
                                 icon = LxIcons.Storage,
                                 title = "存储与缓存",
-                                subtitle = "歌曲缓存占用、缓存上限与清理临时数据",
+                                subtitle = "缓存占用、上限与清理",
                                 onClick = { onSettingsSubPageChange("storage") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
                                 icon = LxIcons.MusicNote,
                                 title = "音乐源插件",
-                                subtitle = "导入 JS 音源脚本（兼容落雪音乐格式）",
+                                subtitle = "导入 JS 音源脚本",
                                 onClick = { onSettingsSubPageChange("plugins") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
                                 icon = LxIcons.Cloud,
                                 title = "激活与在线服务",
-                                subtitle = "激活码、在线服务连接与自建后端",
+                                subtitle = "激活码与在线服务",
                                 onClick = { onSettingsSubPageChange("proxy") },
                                 showDivider = true
                             )
                             SettingsGroupItemRow(
                                 icon = LxIcons.Info,
                                 title = "关于应用",
-                                subtitle = "版本信息、开源仓库与检查更新",
+                                subtitle = "版本、仓库与更新",
                                 onClick = { onSettingsSubPageChange("about") },
                                 showDivider = false
                             )
                         }
 
-                        // 退出登录按钮（仅登录后显示）
-                        if (isLoggedIn) {
-                            Spacer(modifier = Modifier.height(LxSpacing.l))
-                            val scope = rememberCoroutineScope()
-                            var showLogoutDialog by remember { mutableStateOf(false) }
-                            
-                            SettingsGroupCard {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showLogoutDialog = true }
-                                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "退出登录",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                            
-                            // 退出登录确认对话框
-                            if (showLogoutDialog) {
-                                LxAlertDialog(
-                                    onDismissRequest = { showLogoutDialog = false },
-                                    title = { Text("确认退出登录") },
-                                    text = { Text("退出后将清除酷狗账号的收藏歌单与喜欢记录；本地「我的收藏」和自建歌单会保留。确定要退出吗？") },
-                                    confirmButton = {
-                                        TextButton(onClick = {
-                                            showLogoutDialog = false
-                                            authPrefs.edit().clear().apply()
-                                            KuGouApi.token = ""
-                                            KuGouApi.userid = ""
-                                            // 清掉旧账号的会话 Cookie（t1/vip_type 等），防止与下一个
-                                            // 登录账号的凭据混搭导致数据串号；设备类 Cookie 保留
-                                            KuGouApi.clearAuthCookies()
-                                            // 注意：不要清 ownerToken/ownerUserid（VIP 借号凭据）。
-                                            // 激活是按设备绑定的，与登录哪个账号无关；清掉后取流会退化用
-                                            // 当前账号 token，未激活账号将无法播放 VIP 歌，直到下次重启才恢复。
-                                            val homePrefs = context.getSharedPreferences("home_cache", Context.MODE_PRIVATE)
-                                            homePrefs.edit()
-                                                .remove("daily_songs_json")
-                                                .remove("vip_songs_json")
-                                                .remove("history_songs_json")
-                                                .remove("style_songs_json")
-                                                .apply()
-                                            // 清掉「我的」页缓存的在线歌单（带账号标识）
-                                            val minePrefs = context.getSharedPreferences("mine_state", Context.MODE_PRIVATE)
-                                            minePrefs.edit()
-                                                .remove("playlists_json")
-                                                .remove("playlists_json_uid")
-                                                .remove("last_load_auth")
-                                                .apply()
-                                            // 清掉酷狗「喜欢」歌单的缓存，避免串账号
-                                            KuGouApi.clearKugouLikeCache()
-                                            scope.launch(Dispatchers.IO) {
-                                                try {
-                                                    val db = MusicDatabase.getDatabase(context)
-                                                    // 只清酷狗账号镜像（喜欢/收藏歌单）；本地「我的收藏」与自建歌单保留
-                                                    db.collectionDao().clearKugouAccountData()
-                                                } catch (_: Exception) {}
-                                            }
-                                            onLogout()
-                                        }) {
-                                            Text("退出", color = MaterialTheme.colorScheme.error)
-                                        }
-                                    },
-                                    dismissButton = {
-                                        TextButton(onClick = { showLogoutDialog = false }) {
-                                            Text("取消")
-                                        }
-                                    }
-                                )
-                            }
-                        }
                     }
+                }
+
+                "accounts" -> {
+                    SettingsAccountsContent(
+                        loginVersion = loginVersion,
+                        neteaseVersion = neteaseVersion,
+                        qqVersion = qqVersion,
+                        onOpenPlatformDetail = { platformId -> onSettingsSubPageChange("account_$platformId") },
+                    )
+                }
+
+                "library_sync" -> {
+                    com.example.lxmusic.ui.settings.SettingsLibrarySyncContent(
+                        settingsPrefs = settingsPrefs,
+                        favoriteToKugou = favoriteToKugou,
+                        onFavoriteToKugouChange = onFavoriteToKugouChange,
+                        favoriteToNetease = favoriteToNetease,
+                        onFavoriteToNeteaseChange = onFavoriteToNeteaseChange,
+                        favoriteToQq = favoriteToQq,
+                        onFavoriteToQqChange = onFavoriteToQqChange,
+                        favoriteSyncLocal = favoriteSyncLocal,
+                        onFavoriteSyncLocalChange = onFavoriteSyncLocalChange,
+                    )
+                }
+
+                "account_kugou", "account_netease", "account_qq" -> {
+                    val platformId = screen.removePrefix("account_")
+                    SettingsPlatformAccountContent(
+                        platformId = platformId,
+                        loginVersion = loginVersion,
+                        neteaseVersion = neteaseVersion,
+                        qqVersion = qqVersion,
+                        onOpenLogin = { onOpenPlatformLogin(platformId) },
+                        onAuthChanged = { onPlatformAuthChanged(it) },
+                    )
                 }
 
                 "appearance", "display", "customize" -> {
@@ -902,6 +889,8 @@ fun SettingsPage(
                         currentUri = currentUri,
                         bgOpacity = bgOpacity,
                         onOpacityChange = onOpacityChange,
+                        bgBlur = bgBlur,
+                        onBlurChange = onBlurChange,
                         onBackgroundImageChange = onBackgroundImageChange,
                         onRegisterPickAction = { action ->
                             onAddWallpaperAction = action
@@ -970,8 +959,6 @@ fun SettingsPage(
                         onPlayerLyricsSeekPreviewChange = onPlayerLyricsSeekPreviewChange,
                         playerMinimalistControls = playerMinimalistControls,
                         onPlayerMinimalistControlsChange = onPlayerMinimalistControlsChange,
-                        playerCompactControls = playerCompactControls,
-                        onPlayerCompactControlsChange = onPlayerCompactControlsChange,
                         playerWaveformSlider = playerWaveformSlider,
                         onPlayerWaveformSliderChange = onPlayerWaveformSliderChange
                     )
@@ -993,8 +980,6 @@ fun SettingsPage(
                         onPlaybackCrossfadeNextChange = onPlaybackCrossfadeNextChange,
                         playbackCrossfadeInMs = playbackCrossfadeInMs,
                         onPlaybackCrossfadeInMsChange = onPlaybackCrossfadeInMsChange,
-                        playbackCrossfadeOutMs = playbackCrossfadeOutMs,
-                        onPlaybackCrossfadeOutMsChange = onPlaybackCrossfadeOutMsChange,
                         playbackVolumeNormalization = playbackVolumeNormalization,
                         onPlaybackVolumeNormalizationChange = onPlaybackVolumeNormalizationChange,
                         playbackVolumeBalance = playbackVolumeBalance,
@@ -1031,6 +1016,10 @@ fun SettingsPage(
                         onPreferHighRefreshRateChange = onPreferHighRefreshRateChange,
                         favoriteToKugou = favoriteToKugou,
                         onFavoriteToKugouChange = onFavoriteToKugouChange,
+                        favoriteToNetease = favoriteToNetease,
+                        onFavoriteToNeteaseChange = onFavoriteToNeteaseChange,
+                        favoriteToQq = favoriteToQq,
+                        onFavoriteToQqChange = onFavoriteToQqChange,
                         favoriteSyncLocal = favoriteSyncLocal,
                         onFavoriteSyncLocalChange = onFavoriteSyncLocalChange,
                         onOpenHomeOrder = { onSettingsSubPageChange("home_order") }
@@ -1065,6 +1054,7 @@ fun SettingsPage(
         // 壁纸添加入口已移入「背景壁纸与相册」卡片的「添加壁纸」按钮，
         // 不再在屏幕右下角常驻悬浮加号（会遮住材质预览/主色行）。
     }
+    } // LxDefaultRippleProvider
 }
 
 /**
@@ -1100,6 +1090,8 @@ internal fun SettingsAppearanceContent(
     currentUri: String? = null,
     bgOpacity: Float = 0.5f,
     onOpacityChange: (Float) -> Unit = {},
+    bgBlur: Float = 0f,
+    onBlurChange: (Float) -> Unit = {},
     onBackgroundImageChange: (String?) -> Unit = {},
     onRegisterPickAction: (((() -> Unit) -> Unit))? = null
 ) {
@@ -1148,26 +1140,52 @@ internal fun SettingsAppearanceContent(
         activeAppearancePack?.seedHex ?: themeSeedColor
     }
 
-    // 以前点色块会直接把 themePackId 清空（MainActivity 里的互斥），用户看到的是
-    // "主题包突然失效"，也不理解圆角/材质为什么一起回默认。现在先弹窗问一句。
-    var pendingSeedHex by remember { mutableStateOf<String?>(null) }
-    var pendingFollowCover by remember { mutableStateOf(false) }
-
+    // 配色与主题包的关系（统一规则）：
+    //   · 没有主题包：直接改全局种子色
+    //   · 内置主题包生效：改色 / 开启跟随封面时自动另存为「X · 我的」用户包，保留材质 / 组件
+    //   · 用户主题包生效：直接更新当前包（改色 / 跟随封面都不会退出主题包、不丢材质组件）
+    val isBuiltInPack: (com.example.lxmusic.ui.design.ThemePack) -> Boolean = { pack ->
+        com.example.lxmusic.ui.design.LxThemePacks.all().any { it.id == pack.id }
+    }
     val applySeed: (String) -> Unit = { hex ->
         dynamicColorLocal = false
         settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
         onDynamicColorChange(false)
-        onThemeSeedColorChange(hex)
+        val currentPack = com.example.lxmusic.ui.design.ThemePackStore.find(context, appearanceRepo.themePackId)
+        if (currentPack != null) {
+            if (isBuiltInPack(currentPack)) {
+                com.example.lxmusic.ui.settings.duplicatePackWithSeed(
+                    context, appearanceRepo, currentPack, hex,
+                )
+            } else {
+                val updated = currentPack.copy(seedHex = hex.removePrefix("#").uppercase())
+                com.example.lxmusic.ui.design.ThemePackStore.save(context, updated)
+                appearanceRepo.themePackId = updated.id
+                appearanceRepo.dynamicColor = false
+            }
+        } else {
+            onThemeSeedColorChange(hex)
+        }
     }
     val applyFollowCover: (Boolean) -> Unit = { enabled ->
         dynamicColorLocal = enabled
         settingsPrefs.edit().putBoolean("dynamic_color", enabled).apply()
+        if (enabled) {
+            val currentPack = com.example.lxmusic.ui.design.ThemePackStore.find(context, appearanceRepo.themePackId)
+            if (currentPack != null && isBuiltInPack(currentPack)) {
+                // 内置包：另存一份用户包（保留材质 / 组件 / 圆角），再让主色跟随封面
+                com.example.lxmusic.ui.settings.duplicatePackAsUser(
+                    context = context,
+                    repo = appearanceRepo,
+                    source = currentPack,
+                    description = "从「${currentPack.name}」复制，跟随封面取色",
+                )
+            }
+        }
         onDynamicColorChange(enabled)
     }
     // 所有"改种子色"的入口（色块 / 色相 / 亮度 / 强度 / 种子色弹窗）统一走这里
-    val requestSeed: (String) -> Unit = { hex ->
-        if (activeAppearancePack != null) pendingSeedHex = hex else applySeed(hex)
-    }
+    val requestSeed: (String) -> Unit = applySeed
 
     val paletteStyleDescriptions = remember {
         mapOf(
@@ -1187,73 +1205,61 @@ internal fun SettingsAppearanceContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LxSpacing.l)
     ) {
-        // ==================== 2/3. 外观与配色（两套皮肤共用同一套选项） ====================
+        // ==================== 外观（统一入口：明暗 / 主题色 / 壁纸 / 桌面图标 / 界面风格 / 材质与底栏 / 主题包） ====================
         // 皮肤只决定「材质」（白卡 / 主题色块）；选项、顺序、行为完全一致。
-            ModernAppearanceSections(
-                darkMode = themeDarkMode,
-                onDarkModeChange = { mode ->
-                    settingsPrefs.edit().putString("theme_dark_mode", mode).apply()
-                    onThemeDarkModeChange(mode)
-                },
-                seedHex = effectiveSeedHex,
-                onSeedChange = requestSeed,
-                followCover = dynamicColorLocal,
-                onFollowCoverChange = { enabled ->
-                    // 打开「跟随封面取色」同样会退出主题包（封面主色会盖掉包的配色），
-                    // 所以也要先确认；关掉的时候不涉及主题包，直接生效。
-                    if (enabled && activeAppearancePack != null) pendingFollowCover = true
-                    else applyFollowCover(enabled)
-                },
-                onCustomClick = { showSeedDialog = true },
-                animateColors = themeColorAnimation,
-                onAnimateColorsChange = { enabled ->
-                    settingsPrefs.edit().putBoolean("theme_color_animation", enabled).apply()
-                    onThemeColorAnimationChange(enabled)
-                },
-                paletteStyleLabel = paletteStyleDescriptions[themePaletteStyle] ?: themePaletteStyle,
-                onPaletteStyleClick = { showStyleDialog = true },
-                skin = if (isModernSkin) "modern" else "dynamic",
-                onSkinChange = { mode ->
-                    val modern = mode == "modern"
-                    onThemeModeChange(mode)
-                    // 切皮肤时把悬浮底栏 / 毛玻璃一起带到该皮肤的默认形态，
-                    // 否则会出现「原生皮肤 + 悬浮胶囊」这种四不像组合。
-                    onFloatingBottomBarChange(modern)
-                    onLiquidGlassChange(modern)
-                    com.example.lxmusic.data.LiquidGlassSettings(context).saveEnabled(modern)
-                },
-            )
-
-        // ==================== 5. 背景壁纸与相册 ====================
-        Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.s)) {
-            Text(
-                text = "背景壁纸与相册",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            ThemeCustomizationSection(
-                onAddPreset = { filePath, _ ->
-                    onBackgroundImageChange(filePath.toString())
-                },
-                currentBgImageUri = currentUri,
-                hasBackgroundImage = currentUri != null,
-                bgOpacity = bgOpacity,
-                onOpacityChange = onOpacityChange,
-                onResetDefaults = {
-                    onBackgroundImageChange(null)
-                    onOpacityChange(0.5f)
-                },
-                onClearBackgroundImage = {
-                    onBackgroundImageChange(null)
-                },
-                onRegisterPickAction = { action ->
-                    onRegisterPickAction?.invoke(action)
-                }
-            )
-        }
+        ModernAppearanceSections(
+            darkMode = themeDarkMode,
+            onDarkModeChange = { mode ->
+                settingsPrefs.edit().putString("theme_dark_mode", mode).apply()
+                onThemeDarkModeChange(mode)
+            },
+            seedHex = effectiveSeedHex,
+            onSeedChange = requestSeed,
+            followCover = dynamicColorLocal,
+            onFollowCoverChange = { enabled -> applyFollowCover(enabled) },
+            onCustomClick = { showSeedDialog = true },
+            animateColors = themeColorAnimation,
+            onAnimateColorsChange = { enabled ->
+                settingsPrefs.edit().putBoolean("theme_color_animation", enabled).apply()
+                onThemeColorAnimationChange(enabled)
+            },
+            paletteStyleLabel = paletteStyleDescriptions[themePaletteStyle] ?: themePaletteStyle,
+            onPaletteStyleClick = { showStyleDialog = true },
+            skin = if (isModernSkin) "modern" else "dynamic",
+            onSkinChange = { mode ->
+                val modern = mode == "modern"
+                onThemeModeChange(mode)
+                // 切皮肤时把悬浮底栏 / 毛玻璃一起带到该皮肤的默认形态，
+                // 否则会出现「原生皮肤 + 悬浮胶囊」这种四不像组合。
+                onFloatingBottomBarChange(modern)
+                onLiquidGlassChange(modern)
+                com.example.lxmusic.data.LiquidGlassSettings(context).saveEnabled(modern)
+            },
+            wallpaperSection = {
+                ThemeCustomizationSection(
+                    onAddPreset = { filePath, _ ->
+                        onBackgroundImageChange(filePath.toString())
+                    },
+                    currentBgImageUri = currentUri,
+                    hasBackgroundImage = currentUri != null,
+                    bgOpacity = bgOpacity,
+                    onOpacityChange = onOpacityChange,
+                    bgBlur = bgBlur,
+                    onBlurChange = onBlurChange,
+                    onResetDefaults = {
+                        onBackgroundImageChange(null)
+                        onOpacityChange(0.5f)
+                        onBlurChange(0f)
+                    },
+                    onClearBackgroundImage = {
+                        onBackgroundImageChange(null)
+                    },
+                    onRegisterPickAction = { action ->
+                        onRegisterPickAction?.invoke(action)
+                    }
+                )
+            },
+        )
 
         // 种子色选择与高级调色对话框 (BottomSheet)
         if (showSeedDialog) {
@@ -1281,83 +1287,6 @@ internal fun SettingsAppearanceContent(
                     saveCustomPalette(customPalette.filter { !it.equals(hex, ignoreCase = true) })
                 }
             )
-        }
-
-        // ==================== 主题包 × 配色 的确认弹窗 ====================
-        // 选「复制成我的主题再改色」时会复制当前包并只换配色，圆角 / 材质 / 皮肤全部保留。
-        activeAppearancePack?.let { pack ->
-            pendingSeedHex?.let { hex ->
-                LxAlertDialog(
-                    onDismissRequest = { pendingSeedHex = null },
-                    containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
-                    title = { Text("改配色会退出主题包", fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "当前配色来自主题包「${pack.name}」。选一种方式继续：",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            PackConflictOption(
-                                title = "退出主题包，用这个颜色",
-                                desc = "圆角 / 材质 / 组件形态回到默认；皮肤保持当前设置",
-                                onClick = {
-                                    pendingSeedHex = null
-                                    applySeed(hex)
-                                },
-                            )
-                            PackConflictOption(
-                                title = "复制成我的主题再改色",
-                                desc = "保留包的圆角 / 材质 / 皮肤，只换配色（推荐）",
-                                highlight = true,
-                                onClick = {
-                                    pendingSeedHex = null
-                                    com.example.lxmusic.ui.settings.duplicatePackWithSeed(
-                                        context, appearanceRepo, pack, hex,
-                                    )
-                                    dynamicColorLocal = false
-                                    settingsPrefs.edit().putBoolean("dynamic_color", false).apply()
-                                    onDynamicColorChange(false)
-                                },
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { pendingSeedHex = null }) { Text("取消") }
-                    },
-                )
-            }
-
-            if (pendingFollowCover) {
-                LxAlertDialog(
-                    onDismissRequest = { pendingFollowCover = false },
-                    containerColor = com.example.lxmusic.ui.theme.lxChromeTokens().itemColor,
-                    title = { Text("开启跟随封面会退出主题包", fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "「跟随封面取色」会用当前歌曲的封面主色替换配色，主题包「${pack.name}」会因此失效。" +
-                                    "圆角 / 材质 / 组件形态会回到默认。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            PackConflictOption(
-                                title = "退出主题包并跟随封面",
-                                desc = "配色随歌曲封面变化",
-                                onClick = {
-                                    pendingFollowCover = false
-                                    applyFollowCover(true)
-                                },
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { pendingFollowCover = false }) { Text("取消") }
-                    },
-                )
-            }
         }
 
         // 取色风格对话框
@@ -1454,8 +1383,12 @@ internal fun SettingsGeneralContent(
     onHapticEnabledChange: (Boolean) -> Unit = {},
     preferHighRefreshRate: Boolean = false,
     onPreferHighRefreshRateChange: (Boolean) -> Unit = {},
-    favoriteToKugou: Boolean = false,
+    favoriteToKugou: Boolean = true,
     onFavoriteToKugouChange: (Boolean) -> Unit = {},
+    favoriteToNetease: Boolean = true,
+    onFavoriteToNeteaseChange: (Boolean) -> Unit = {},
+    favoriteToQq: Boolean = true,
+    onFavoriteToQqChange: (Boolean) -> Unit = {},
     favoriteSyncLocal: Boolean = false,
     onFavoriteSyncLocalChange: (Boolean) -> Unit = {},
     onOpenHomeOrder: () -> Unit = {}
@@ -1532,6 +1465,36 @@ internal fun SettingsGeneralContent(
 
     Spacer(modifier = Modifier.height(LxSpacing.m))
 
+    // 通知栏退出按钮（默认关闭；开启后在系统播放通知最右侧显示，点击停止播放并完全退出应用）
+    var notificationExitButtonLocal by remember {
+        mutableStateOf(
+            settingsPrefs.getBoolean(
+                com.example.lxmusic.data.SettingsRepository.Keys.NOTIFICATION_EXIT_BUTTON,
+                false
+            )
+        )
+    }
+    SettingsSwitchItem(
+        icon = LxIcons.Close,
+        title = "通知栏退出按钮",
+        description = "开启后在系统播放通知栏最右侧显示退出按钮，点击立即停止播放并退出应用",
+        checked = notificationExitButtonLocal,
+        onCheckedChange = { enabled ->
+            notificationExitButtonLocal = enabled
+            settingsPrefs.edit()
+                .putBoolean(
+                    com.example.lxmusic.data.SettingsRepository.Keys.NOTIFICATION_EXIT_BUTTON,
+                    enabled
+                )
+                .apply()
+            settingsContext.sendBroadcast(
+                Intent("com.example.lxmusic.SETTINGS_CHANGED")
+            )
+        }
+    )
+
+    Spacer(modifier = Modifier.height(LxSpacing.m))
+
     // 触感反馈
     var hapticEnabledLocal by remember { mutableStateOf(hapticEnabled) }
     SettingsSwitchItem(
@@ -1564,38 +1527,7 @@ internal fun SettingsGeneralContent(
 
     Spacer(modifier = Modifier.height(LxSpacing.m))
 
-    // 收藏到酷狗官方列表（默认关闭；开启后收藏/喜欢写入酷狗账号的喜欢歌单）
-    var favoriteToKugouLocal by remember { mutableStateOf(favoriteToKugou) }
-    SettingsSwitchItem(
-        icon = LxIcons.Favorite,
-        title = "收藏到酷狗官方列表",
-        description = "开启后「喜欢/收藏」歌曲写入酷狗账号的喜欢歌单，关闭恢复本地收藏",
-        checked = favoriteToKugouLocal,
-        onCheckedChange = { enabled ->
-            favoriteToKugouLocal = enabled
-            settingsPrefs.edit().putBoolean("favorite_to_kugou", enabled).apply()
-            onFavoriteToKugouChange(enabled)
-        }
-    )
-
-    Spacer(modifier = Modifier.height(LxSpacing.m))
-
-    // 收藏的歌曲同步到本地收藏（依赖上方官方收藏开启，关闭时置灰不可点）
-    var syncLocalFavoriteLocal by remember { mutableStateOf(favoriteSyncLocal) }
-    SettingsSwitchItem(
-        icon = LxIcons.FavoriteBorder,
-        title = "收藏的歌曲同步到本地收藏",
-        description = "开启官方收藏后，喜欢/收藏的歌曲同时加入本地“我的收藏”",
-        checked = syncLocalFavoriteLocal && favoriteToKugouLocal,
-        onCheckedChange = { enabled ->
-            syncLocalFavoriteLocal = enabled
-            settingsPrefs.edit().putBoolean("favorite_sync_local", enabled).apply()
-            onFavoriteSyncLocalChange(enabled)
-        },
-        enabled = favoriteToKugouLocal
-    )
-
-    Spacer(modifier = Modifier.height(LxSpacing.m))
+    // 收藏同步开关已移到设置首页「音乐库与同步」统一管理
 
     // ===== 本地收藏数据导出 / 导入（防止卸载丢失本地收藏） =====
     val backupScope = rememberCoroutineScope()
@@ -2896,7 +2828,7 @@ internal fun SettingsAboutContent() {
  * 1. 背景动效与氛围（频谱律动、灵动流体、极简弥散、封面模糊、动态渐变、壁纸背景与音频律动）
  * 2. 黑胶唱片与封面（圆形专辑、旋转动画、黑胶质感、机械唱针、复古底座、触屏切歌词）
  * 3. 歌词特效与体验（逐字卡拉OK、MeiloX 液态歌词、歌词景深虚化、拖动预览）
- * 4. 播放控制与进度条（简约风控件、波浪动态进度条、紧凑控制栏）
+ * 4. 播放控制与进度条（简约风控件、波浪动态进度条）
  */
 @Composable
 internal fun SettingsPlayerStageContent(
@@ -2964,8 +2896,6 @@ internal fun SettingsPlayerStageContent(
     // 播放控制与进度条
     playerMinimalistControls: Boolean = true,
     onPlayerMinimalistControlsChange: (Boolean) -> Unit = {},
-    playerCompactControls: Boolean,
-    onPlayerCompactControlsChange: (Boolean) -> Unit,
     playerWaveformSlider: Boolean,
     onPlayerWaveformSliderChange: (Boolean) -> Unit
 ) {
@@ -3572,18 +3502,6 @@ internal fun SettingsPlayerStageContent(
                     )
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-
-                // 紧凑控制栏
-                PlayerSettingSwitchRow(
-                    title = "紧凑控制栏",
-                    subtitle = "仅歌词页生效：隐藏播放模式与列表按钮，控制键与进度条紧凑下沉",
-                    checked = playerCompactControls,
-                    onCheckedChange = onPlayerCompactControlsChange
-                )
             }
         }
     }
@@ -3646,8 +3564,6 @@ fun SettingsPlaybackContent(
     onPlaybackCrossfadeNextChange: (Boolean) -> Unit,
     playbackCrossfadeInMs: Int,
     onPlaybackCrossfadeInMsChange: (Int) -> Unit,
-    playbackCrossfadeOutMs: Int,
-    onPlaybackCrossfadeOutMsChange: (Int) -> Unit,
     playbackVolumeNormalization: Boolean,
     onPlaybackVolumeNormalizationChange: (Boolean) -> Unit,
     playbackVolumeBalance: Float,
@@ -4074,10 +3990,10 @@ fun SettingsPlaybackContent(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                 )
 
-                // (2) 切歌交叉淡化
+                // (2) 切歌交叉淡化（单播放器：立即切歌 + 新曲淡入）
                 PlayerSettingSwitchRow(
                     title = "切歌交叉淡化 (Crossfade)",
-                    subtitle = "切歌时当前歌曲渐出同时下一首平滑淡入，DJ 无缝衔接",
+                    subtitle = "切歌后新歌从静音平滑淡入；旧曲立即切换不阻塞（单播放器不支持两首重叠）",
                     checked = playbackCrossfadeNext,
                     onCheckedChange = onPlaybackCrossfadeNextChange
                 )
@@ -4099,7 +4015,7 @@ fun SettingsPlaybackContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "下一首淡入时长",
+                                text = "切歌淡入时长",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
@@ -4113,33 +4029,6 @@ fun SettingsPlaybackContent(
                         LxSlider(
                             value = playbackCrossfadeInMs.toFloat(),
                             onValueChange = { onPlaybackCrossfadeInMsChange(it.toInt()) },
-                            valueRange = 0f..3000f,
-                            steps = 29,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(LxSpacing.s))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "当前曲淡出时长",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "${playbackCrossfadeOutMs} ms",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        LxSlider(
-                            value = playbackCrossfadeOutMs.toFloat(),
-                            onValueChange = { onPlaybackCrossfadeOutMsChange(it.toInt()) },
                             valueRange = 0f..3000f,
                             steps = 29,
                             modifier = Modifier.fillMaxWidth()

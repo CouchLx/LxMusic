@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -54,10 +56,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.lxmusic.BuildConfig
 import com.example.lxmusic.UpdateChecker
 import com.example.lxmusic.UpdateInfo
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.design.LxTheme
 
 /**
  * 格式化字节大小（如 24.5 MB）
@@ -87,12 +91,14 @@ fun AppUpdateDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = LxTheme.colors
 
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(updateInfo.assetSize) }
     var downloadError by remember { mutableStateOf<String?>(null) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
 
     BasicAlertDialog(
         onDismissRequest = {
@@ -107,8 +113,7 @@ fun AppUpdateDialog(
     ) {
         Surface(
             shape = LxRadius.xxl,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
+            color = colors.surface,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)
@@ -127,13 +132,13 @@ fun AppUpdateDialog(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(LxRadius.md)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(colors.accentSoft),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = LxIcons.SystemUpdate,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = colors.accent,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -145,7 +150,7 @@ fun AppUpdateDialog(
                             text = "发现新版本",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = colors.textPrimary
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +159,7 @@ fun AppUpdateDialog(
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                             Icon(
                                 imageVector = LxIcons.ArrowForward,
@@ -162,13 +167,13 @@ fun AppUpdateDialog(
                                 modifier = Modifier
                                     .size(12.dp)
                                     .padding(horizontal = 2.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = colors.iconMuted
                             )
                             Text(
                                 text = "v${updateInfo.versionName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = colors.accent
                             )
                         }
                     }
@@ -182,7 +187,7 @@ fun AppUpdateDialog(
                         text = updateInfo.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                 }
@@ -192,13 +197,13 @@ fun AppUpdateDialog(
                     text = "更新内容：",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary
                 )
                 Spacer(modifier = Modifier.height(LxSpacing.xs))
 
                 Surface(
                     shape = LxRadius.md,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                    color = colors.surfaceMuted,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 60.dp, max = 220.dp)
@@ -214,7 +219,7 @@ fun AppUpdateDialog(
                             text = changelog,
                             style = MaterialTheme.typography.bodyMedium,
                             lineHeight = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = colors.textPrimary
                         )
                     }
                 }
@@ -237,13 +242,13 @@ fun AppUpdateDialog(
                         Text(
                             text = if (downloadProgress > 0f) "正在下载 ${(downloadProgress * 100).toInt()}%" else "连接中...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = colors.accent
                         )
                         if (totalBytes > 0) {
                             Text(
                                 text = "${formatFileSize(downloadedBytes)} / ${formatFileSize(totalBytes)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.textSecondary
                             )
                         }
                     }
@@ -268,7 +273,7 @@ fun AppUpdateDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     // 左侧：不再提示
-                    TextButton(
+                    LxTextButton(
                         onClick = {
                             onIgnoreVersion()
                             onDismiss()
@@ -277,7 +282,7 @@ fun AppUpdateDialog(
                     ) {
                         Text(
                             text = "不再提示",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.textSecondary
                         )
                     }
 
@@ -286,9 +291,12 @@ fun AppUpdateDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
-                        TextButton(
+                        LxTextButton(
                             onClick = {
                                 if (isDownloading) {
+                                    // 真取消：取消协程并中断底层网络请求
+                                    downloadJob?.cancel()
+                                    downloadJob = null
                                     isDownloading = false
                                 }
                                 onDismiss()
@@ -297,22 +305,24 @@ fun AppUpdateDialog(
                             Text(if (isDownloading) "取消" else "稍后")
                         }
 
-                        Button(
+                        LxButton(
                             onClick = {
-                                val isDirectApk = updateInfo.apkUrl.endsWith(".apk", ignoreCase = true) ||
-                                        updateInfo.apkUrl.contains(".apk?")
+                                // apkUrls 已按优先级排好：自有服务器 → 实测最快国内镜像 → GitHub 直链兜底
+                                val urls = updateInfo.apkUrls.ifEmpty {
+                                    listOfNotNull(updateInfo.apkUrl.takeIf { it.isNotBlank() })
+                                }.filter { it.isNotBlank() }.distinct()
+                                val preferredUrl = urls.firstOrNull() ?: updateInfo.apkUrl
+                                val isDirectApk = preferredUrl.endsWith(".apk", ignoreCase = true) ||
+                                        preferredUrl.contains(".apk?")
                                 if (isDirectApk) {
-                                    scope.launch {
+                                    downloadJob = scope.launch {
                                         isDownloading = true
                                         downloadError = null
-                                        // 多镜像下载：GitHub 直链 + 国内加速镜像，失败自动切换
-                                        val urls = buildList {
-                                            updateInfo.apkUrl.takeIf { it.isNotBlank() }?.let { add(it) }
-                                            addAll(updateInfo.apkUrls)
-                                        }.distinct()
                                         val apkUri = UpdateChecker.downloadApk(
                                             context = context,
                                             urls = urls,
+                                            expectedSize = updateInfo.assetSize,
+                                            expectedSha256 = updateInfo.sha256,
                                             onProgress = { downloaded, total ->
                                                 downloadedBytes = downloaded
                                                 if (total > 0) {
@@ -322,6 +332,7 @@ fun AppUpdateDialog(
                                             }
                                         )
                                         isDownloading = false
+                                        downloadJob = null
                                         if (apkUri != null) {
                                             // 安装前先把本地收藏静默备份到 下载/LxMusic，避免升级/重装丢数据
                                             val backupOutcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

@@ -1,4 +1,5 @@
 ﻿package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxTextButton
 
 import android.content.Context
 import android.widget.Toast
@@ -74,14 +75,14 @@ fun ActivationGate(context: Context = LocalContext.current) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                LxTextButton(onClick = {
                     showLoginPrompt = false
                     visible = false
                     AppUiEvents.requestLogin = true
                 }) { Text("去登录") }
             },
             dismissButton = {
-                TextButton(onClick = {
+                LxTextButton(onClick = {
                     showLoginPrompt = false
                     visible = false
                     SettingsRepository.get(context).requestHomeRefresh()
@@ -119,7 +120,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
             }
         },
         confirmButton = {
-            TextButton(
+            LxTextButton(
                 enabled = !activating && code.isNotBlank(),
                 onClick = {
                     activating = true
@@ -148,7 +149,7 @@ fun ActivationGate(context: Context = LocalContext.current) {
             ) { Text(if (activating) "激活中…" else "激活并开始使用") }
         },
         dismissButton = {
-            TextButton(
+            LxTextButton(
                 onClick = {
                     prefs.edit().putString(KEY_PROMPT_VERSION, BuildConfig.VERSION_NAME).apply()
                     Toast.makeText(context, "已进入本地音乐模式", Toast.LENGTH_SHORT).show()

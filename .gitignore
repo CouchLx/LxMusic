@@ -57,3 +57,8 @@ keystore.properties
 # 交接文档（含敏感信息，不进公开仓库）
 /HANDOFF*.md
 /docs/HANDOFF*.md
+
+# 本地审查/设计笔记（含服务器地址、本地路径等敏感信息，不进公开仓库）
+/docs/deep-review/0[234]-*.md
+/docs/deep-review/server-sync-update.js
+/docs/design/

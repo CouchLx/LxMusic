@@ -52,6 +52,8 @@ data class LxColors(
     val surface: Color,
     /** 二级表面：卡片里的列表块、选中态、sheet 拖拽区 */
     val surfaceElevated: Color,
+    /** 凹槽块/分组块：放在 surface 卡片或面板里的中性底块（两套皮都保持中性层级） */
+    val surfaceMuted: Color,
     /** 主文本：标题、歌名。弱化到 87% 而不是纯黑，避免生硬 */
     val textPrimary: Color,
     /** 次文本：歌手、副标题 */
@@ -95,6 +97,7 @@ fun lxColors(
     canvas = scheme.background,
     surface = scheme.surfaceContainerLow,
     surfaceElevated = scheme.surfaceContainerHigh,
+    surfaceMuted = scheme.surfaceVariant,
     textPrimary = scheme.onSurface.copy(alpha = 0.94f),
     textSecondary = scheme.onSurfaceVariant.copy(alpha = 0.78f),
     textTertiary = scheme.onSurfaceVariant.copy(alpha = 0.56f),
@@ -305,6 +308,7 @@ private val lxFallbackColors = LxColors(
     canvas = Color(0xFFF7F7F9),
     surface = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFEDEDF1),
+    surfaceMuted = Color(0xFFEDEDF1),
     textPrimary = Color(0xFF1B1B1F),
     textSecondary = Color(0xFF4A4A52),
     textTertiary = Color(0xFF7A7A85),

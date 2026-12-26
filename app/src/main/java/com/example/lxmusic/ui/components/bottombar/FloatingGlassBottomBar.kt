@@ -136,9 +136,16 @@ fun FloatingGlassBottomBar(
     navBarOpacity: Float = 1f,
     // 纯色主题（无壁纸）：用不透明表面色 + 柔和阴影，避免在纯色背景上叠玻璃变成灰块
     solidSurface: Boolean = false,
+    // 纸面/纯平材质：开启后沿用同款滑动/形变动画，但只画一层主题色指示器（无折射/高光/阴影）
+    indicatorEnabled: Boolean = false,
+    // 纸面/纯平指示器是否保留点击/长按放大形变（false = 只滑动，不放大不变形）
+    indicatorPressScale: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    if (!isBlurEnabled || backdrop == null) {
+    val glassBackdrop = backdrop?.takeIf { isBlurEnabled }
+    val glassActive = glassBackdrop != null
+    val coloredIndicator = indicatorEnabled && !glassActive
+    if (!glassActive && !coloredIndicator) {
         FloatingGlassBottomBarFallback(
             modifier = modifier,
             navBarOpacity = navBarOpacity,
@@ -254,6 +261,8 @@ fun FloatingGlassBottomBar(
         contentAlignment = Alignment.CenterStart
     ) {
         // 第一层：外壳与中性色内容
+        if (glassActive) {
+        val activeBackdrop = glassBackdrop!!
         Row(
             Modifier
                 .clearAndSetSemantics {}
@@ -264,7 +273,7 @@ fun FloatingGlassBottomBar(
                 }
                 .graphicsLayer { translationX = panelOffset }
                 .drawBackdrop(
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     shape = { CircleShape },
                     effects = {
                         if (isBlurEnabled) {
@@ -312,7 +321,24 @@ fun FloatingGlassBottomBar(
             verticalAlignment = Alignment.CenterVertically,
             content = content
         )
+        } else {
+            // 纸面 / 纯平：保留原回退路径的外壳观感，但接入同一套滑动 / 形变动画
+            FloatingGlassBottomBarSurface(
+                modifier = Modifier
+                    .onGloballyPositioned { coords ->
+                        totalWidthPx = coords.size.width.toFloat()
+                        val contentWidthPx = totalWidthPx - with(density) { FloatingBottomBarHorizontalPadding.toPx() * 2f }
+                        tabWidthPx = contentWidthPx / tabsCount
+                    }
+                    .graphicsLayer { translationX = panelOffset },
+                navBarOpacity = navBarOpacity,
+                solidSurface = solidSurface,
+                content = content
+            )
+        }
 
+        if (glassActive) {
+        val activeBackdrop = glassBackdrop!!
         // 第二层：着色采样层（alpha 0f，绘制全套效果并应用主题色 ColorFilter）
         CompositionLocalProvider(
             LocalFloatingBottomBarTabScale provides {
@@ -327,7 +353,7 @@ fun FloatingGlassBottomBar(
                     .layerBackdrop(tabsBackdrop)
                     .graphicsLayer { translationX = panelOffset }
                     .drawBackdrop(
-                        backdrop = backdrop,
+                        backdrop = activeBackdrop,
                         shape = { CircleShape },
                         effects = {
                             if (isBlurEnabled) {
@@ -353,9 +379,12 @@ fun FloatingGlassBottomBar(
                 content = content
             )
         }
+        }
 
-        // 第三层：移动水滴透镜滑块（采样 combinedBackdrop）
+        // 第三层：移动指示器
         if (tabWidthPx > 0f) {
+            if (glassActive) {
+            val activeBackdrop = glassBackdrop!!
             Box(
                 Modifier
                     .padding(horizontal = FloatingBottomBarHorizontalPadding)
@@ -373,7 +402,7 @@ fun FloatingGlassBottomBar(
                     .then(if (isBlurEnabled) interactiveHighlight.gestureModifier else Modifier)
                     .then(dampedDragAnimation.modifier)
                     .drawBackdrop(
-                        backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                        backdrop = rememberCombinedBackdrop(activeBackdrop, tabsBackdrop),
                         shape = { CircleShape },
                         effects = {
                             if (isBlurEnabled) {
@@ -422,12 +451,55 @@ fun FloatingGlassBottomBar(
                         }
                     )
             )
+            } else {
+                // 纸面 / 纯平指示器：沿用玻璃指示器同款的滑动 / 按压 / 拖动速度拉伸动效，
+                // 只去掉模糊、折射、高光、阴影，保留一层主题色胶囊
+                Box(
+                    Modifier
+                        .padding(horizontal = FloatingBottomBarHorizontalPadding)
+                        .graphicsLayer {
+                            val contentWidth = totalWidthPx - with(density) { FloatingBottomBarHorizontalPadding.toPx() * 2f }
+                            val singleTabWidth = contentWidth / tabsCount
+                            val progressOffset = dampedDragAnimation.value * singleTabWidth
+
+                            translationX = if (isLtr) {
+                                progressOffset + panelOffset
+                            } else {
+                                -progressOffset + panelOffset
+                            }
+                            // 按压/长按时的整体放大（可用「指示器点击放大」关闭）
+                            var sx = 1f
+                            var sy = 1f
+                            if (indicatorPressScale) {
+                                sx = dampedDragAnimation.scaleX
+                                sy = dampedDragAnimation.scaleY
+                            }
+                            // 拖动时的速度拉伸 / 侧压：与玻璃指示器同一套公式
+                            val jellyVelocity = dampedDragAnimation.velocity / 10f
+                            sx /= 1f - (jellyVelocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                            sy *= 1f - (jellyVelocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            scaleX = sx
+                            scaleY = sy
+                        }
+                        .then(dampedDragAnimation.modifier)
+                        .height(56.dp)
+                        .width(
+                            with(density) {
+                                ((totalWidthPx - FloatingBottomBarHorizontalPadding.toPx() * 2f) / tabsCount).toDp()
+                            }
+                        )
+                        .background(
+                            color = accentColor.copy(alpha = if (isInLightTheme) 0.15f else 0.26f),
+                            shape = CircleShape
+                        )
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun FloatingGlassBottomBarFallback(
+private fun FloatingGlassBottomBarSurface(
     modifier: Modifier = Modifier,
     navBarOpacity: Float = 1f,
     solidSurface: Boolean = false,
@@ -469,23 +541,36 @@ private fun FloatingGlassBottomBarFallback(
     } else {
         Modifier
     }
+    Row(
+        modifier = modifier
+            .then(shadowModifier)
+            .clip(CircleShape)
+            .background(barColor)
+            .then(borderModifier)
+            .height(LxChrome.barHeight)
+            .padding(
+                horizontal = FloatingBottomBarHorizontalPadding,
+                vertical = FloatingBottomBarVerticalPadding
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
 
+@Composable
+private fun FloatingGlassBottomBarFallback(
+    modifier: Modifier = Modifier,
+    navBarOpacity: Float = 1f,
+    solidSurface: Boolean = false,
+    content: @Composable RowScope.() -> Unit
+) {
     Box(
         modifier = modifier.width(IntrinsicSize.Min),
         contentAlignment = Alignment.CenterStart
     ) {
-        Row(
-            modifier = Modifier
-                .then(shadowModifier)
-                .clip(CircleShape)
-                .background(barColor)
-                .then(borderModifier)
-                .height(LxChrome.barHeight)
-                .padding(
-                    horizontal = FloatingBottomBarHorizontalPadding,
-                    vertical = FloatingBottomBarVerticalPadding
-                ),
-            verticalAlignment = Alignment.CenterVertically,
+        FloatingGlassBottomBarSurface(
+            navBarOpacity = navBarOpacity,
+            solidSurface = solidSurface,
             content = content
         )
     }

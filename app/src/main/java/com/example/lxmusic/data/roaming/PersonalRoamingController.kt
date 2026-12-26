@@ -3,10 +3,8 @@ package com.example.lxmusic.data.roaming
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import com.example.lxmusic.NeteaseApi
 import com.example.lxmusic.PlayerViewModel
 import com.example.lxmusic.model.SongInfo
-import com.example.lxmusic.toSongInfo
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,7 +25,9 @@ data class RoamingChoice(
     val code: String,
     val title: String,
     val subtitle: String = "",
-    val scene: Boolean = false
+    val scene: Boolean = false,
+    val poolId: String = "",
+    val iconUrl: String = ""
 ) {
     val key: String get() = if (scene) "scene:$code" else code
     val mode: String get() = if (scene) "SCENE_RCMD" else code
@@ -94,10 +94,13 @@ data class RoamingState(
 class PersonalRoamingController(
     context: Context,
     private val player: PlayerViewModel,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val repository: RoamingRepository,
+    prefsName: String = "roaming",
+    private val initialCatalog: RoamingCatalog = RoamingCatalog.fallback
 ) {
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("roaming", Context.MODE_PRIVATE)
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     val state = MutableStateFlow(loadState())
 
@@ -118,8 +121,8 @@ class PersonalRoamingController(
         // 进程被杀 / 重启后队列本身会恢复（PlayerViewModel 还原 queue），但漫游状态是内存态的：
         // 之前会变成「有歌在放但不在漫游、也不补货」。这里把 active + 模式 + 原队列一起恢复。
         if (prefs.getBoolean(KEY_ACTIVE, false)) {
-            val selection = prefs.getString("selection", "DEFAULT").orEmpty()
-            val choice = RoamingCatalog.fallback.choices.find { it.key == selection }
+            val selection = prefs.getString("selection", null).orEmpty()
+            val choice = initialCatalog.choices.find { it.key == selection }
             if (choice != null) {
                 activeChoice = choice
                 originalQueue = runCatching {
@@ -132,18 +135,27 @@ class PersonalRoamingController(
                 Log.d("LxMusicRoaming", "恢复漫游：${choice.title}，原队列 ${originalQueue.size} 首")
             }
         }
+        // 动态目录（QQ 等）：异步拉最新场景，失败或未实现则保留构造时传入的内置目录
+        refreshCatalog()
         scope.launch {
             player.uiState.collect { s ->
                 if (!state.value.active) return@collect
                 val song = s.currentSong
-                // 恢复出来的漫游态校验：当前歌不是网易云歌了（用户手动切了别的）→ 退出漫游态
+                // 恢复出来的漫游态校验：当前歌不再属于本平台漫游（用户手动切了别的）→ 退出漫游态。
+                // 但「下一首播放」插进来的跨平台歌曲会临时排在漫游队列里播放，此时队列仍包含
+                // 本平台漫游歌：视为临时插播，不退出漫游（播完继续播漫游队列并照常补货）。
+                // 只有整队被换成不含漫游歌的队列（用户主动切去播别的歌单）才退出。
                 // starting/loading 期间不校验：此时队列还没换成漫游歌单，看到的还是上一首旧歌
                 if (!starting && !state.value.loading &&
-                    song != null && !NeteaseApi.isNeteasePath(song.filePath)
+                    song != null && !repository.isRoamingPath(song.filePath)
                 ) {
-                    Log.d("LxMusicRoaming", "当前歌不在漫游队列（${song.filePath}），退出漫游态")
-                    stop(restore = false)
-                    return@collect
+                    val queueHasRoamingSong = s.queue.any { repository.isRoamingPath(it.filePath) }
+                    if (!queueHasRoamingSong) {
+                        Log.d("LxMusicRoaming", "当前歌不在漫游队列（${song.filePath}），退出漫游态")
+                        stop(restore = false)
+                        return@collect
+                    }
+                    Log.d("LxMusicRoaming", "临时插播非本平台歌曲（${song.filePath}），漫游保持")
                 }
                 if (song != null) {
                     state.update {
@@ -159,14 +171,37 @@ class PersonalRoamingController(
         }
     }
 
+    /** 登录后或手动刷新时重新拉取动态目录（QQ 音乐等平台用）。 */
+    fun refreshCatalog() {
+        scope.launch {
+            val fresh = runCatching { repository.loadCatalog() }.getOrNull() ?: return@launch
+            if (fresh.choices.isEmpty()) return@launch
+            val current = state.value
+            val match = fresh.choices.find { it.key == current.choice.key }
+                ?: fresh.choices.find { it.key == current.settings.selection }
+                ?: fresh.modes.firstOrNull()
+                ?: fresh.choices.first()
+            state.update { cur ->
+                cur.copy(
+                    catalog = fresh,
+                    choice = match,
+                    settings = cur.settings.copy(selection = match.key)
+                )
+            }
+            activeChoice?.let { active ->
+                fresh.choices.find { it.key == active.key }?.let { activeChoice = it }
+            }
+        }
+    }
+
     private fun loadState(): RoamingState {
-        val catalog = RoamingCatalog.fallback
-        val selection = prefs.getString("selection", "DEFAULT").orEmpty()
+        val catalog = initialCatalog
+        val selection = prefs.getString("selection", null).orEmpty()
         val choice = catalog.choices.find { it.key == selection } ?: catalog.modes.first()
         val settings = RoamingSettings(
             preload = prefs.getBoolean("preload", true),
             restoreQueue = prefs.getBoolean("restore_queue", true),
-            selection = selection
+            selection = choice.key
         )
         return RoamingState(catalog = catalog, choice = choice, settings = settings)
     }
@@ -192,6 +227,9 @@ class PersonalRoamingController(
         }
         if (state.value.loading) return
         job?.cancel()
+        // 切模式 / 重新开始时取消还在路上的补货任务，避免旧池的歌追加到新队列里
+        refillJob?.cancel(); refillJob = null
+        refillRetryJob?.cancel(); refillRetryJob = null
         job = scope.launch {
             state.update { it.copy(loading = true, error = null) }
             try {
@@ -264,7 +302,14 @@ class PersonalRoamingController(
     }
 
     fun retry() {
-        start(state.value.choice)
+        val active = activeChoice
+        // 已经在漫游中（只是补货失败）：start() 对同模式会直接返回，这里直接重试补货
+        if (state.value.active && active != null && active.key == state.value.choice.key) {
+            state.update { it.copy(error = null) }
+            refill()
+        } else {
+            start(state.value.choice)
+        }
     }
 
     /** 结束漫游：按设置恢复原队列（保持暂停），否则保留当前队列继续播 */
@@ -299,6 +344,7 @@ class PersonalRoamingController(
                 }
                 seen.addAll(songs.map { it.filePath })
                 while (seen.size > 200) seen.remove(seen.first())
+                state.update { it.copy(error = null) }
                 player.appendToQueue(songs)
                 Log.d("LxMusicRoaming", "补充推荐 ${songs.size} 首")
             } catch (e: Exception) {
@@ -323,26 +369,11 @@ class PersonalRoamingController(
     }
 
     private suspend fun fetch(choice: RoamingChoice): List<SongInfo> {
-        // timestamp 必须每次不同：NCM 服务端按完整 URL 缓存 2 分钟，固定 0 会反复返回同一批
-        // （表现为点了新漫游还是上一批歌，去重后甚至拉空）
-        val resp = NeteaseApi.service.personalFmMode(
-            mode = choice.mode,
-            subMode = choice.subMode.ifBlank { null },
-            timestamp = System.currentTimeMillis()
-        )
-        if (resp.code != 200) throw IllegalStateException("接口返回 ${resp.code}")
-        val parsed = resp.songs()
-        // 网易云部分接口没有封面时 coverUrl 返回 ""（非 null），统一归一成 null，
-        // 避免 UI 把它当 Uri.EMPTY，或回退去加载 "netease://id" 文件
-        val mapped = parsed.map { song ->
-            song.toSongInfo().let { info ->
-                if (info.albumArtUri.isNullOrBlank()) info.copy(albumArtUri = null) else info
-            }
-        }
+        val mapped = repository.fetch(choice, seen.toSet())
         val fresh = mapped.filter { it.filePath !in seen }.distinctBy { it.filePath }
         Log.d(
             "LxMusicRoaming",
-            "拉取 ${choice.title}：原始 ${parsed.size} 首，去重后 ${fresh.size} 首" +
+            "拉取 ${choice.title}：原始 ${mapped.size} 首，去重后 ${fresh.size} 首" +
                 (fresh.firstOrNull()?.let { "，首曲=${it.title}/${it.artist} cover=${it.albumArtUri.orEmpty().take(48)}" } ?: "")
         )
         return fresh

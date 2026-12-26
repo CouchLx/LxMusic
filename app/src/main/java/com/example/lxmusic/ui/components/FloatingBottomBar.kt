@@ -80,6 +80,10 @@ fun FloatingBottomBar(
     blurEnabled: Boolean = false,
     isFloating: Boolean = true,
     liquidGlass: Boolean = false,
+    // 纸面/纯平材质下的滑动指示器开关：只画一层主题色胶囊 + 同款位移/形变动画，不做玻璃折射
+    indicatorEnabled: Boolean = false,
+    // 纸面/纯平指示器的点击/长按放大形变开关：关闭后只保留滑动
+    indicatorScaleEnabled: Boolean = true,
     // 有自定义壁纸才启用玻璃；纯色主题改用不透明表面色，避免糊成灰块
     hasCustomWallpaper: Boolean = false,
     backdrop: Backdrop? = null,
@@ -114,6 +118,10 @@ fun FloatingBottomBar(
         // 液态玻璃只要求「开关开 + 有 backdrop」：没有壁纸（纯色主题）也要有玻璃质感，
         // 否则开关看起来像没生效。solidSurface 仍按是否有壁纸决定回退样式。
         val glassEnabled = liquidGlass && backdrop != null
+        // 指示器开关只作用于非玻璃材质（纸面 / 纯平）；玻璃材质本身就有折射指示器
+        val coloredIndicatorEnabled = indicatorEnabled &&
+            com.example.lxmusic.ui.effect.LiquidGlassTokens.material !=
+            com.example.lxmusic.ui.design.PackMaterial.Glass
         val selectedPosition = resolvedTabs.indexOfFirst { it.index == selectedTabIndex }
             .coerceAtLeast(0)
         val context = LocalContext.current
@@ -135,6 +143,8 @@ fun FloatingBottomBar(
                 backdrop = backdrop,
                 tabsCount = resolvedTabs.size,
                 isBlurEnabled = glassEnabled,
+                indicatorEnabled = coloredIndicatorEnabled,
+                indicatorPressScale = indicatorScaleEnabled,
                 solidSurface = !hasCustomWallpaper,
                 navBarOpacity = navBarOpacity,
                 modifier = if (currentSong != null) Modifier.weight(1f) else Modifier.fillMaxWidth(0.92f)

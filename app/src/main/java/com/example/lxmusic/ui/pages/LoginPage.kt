@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
 
 import com.example.lxmusic.ui.design.LxAlertDialog
 
@@ -120,7 +122,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         Surface(
             modifier = Modifier.size(100.dp),
             shape = LxRadius.xxl,
-            color = MaterialTheme.colorScheme.primaryContainer
+            color = com.example.lxmusic.ui.design.LxTheme.colors.accentSoft
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -193,11 +195,11 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 shape = LxRadius.md
             )
 
-            Button(
+            LxButton(
                 onClick = {
                     if (phone.length != 11) {
                         errorMessage = "请输入正确的手机号"
-                        return@Button
+                        return@LxButton
                     }
                     scope.launch {
                         isLoading = true
@@ -246,15 +248,15 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         Spacer(modifier = Modifier.height(LxSpacing.xxxl))
 
         // 登录按钮
-        Button(
+        LxButton(
             onClick = {
                 if (phone.length != 11) {
                     errorMessage = "请输入正确的手机号"
-                    return@Button
+                    return@LxButton
                 }
                 if (code.isBlank()) {
                     errorMessage = "请输入验证码"
-                    return@Button
+                    return@LxButton
                 }
                 scope.launch {
                     isLoading = true
@@ -348,7 +350,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         Spacer(modifier = Modifier.height(LxSpacing.s))
 
         // 收不到短信时的备选：扫码登录
-        TextButton(onClick = { showQrDialog = true }) {
+        LxTextButton(onClick = { showQrDialog = true }) {
             Text("扫码登录（收不到验证码时使用）")
         }
 
@@ -392,11 +394,11 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
                 },
                 confirmButton = {
                     if (qrExpired) {
-                        TextButton(onClick = { qrRefreshTick++ }) { Text("刷新二维码") }
+                        LxTextButton(onClick = { qrRefreshTick++ }) { Text("刷新二维码") }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showQrDialog = false }) { Text("关闭") }
+                    LxTextButton(onClick = { showQrDialog = false }) { Text("关闭") }
                 }
             )
         }
@@ -404,7 +406,7 @@ fun LoginPage(onBack: () -> Unit, onLoginSuccess: (String) -> Unit) {
         Spacer(modifier = Modifier.height(LxSpacing.xxl))
 
         // 返回按钮
-        TextButton(onClick = onBack) {
+        LxTextButton(onClick = onBack) {
             Text("返回")
         }
 

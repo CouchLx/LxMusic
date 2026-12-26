@@ -66,8 +66,8 @@ data class PlaylistSongCrossRef(
         title = title,
         artist = artist,
         // 本地歌曲存的是绝对路径（以 / 开头），原样返回；网络歌曲为 "hash|audioId"；
-        // 网易云歌曲为 netease://<id>，同样原样返回
-        filePath = if (songFilePath.startsWith("/") || songFilePath.startsWith("netease://")) songFilePath else "$hash|$audioId",
+        // 在线平台歌曲为 netease:// / tx:// / kw:// / mg:// 等 scheme 路径，同样原样返回
+        filePath = if (songFilePath.startsWith("/") || songFilePath.contains("://")) songFilePath else "$hash|$audioId",
         albumArtUri = albumArtUri,
         duration = duration,
         albumId = albumId,

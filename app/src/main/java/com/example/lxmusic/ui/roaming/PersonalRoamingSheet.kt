@@ -1,26 +1,33 @@
 package com.example.lxmusic.ui.roaming
+import com.example.lxmusic.ui.design.lxSelectable
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import com.example.lxmusic.ui.design.LxAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bathtub
@@ -37,8 +44,8 @@ import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -51,7 +58,6 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Umbrella
@@ -59,8 +65,8 @@ import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.example.lxmusic.ui.design.LxRadioButton
 import com.example.lxmusic.ui.design.LxSwitch
+import com.example.lxmusic.ui.design.LxTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -74,6 +80,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,12 +89,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.data.roaming.PersonalRoamingController
 import com.example.lxmusic.data.roaming.RoamingChoice
-import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.theme.LxRadius
+import coil.compose.AsyncImage
 
 /**
  * 私人漫游弹窗（首页入口用）：模式单选 + 场景九宫格 + 设置 + 开始/切换/结束。
  *
- * 布局对照 CurrentMusicX 的 PersonalRoamingDialog，玻璃对话框换成本项目 Material3 BottomSheet。
+ * 布局参照 CurrentMusicX 的 PersonalRoamingDialog：
+ * 分组圆角容器装三个模式（分隔线隔开），场景无底图标网格，底部胶囊按钮。
+ * 全站现代简约风：无描边、实色圆角块，靠底色深浅区分层级与选中态。
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -97,11 +108,15 @@ fun PersonalRoamingSheet(
     onLogin: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = LxTheme.colors.canvas
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 640.dp)
+                .heightIn(max = 680.dp)
         ) {
             // 模式 + 场景：只有这块滚动
             Column(
@@ -145,7 +160,7 @@ fun PersonalRoamingContent(
     onContinue: () -> Unit,
     embedded: Boolean,
     modifier: Modifier = Modifier,
-    // onDark=true：播放器漫游页，内容直接压在动效背景上，用播放器的前景色
+    // onDark=true：播放器漫游页，内容压在侧页深色底上，用白色前景
     onDark: Boolean = false,
     tint: Color = Color.Unspecified,
     tintVariant: Color = Color.Unspecified,
@@ -153,6 +168,7 @@ fun PersonalRoamingContent(
     showActions: Boolean = true
 ) {
     val state by controller.state.collectAsState()
+    val colors = LxTheme.colors
     var settingsOpen by remember { mutableStateOf(false) }
     val puzzleMode = state.choice.code == "PUZZLE_MODE_RCMD"
     // 点模式/场景 = 直接开始漫游（不再要求滚到底部点「开始漫游」）：
@@ -162,30 +178,58 @@ fun PersonalRoamingContent(
         controller.start(choice) { onContinue() }
     }
 
-    val titleColor = if (onDark) tint else MaterialTheme.colorScheme.onSurface
-    val subColor = if (onDark) tintVariant else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = if (onDark) tint else MaterialTheme.colorScheme.primary
-    val dividerColor = if (onDark) tint.copy(alpha = .18f)
-    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f)
+    val titleColor = if (onDark) tint else colors.textPrimary
+    val subColor = if (onDark) tintVariant else colors.textSecondary
+    val accent = if (onDark) tint else colors.accent
+    val onAccent = if (accent.luminance() > .5f) Color(0xFF151517) else colors.onAccent
+    val groupBg = if (onDark) Color.White.copy(alpha = .07f) else colors.surfaceElevated
+    val selectedBg = if (onDark) Color.White.copy(alpha = .14f) else colors.accentSoft
+    val dividerColor = if (onDark) Color.White.copy(alpha = .07f) else colors.hairline.copy(alpha = .5f)
+    val errorColor = if (onDark) Color(0xFFFF8A80) else colors.error
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LxSpacing.m)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // ===== 头部：标题 + 状态 + 设置入口 =====
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "私人漫游",
-                Modifier.weight(1f),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = titleColor
-            )
-            TextButton(onClick = { settingsOpen = true }) {
-                Text("设置", color = accent)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "私人漫游",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
+                    color = titleColor
+                )
+                Row(
+                    Modifier.padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    if (state.active) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                    }
+                    Text(
+                        if (state.active) "漫游中 · ${state.choice.title}" else "按你的喜好，连续听点好音乐",
+                        fontSize = 12.5.sp,
+                        color = subColor
+                    )
+                }
             }
+            Text(
+                "设置",
+                Modifier
+                    .clip(LxRadius.pill)
+                    .background(if (onDark) Color.White.copy(alpha = .08f) else groupBg)
+                    .lxClickable(role = Role.Button) { settingsOpen = true }
+                    .padding(horizontal = 15.dp, vertical = 8.dp),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = subColor
+            )
         }
-        Text(
-            if (state.active) "漫游中 · ${state.choice.title}" else "按你的喜好，连续听点好音乐",
-            fontSize = 12.sp,
-            color = subColor
-        )
 
         if (state.active && puzzleMode) {
             RoamingCoverPuzzle(
@@ -194,42 +238,66 @@ fun PersonalRoamingContent(
                 modifier = Modifier.padding(top = 4.dp)
             )
         } else {
-            Column(Modifier.fillMaxWidth()) {
+            // ===== 漫游模式：一个分组容器，分隔线隔开 =====
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LxRadius.xl)
+                    .background(groupBg)
+            ) {
                 state.catalog.modes.forEachIndexed { index, mode ->
-                    RoamingRow(
+                    val selected = state.choice.key == mode.key
+                    RoamingModeRow(
                         choice = mode,
-                        selected = state.choice.key == mode.key,
+                        selected = selected,
                         enabled = !state.loading,
                         onClick = { startNow(mode) },
-                        titleColor = titleColor,
+                        titleColor = if (selected) accent else titleColor,
                         subColor = subColor,
-                        accent = accent
+                        selectedBg = if (selected) selectedBg else Color.Transparent
                     )
                     if (index < state.catalog.modes.lastIndex) {
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = 0.5.dp,
+                            color = dividerColor
+                        )
                     }
                 }
             }
 
-            Text(
-                "场景模式",
-                Modifier.padding(top = 4.dp),
-                fontSize = 13.sp,
-                color = subColor
-            )
-            SceneGrid(
-                scenes = state.catalog.scenes,
-                selectedKey = state.choice.key,
-                enabled = !state.loading,
-                onSelect = { startNow(it) },
-                titleColor = titleColor,
-                subColor = subColor,
-                accent = accent
-            )
+            // ===== 场景：无底图标网格，选中才铺一层淡底 =====
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "音乐风格与生活场景",
+                    Modifier.padding(start = 2.dp, bottom = 4.dp),
+                    fontSize = 12.5.sp,
+                    color = subColor
+                )
+                SceneGrid(
+                    scenes = state.catalog.scenes,
+                    selectedKey = state.choice.key,
+                    enabled = !state.loading,
+                    onSelect = { startNow(it) },
+                    titleColor = titleColor,
+                    subColor = subColor,
+                    accent = accent,
+                    selectedBg = selectedBg
+                )
+            }
         }
 
         state.error?.let {
-            Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            Text(
+                it,
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LxRadius.lg)
+                    .background(errorColor.copy(alpha = .12f))
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                fontSize = 12.5.sp,
+                color = errorColor
+            )
         }
 
         if (showActions) {
@@ -238,7 +306,11 @@ fun PersonalRoamingContent(
                 isLoggedIn = isLoggedIn,
                 onLogin = onLogin,
                 onContinue = onContinue,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                accent = accent,
+                onAccent = onAccent,
+                onDark = onDark,
+                groupBg = groupBg
             )
         }
     }
@@ -265,119 +337,183 @@ fun PersonalRoamingContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { settingsOpen = false }) { Text("返回模式选择") }
+                LxTextButton(onClick = { settingsOpen = false }) { Text("返回模式选择") }
             }
         )
     }
 }
 
 @Composable
-/** 底部动作区：登录 / 开始漫游 / 切换 / 结束。弹窗里常驻在底部，播放器页里跟在内容后面。 */
+/** 底部动作区：登录 / 开始漫游 / 切换 / 重试 / 结束。弹窗里常驻在底部，播放器页里跟在内容后面。 */
 fun PersonalRoamingActions(
     controller: PersonalRoamingController,
     isLoggedIn: Boolean,
     onLogin: () -> Unit,
     onContinue: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accent: Color = Color.Unspecified,
+    onAccent: Color = Color.Unspecified,
+    onDark: Boolean = false,
+    groupBg: Color = Color.Unspecified
 ) {
     val state by controller.state.collectAsState()
-    when {
-        !isLoggedIn -> Button(onClick = onLogin, modifier = modifier.fillMaxWidth()) {
-            Text("登录网易云")
+    val colors = LxTheme.colors
+    val container = if (accent == Color.Unspecified) colors.accent else accent
+    val content = if (onAccent == Color.Unspecified) colors.onAccent else onAccent
+    val secondaryBg = if (groupBg == Color.Unspecified) colors.surfaceElevated else groupBg
+    val titleColor = if (onDark) Color.White else colors.textPrimary
+    val subColor = if (onDark) Color.White.copy(alpha = .62f) else colors.textSecondary
+    val errorColor = if (onDark) Color(0xFFFF8A80) else colors.error
+
+    val changed = state.choice.key != state.settings.selection
+    val primaryLabel = when {
+        state.loading -> "寻找中…"
+        !state.active -> "开始漫游"
+        changed -> "切换到${state.choice.title}"
+        state.error != null -> "重试推荐"
+        else -> "继续聆听"
+    }
+    val onPrimaryClick: () -> Unit = {
+        if (!state.loading) {
+            when {
+                !state.active || changed -> controller.start(state.choice)
+                state.error != null -> controller.retry()
+                else -> onContinue()
+            }
         }
-        state.active -> Row(
+    }
+
+    if (!isLoggedIn) {
+        LxButton(
+            onClick = onLogin,
+            modifier = modifier.fillMaxWidth().height(50.dp),
+            shape = LxRadius.pill,
+            colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
+        ) {
+            Text("登录网易云", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        return
+    }
+
+    if (state.active) {
+        Row(
             modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            TextButton(onClick = { controller.stop() }, modifier = Modifier.weight(1f)) {
-                Text("结束漫游", color = MaterialTheme.colorScheme.error)
+            LxButton(
+                onClick = { controller.stop() },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = LxRadius.pill,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = secondaryBg,
+                    contentColor = titleColor
+                )
+            ) {
+                Text("结束漫游", fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
             }
-            Button(
-                onClick = {
-                    if (state.loading) Unit
-                    else if (state.choice.key != state.settings.selection) controller.start(state.choice)
-                    else onContinue()
-                },
+            LxButton(
+                onClick = onPrimaryClick,
                 enabled = !state.loading,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = LxRadius.pill,
+                colors = if (onDark) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = Color.White.copy(alpha = .14f),
+                        contentColor = Color.White,
+                        disabledContainerColor = Color.White.copy(alpha = .06f),
+                        disabledContentColor = subColor
+                    )
+                } else {
+                    ButtonDefaults.buttonColors(
+                        containerColor = container,
+                        contentColor = content,
+                        disabledContainerColor = container.copy(alpha = .55f),
+                        disabledContentColor = content.copy(alpha = .8f)
+                    )
+                }
             ) {
                 if (state.loading) {
                     CircularProgressIndicator(
                         Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = if (onDark) Color.White else content
                     )
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    when {
-                        state.loading -> "寻找中…"
-                        state.choice.key != state.settings.selection -> "切换到${state.choice.title}"
-                        else -> "继续聆听"
-                    }
+                    primaryLabel,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        else -> Button(
-            onClick = { if (!state.loading) controller.start(state.choice) },
+    } else {
+        LxButton(
+            onClick = onPrimaryClick,
             enabled = !state.loading,
-            modifier = modifier.fillMaxWidth()
+            modifier = modifier.fillMaxWidth().height(50.dp),
+            shape = LxRadius.pill,
+            colors = if (onDark) {
+                ButtonDefaults.buttonColors(
+                    containerColor = Color.White.copy(alpha = .14f),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color.White.copy(alpha = .06f),
+                    disabledContentColor = subColor
+                )
+            } else {
+                ButtonDefaults.buttonColors(
+                    containerColor = container,
+                    contentColor = content,
+                    disabledContainerColor = container.copy(alpha = .55f),
+                    disabledContentColor = content.copy(alpha = .8f)
+                )
+            }
         ) {
             if (state.loading) {
                 CircularProgressIndicator(
                     Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = if (onDark) Color.White else content
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("正在寻找推荐…")
-            } else {
-                Text("开始漫游")
             }
+            Text(primaryLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun RoamingRow(
+private fun RoamingModeRow(
     choice: RoamingChoice,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     titleColor: Color,
     subColor: Color,
-    accent: Color
+    selectedBg: Color
 ) {
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
-            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
-            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(selectedBg)
+            .lxSelectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
     ) {
-        LxRadioButton(
-            selected = selected,
-            onClick = onClick,
-            enabled = enabled,
-            colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                selectedColor = accent,
-                unselectedColor = subColor
-            )
+        Text(
+            choice.title,
+            fontSize = 16.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = titleColor
         )
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+        if (choice.subtitle.isNotBlank()) {
             Text(
-                choice.title,
-                fontSize = 15.sp,
-                color = if (selected) accent else titleColor
+                choice.subtitle,
+                fontSize = 12.5.sp,
+                color = subColor,
+                modifier = Modifier.padding(top = 2.dp)
             )
-            if (choice.subtitle.isNotBlank()) {
-                Text(
-                    choice.subtitle,
-                    fontSize = 12.sp,
-                    color = subColor
-                )
-            }
         }
     }
 }
@@ -390,43 +526,50 @@ private fun SceneGrid(
     onSelect: (RoamingChoice) -> Unit,
     titleColor: Color,
     subColor: Color,
-    accent: Color
+    accent: Color,
+    selectedBg: Color
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LxSpacing.xs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         scenes.chunked(4).forEach { group ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LxSpacing.xs)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 group.forEach { scene ->
                     val selected = selectedKey == scene.key
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
-                            .background(
-                                if (selected) accent.copy(alpha = .16f)
-                                else Color.Transparent
-                            )
-                            .selectable(
+                            .clip(LxRadius.lg)
+                            .background(if (selected) selectedBg else Color.Transparent)
+                            .lxSelectable(
                                 selected = selected,
                                 enabled = enabled,
                                 role = Role.RadioButton,
                                 onClick = { onSelect(scene) }
                             )
-                            .padding(vertical = 10.dp),
+                            .padding(horizontal = 2.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = roamingSceneIcon(scene.code),
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = if (selected) accent else subColor
-                        )
+                        if (scene.iconUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = scene.iconUrl,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                colorFilter = ColorFilter.tint(if (selected) accent else subColor)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = roamingSceneIcon(scene.code),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (selected) accent else subColor
+                            )
+                        }
                         Text(
                             scene.title,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = if (selected) accent else titleColor
+                            color = if (selected) accent else titleColor.copy(alpha = .92f)
                         )
                     }
                 }
@@ -455,6 +598,7 @@ private fun SettingRow(
 /** 场景码 → 单色图标（对齐参考项目的单色 SVG 画风） */
 @Composable
 internal fun roamingSceneIcon(code: String) = when (code) {
+    // 网易云场景
     "EXERCISE" -> LxIcons.FitnessCenter
     "FOCUS" -> LxIcons.CenterFocusStrong
     "NIGHT_EMO" -> LxIcons.DarkMode
@@ -491,5 +635,16 @@ internal fun roamingSceneIcon(code: String) = when (code) {
     "COUNTRY" -> LxIcons.Landscape
     "MUSICAL" -> LxIcons.Theaters
     "YINGSHI" -> LxIcons.Movie
+    // 酷狗场景（pfm_scene_list_new 的 poolId）
+    "88104" -> LxIcons.LocalFireDepartment
+    "87495" -> LxIcons.Language
+    "112816" -> LxIcons.Headphones
+    "87963" -> LxIcons.DirectionsCar
+    "112815" -> LxIcons.DirectionsRun
+    "112806" -> LxIcons.Bedtime
+    "87641" -> LxIcons.GraphicEq
+    "112817" -> LxIcons.Spa
+    "98934" -> LxIcons.DarkMode
+    "1001000" -> LxIcons.AutoAwesome
     else -> LxIcons.MusicNote
 }

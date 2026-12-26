@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.roaming
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -112,7 +114,7 @@ fun RoamingCoverPuzzle(
                                             width = if (selected == index) 2.dp else 0.dp,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        .clickable(enabled = !complete) {
+                                        .lxClickable(enabled = !complete) {
                                             val first = selected
                                             if (first == null) {
                                                 selected = index
@@ -156,7 +158,7 @@ fun RoamingCoverPuzzle(
             )
         }
         if (complete && showCaption) {
-            TextButton(onClick = {
+            LxTextButton(onClick = {
                 tiles = (0..8).shuffled()
                 selected = null
             }) { Text("再拼一次") }

@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxPressSurface
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -6,8 +7,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,7 +51,8 @@ fun ThemeModeToggleButton(
     onClick: (Offset, Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = 36.dp
+    size: Dp = 36.dp,
+    isAuto: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     var centerInWindow by remember { mutableStateOf<Offset?>(null) }
@@ -71,9 +76,9 @@ fun ThemeModeToggleButton(
         label = "theme_toggle_container_color"
     )
 
-    Surface(
+    LxPressSurface(
         onClick = {
-            if (!enabled) return@Surface
+            if (!enabled) return@LxPressSurface
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onClick(centerInWindow ?: Offset.Zero, revealStartRadiusPx)
         },
@@ -126,6 +131,18 @@ fun ThemeModeToggleButton(
                         rotationZ = 56f * (1f - iconProgress)
                     }
             )
+
+            // 跟随系统时在右下角点一个小圆点，让「跟随系统」与「手动浅/深色」可区分
+            if (isAuto) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 6.dp, bottom = 6.dp)
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
         }
     }
 }

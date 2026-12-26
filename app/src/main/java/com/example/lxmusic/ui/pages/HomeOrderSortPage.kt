@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxTextButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -132,7 +133,7 @@ private fun HomeOrderGroup(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-        TextButton(
+        LxTextButton(
             onClick = {
                 ids = defaults
                 save(ids)

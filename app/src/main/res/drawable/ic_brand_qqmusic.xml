@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="470"
+    android:viewportHeight="492.3">
+    <!-- QQ 音乐官方标（worldvectorlogo qq-music-1）：黄色渐变圆底 + 绿色音符 -->
+    <path
+        android:pathData="M0,257.3a235,235 0,1 0,470 0a235,235 0,1 0,-470 0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="492.3"
+                android:type="linear">
+                <item
+                    android:offset="0"
+                    android:color="#FFFEDA24" />
+                <item
+                    android:offset="1"
+                    android:color="#FFFBBE0A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#0DAF52"
+        android:pathData="M270.8 277.3C264.9 269 259.3 261.2 253.7 253.5C232.2 223.7 210.6 193.9 189 164.2C175.3 145.3 161.7 126.4 147.8 107.7C143.6 102.1 143.1 96.2 145 89.8C148.9 76.5 158.2 67.3 169.2 59.7C189.3 45.8 212 38.7 235.8 34.5C256.5 30.9 277 26.5 295.1 15.1C300 12 304.1 7.8 308.6 4.1C309.8 3.1 310.9 2 313.2 0C314.7 7.3 316.2 13.4 317.2 19.5C320.2 37.5 319.1 55 311 71.6C300 94 282 108 258.4 115.2C244 119.8 229.1 120.9 214 120.8C212.9 120.8 211.8 121.1 209.9 121.3C213.6 127.8 216.9 133.9 220.5 139.8C235 163.5 249.5 187.2 263.9 211L311.3 289.6C315.4 296.4 319.7 303.2 323.7 310.1C333 326.1 339.8 342.8 338.5 362C337.2 380.8 330.4 397.2 318.7 411.6C299.6 435.1 274.8 448.7 245.2 454C217.3 458.9 190.7 455.8 166 441.7C138.2 425.9 120.4 397.2 124.6 363C127.3 340.5 138.5 321.9 155 306.6C172.6 290.4 193.5 280.5 216.8 276C234 272.6 251.2 272.8 268.2 277.4C268.7 277.5 269.3 277.3 270.8 277.3Z" />
+</vector>

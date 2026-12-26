@@ -1,4 +1,6 @@
 ﻿package com.example.lxmusic.ui.shelf
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.lxClickable
 import com.example.lxmusic.ui.icons.LxIcons
 
 import androidx.compose.animation.Crossfade
@@ -408,10 +410,10 @@ internal fun PlaylistRecordShelf(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { optionsOpen = false; onClose() }) { Text("返回歌曲列表") }
+                LxTextButton(onClick = { optionsOpen = false; onClose() }) { Text("返回歌曲列表") }
             },
             dismissButton = {
-                TextButton(onClick = { optionsOpen = false }) { Text("关闭") }
+                LxTextButton(onClick = { optionsOpen = false }) { Text("关闭") }
             }
         )
     }
@@ -433,13 +435,13 @@ internal fun PlaylistRecordShelf(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { searchOpen = false }) { Text("查看唱片") }
+                LxTextButton(onClick = { searchOpen = false }) { Text("查看唱片") }
             },
             dismissButton = {
                 if (query.isNotBlank()) {
-                    TextButton(onClick = { query = "" }) { Text("清空") }
+                    LxTextButton(onClick = { query = "" }) { Text("清空") }
                 } else {
-                    TextButton(onClick = { searchOpen = false }) { Text("取消") }
+                    LxTextButton(onClick = { searchOpen = false }) { Text("取消") }
                 }
             }
         )
@@ -459,7 +461,7 @@ private fun ShelfCircle(
             .size(size)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = if (enabled) .16f else .07f))
-            .clickable(enabled = enabled, onClickLabel = label) { onClick() },
+            .lxClickable(enabled = enabled, onClickLabel = label) { onClick() },
         contentAlignment = Alignment.Center
     ) { content() }
 }

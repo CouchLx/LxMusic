@@ -27,10 +27,14 @@ object PluginSourceProvider {
     private val gson = Gson()
     private val runtimes = ConcurrentHashMap<String, LxPluginRuntime>()
 
-    /** 是否优先用已启用插件解析播放地址（失败自动回退内置链路） */
+    /**
+     * 是否优先用已启用插件解析播放地址。
+     * 默认 false：先用服务器/内置链路，失败后再用插件兜底；
+     * 开启后酷狗/网易云会先交给插件取流，失败自动回退内置链路。
+     */
     fun isResolveFirst(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_RESOLVE_FIRST, true)
+            .getBoolean(KEY_RESOLVE_FIRST, false)
 
     fun setResolveFirst(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -87,6 +91,12 @@ object PluginSourceProvider {
         return p.actions.contains(action)
     }
 
+    /** 当前已启用插件支持的全部平台 key（例如 wy / kg / tx / kw / mg） */
+    fun supportedPlatforms(context: Context, action: String = "musicUrl"): Set<String> =
+        PluginStore.enabled(context)
+            .flatMap { plugin -> platformsOf(plugin).filter { it.actions.contains(action) }.map { it.key } }
+            .toSet()
+
     // ==================== 落雪事件协议：解析播放地址 / 歌词 / 封面 ====================
 
     /** 最近一次取流失败原因（供播放失败提示） */
@@ -101,7 +111,6 @@ object PluginSourceProvider {
         requestedQuality: String,
         timeoutMs: Long = 6_000
     ): String? {
-        if (!isResolveFirst(context)) return null
         lastResolveError = null
         var anyPlugin = false
         for (plugin in PluginStore.enabled(context)) {
@@ -135,7 +144,6 @@ object PluginSourceProvider {
         musicInfoJson: String,
         timeoutMs: Long = 8_000
     ): Pair<String?, String?>? {
-        if (!isResolveFirst(context)) return null
         for (plugin in PluginStore.enabled(context)) {
             val plat = platformsOf(plugin).firstOrNull { it.key == platform } ?: continue
             if (!plat.actions.contains("lyric")) continue
@@ -149,7 +157,6 @@ object PluginSourceProvider {
     }
 
     fun resolvePic(context: Context, platform: String, musicInfoJson: String): String? {
-        if (!isResolveFirst(context)) return null
         for (plugin in PluginStore.enabled(context)) {
             val plat = platformsOf(plugin).firstOrNull { it.key == platform } ?: continue
             if (!plat.actions.contains("pic")) continue

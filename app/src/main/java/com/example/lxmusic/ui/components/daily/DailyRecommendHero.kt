@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.components.daily
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -150,7 +152,7 @@ fun DailyRecommendHero(
             )
             Spacer(Modifier.weight(1f))
             if (songs.isNotEmpty()) {
-                TextButton(
+                LxTextButton(
                     onClick = onOpen,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
@@ -339,7 +341,7 @@ private fun EmptyRecommendationHero(
             textAlign = TextAlign.Center,
             color = colors.onSurface.copy(alpha = .55f)
         )
-        TextButton(onClick = if (isLoggedIn) onRetry else onLogin) {
+        LxTextButton(onClick = if (isLoggedIn) onRetry else onLogin) {
             Text(if (isLoggedIn) "重新加载" else "去登录", fontSize = 13.sp)
         }
     }
@@ -522,7 +524,7 @@ private fun RecommendationCoverFlow(
                         .fillMaxSize()
                         .clip(LxRadius.md)
                         .semantics { contentDescription = songs[index].title }
-                        .clickable(
+                        .lxClickable(
                             enabled = index != selected || canPlay,
                             role = Role.Button,
                             onClickLabel = if (index == selected) playLabel else "浏览${songs[index].title}"

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.example.lxmusic.ui.design.LxFilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.FlowRow
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.design.LxTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,11 +39,12 @@ fun SortBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val colors = LxTheme.colors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = colors.canvas,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {}
     ) {
@@ -50,7 +53,6 @@ fun SortBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(bottom = 24.dp)
         ) {
             // 标题栏
@@ -63,12 +65,13 @@ fun SortBottomSheet(
                 Text(
                     text = "排序方式",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
                 )
             }
 
             // 排序方式 chips
-            SectionLabel("排序方式")
+            SectionLabel("排序方式", colors.textSecondary)
             val sortOptions = listOf(
                 0 to "标题",
                 1 to "艺术家",
@@ -91,7 +94,7 @@ fun SortBottomSheet(
             Spacer(modifier = Modifier.height(LxSpacing.l))
 
             // 正序 / 倒序
-            SectionLabel("播放顺序")
+            SectionLabel("播放顺序", colors.textSecondary)
             FlowRow(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
@@ -113,7 +116,7 @@ fun SortBottomSheet(
             Spacer(modifier = Modifier.height(LxSpacing.xl))
 
             // 分组方式
-            SectionLabel("分组方式")
+            SectionLabel("分组方式", colors.textSecondary)
             val groupOptions = listOf(
                 0 to "不分组",
                 1 to "按艺术家",
@@ -138,19 +141,22 @@ fun SortBottomSheet(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun SectionLabel(text: String, color: androidx.compose.ui.graphics.Color) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
     )
 }
 
 @Composable
-private fun chipColors(selected: Boolean) = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    containerColor = MaterialTheme.colorScheme.surface,
-    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-)
+private fun chipColors(selected: Boolean): SelectableChipColors {
+    val colors = LxTheme.colors
+    return FilterChipDefaults.filterChipColors(
+        selectedContainerColor = colors.accentSoft,
+        selectedLabelColor = colors.accent,
+        containerColor = colors.surface,
+        labelColor = colors.textSecondary
+    )
+}

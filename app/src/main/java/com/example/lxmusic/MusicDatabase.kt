@@ -8,14 +8,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [SongEntity::class, CollectedSongEntity::class, UserPlaylistEntity::class, PlaylistSongCrossRef::class, LikedSongEntity::class, LikedPlaylistEntity::class],
-    version = 9,
+    entities = [SongEntity::class, CollectedSongEntity::class, UserPlaylistEntity::class, PlaylistSongCrossRef::class, LikedSongEntity::class, LikedPlaylistEntity::class, ListeningSongEntity::class, ListeningDailyEntity::class],
+    version = 10,
     exportSchema = true
 )
 abstract class MusicDatabase : RoomDatabase() {
 
     abstract fun songDao(): SongDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun listeningDao(): ListeningDao
 
     companion object {
         @Volatile
@@ -54,6 +55,32 @@ abstract class MusicDatabase : RoomDatabase() {
             }
         }
 
+        // v9 → v10：听歌排行新增累计表 + 分日聚合表，不丢任何老数据
+        // DDL 必须与 Room 由 Entity 生成的建表/索引语句逐字一致，否则启动时 schema 校验失败
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `listening_songs` (" +
+                        "`filePath` TEXT NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, " +
+                        "`albumArtUri` TEXT, `duration` INTEGER NOT NULL, `totalMs` INTEGER NOT NULL, " +
+                        "`playCount` INTEGER NOT NULL, `firstPlayedAt` INTEGER NOT NULL, " +
+                        "`lastPlayedAt` INTEGER NOT NULL, `lastCountedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`filePath`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_listening_songs_totalMs` ON `listening_songs` (`totalMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_listening_songs_playCount` ON `listening_songs` (`playCount`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_listening_songs_lastPlayedAt` ON `listening_songs` (`lastPlayedAt`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `listening_daily` (" +
+                        "`dayStartMs` INTEGER NOT NULL, `filePath` TEXT NOT NULL, " +
+                        "`totalMs` INTEGER NOT NULL, `playCount` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`dayStartMs`, `filePath`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_listening_daily_filePath` ON `listening_daily` (`filePath`)")
+            }
+        }
+
         fun getDatabase(context: Context): MusicDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -61,7 +88,7 @@ abstract class MusicDatabase : RoomDatabase() {
                     MusicDatabase::class.java,
                     "lx_music_database"
                 )
-                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     // 公开版本（v3.7.56 起）数据库版本始终 >= 5，这里只对从未公开发布的 v1~v4
                     // 允许重建；5→N 的正常升级必须走显式 Migration，缺失时直接报错暴露问题，
                     // 绝不再静默清空用户收藏。降级安装旧版本时允许重建（无法避免）。

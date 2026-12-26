@@ -1,6 +1,10 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -153,16 +157,16 @@ fun MusicSourceSwitcher(
     sources: List<SearchSourceOption> = DefaultSearchSources,
     modifier: Modifier = Modifier
 ) {
+    val colors = com.example.lxmusic.ui.design.LxTheme.colors
     val currentLabel = sources.firstOrNull { it.key == searchSource }?.label
         ?: sources.firstOrNull()?.label.orEmpty()
     val highlighted = searchSource != sources.firstOrNull()?.key
     var showMenu by remember { mutableStateOf(false) }
     Box(modifier) {
-        Surface(
+        LxPressSurface(
             onClick = { showMenu = true },
             shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
-            color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerHigh
+            color = if (highlighted) colors.accentSoft else colors.surfaceMuted
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -173,30 +177,44 @@ fun MusicSourceSwitcher(
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (highlighted) colors.accent else colors.textSecondary
                 )
                 Spacer(modifier = Modifier.width(LxSpacing.xxs))
                 Icon(
                     LxIcons.ArrowDropDown,
                     contentDescription = "切换音源",
                     modifier = Modifier.size(16.dp),
-                    tint = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (highlighted) colors.accent else colors.textSecondary
                 )
             }
         }
         DropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            // 浮层菜单用不透明 canvas 底：surfaceContainer* 在玻璃材质下带透明度，
+            // 下拉卡片会透出底下内容、看起来发白
+            containerColor = colors.canvas,
+            shape = RoundedCornerShape(16.dp)
         ) {
             sources.forEach { (key, label) ->
+                val selected = searchSource == key
                 DropdownMenuItem(
-                    text = { Text(label, fontSize = 13.sp) },
+                    text = {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) colors.accent else colors.textPrimary
+                        )
+                    },
                     trailingIcon = {
-                        if (searchSource == key) {
-                            Icon(LxIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        if (selected) {
+                            Icon(
+                                LxIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = colors.accent
+                            )
                         }
                     },
                     onClick = { showMenu = false; onSourceChange(key) }
@@ -359,7 +377,7 @@ fun SearchTopBar(
                             }
                         )
                         if (textFieldValue.text.isNotEmpty()) {
-                            IconButton(
+                            LxIconButton(
                                 onClick = {
                                     isUserInput = false
                                     textFieldValue = TextFieldValue("")
@@ -382,7 +400,7 @@ fun SearchTopBar(
             },
             navigationIcon = {
                 if (showBack) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                    LxIconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                         Icon(LxIcons.ArrowBack, contentDescription = "返回", modifier = Modifier.size(20.dp))
                     }
                 }
@@ -394,7 +412,7 @@ fun SearchTopBar(
                         onSourceChange = onSourceChange,
                         sources = resolvedSources
                     )
-                    TextButton(onClick = {
+                    LxTextButton(onClick = {
                         submitSearch(textFieldValue.text)
                     }) {
                         Text("搜索", fontSize = 14.sp)
@@ -423,7 +441,7 @@ fun SearchTopBar(
                     suggestList.take(8).forEach { suggest ->
                         val hint = suggest.HintInfo
                         if (!hint.isNullOrBlank()) {
-                            Surface(
+                            LxPressSurface(
                                 onClick = {
                                     submitSearch(hint)
                                 },
@@ -861,7 +879,7 @@ fun SearchPage(
         // 内容区域（点击空白区域收起键盘）
         Box(modifier = Modifier
             .fillMaxSize()
-            .clickable(
+            .lxClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
@@ -1035,7 +1053,7 @@ fun SearchPage(
                             )
                         }
                         items(authorResults) { author ->
-                            Surface(
+                            LxPressSurface(
                                 onClick = { playByName(author.authorname ?: "") },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 shape = LxRadius.md, color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1046,7 +1064,7 @@ fun SearchPage(
                                         val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
                                         Image(painter, null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                                     } else {
-                                        Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(56.dp).clip(CircleShape).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                             Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -1199,7 +1217,7 @@ fun SearchPage(
                             )
                         }
                         items(mvResults) { mv ->
-                            Surface(
+                            LxPressSurface(
                                 onClick = { playByName(mv.mvname ?: "") },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 shape = LxRadius.md, color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1210,7 +1228,7 @@ fun SearchPage(
                                         val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
                                         Image(painter, null, Modifier.size(56.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
-                                        Box(Modifier.size(56.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(56.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                             Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -1309,7 +1327,7 @@ fun SearchPage(
                             if (showSheet) {
                                 ModalBottomSheet(
                                     onDismissRequest = { showSheet = false },
-                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                                     shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                                 ) {
                                     Row(
@@ -1321,7 +1339,7 @@ fun SearchPage(
                                             val painter = rememberAsyncImagePainter(model = ImageRequest.Builder(context).data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build())
                                             Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                         } else {
-                                            Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                            Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                                 Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
@@ -1391,7 +1409,7 @@ fun SearchPage(
                                     verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                                 ) {
                                     displayHistory.forEach { keyword ->
-                                        Surface(
+                                        LxPressSurface(
                                             onClick = {
                                                 if (isDeletingHistory) {
                                                     deleteHistory(setOf(keyword))
@@ -1421,7 +1439,7 @@ fun SearchPage(
                                     }
                                 }
                                 if (historyList.size > 15 && !showAllHistory) {
-                                    TextButton(onClick = { showAllHistory = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    LxTextButton(onClick = { showAllHistory = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
                                         Text("展开更多", fontSize = 12.sp)
                                     }
                                 }
@@ -1436,7 +1454,7 @@ fun SearchPage(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("热搜榜", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = {
+                                    LxIconButton(onClick = {
                                         hotSearchExpanded = !hotSearchExpanded
                                         historyPrefs.edit().putBoolean("hot_expanded", hotSearchExpanded).apply()
                                     }, modifier = Modifier.size(24.dp)) {
@@ -1456,7 +1474,7 @@ fun SearchPage(
                             if (hotSearchExpanded) {
                                 itemsIndexed(hotSearchList.take(20), key = { i, hot -> hot.keyword ?: "hot_$i" }) { index, hot ->
                                     hot.keyword?.let { keyword ->
-                                        Surface(
+                                        LxPressSurface(
                                             onClick = {
                                                 focusManager.clearFocus(force = true)
                                                 keyboardController?.hide()
@@ -1517,7 +1535,18 @@ private suspend fun searchSongsBySource(
     when {
         // 未激活：本地曲库内存过滤分页
         source == "local" -> searchLocalSongs(context, query, page, pageSize)
-        source == "tx" || source == "kw" -> {
+        source == "tx" -> {
+            // 已登录 QQ 音乐时首页搜索结果走官方直连（字段更全，含数字 songId）；翻页/失败回退公共搜索
+            if (page <= 1 && runCatching { com.example.lxmusic.data.qq.QqAuth.isLoggedIn(context) }.getOrDefault(false)) {
+                val direct = runCatching {
+                    com.example.lxmusic.data.qq.QqDirectClient.searchSongs(query, pageSize)
+                }.getOrNull()
+                if (!direct.isNullOrEmpty()) return@withContext direct to direct.size
+            }
+            val list = com.example.lxmusic.data.search.PublicSearchProviders.search("tx", query, page, pageSize)
+            list.map { it.toSongInfo() } to list.size
+        }
+        source == "kw" -> {
             val list = com.example.lxmusic.data.search.PublicSearchProviders.search(source, query, page, pageSize)
             list.map { it.toSongInfo() } to list.size
         }

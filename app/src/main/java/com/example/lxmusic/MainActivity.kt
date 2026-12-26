@@ -1,6 +1,8 @@
 @file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package com.example.lxmusic
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -20,6 +22,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -93,9 +98,14 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MyLocation
 import com.example.lxmusic.ui.components.ThemeModeToggleButton
+import com.example.lxmusic.ui.components.wallpaper.WallpaperBackdrop
 import com.example.lxmusic.ui.components.ThemeRevealOverlay
 import com.example.lxmusic.ui.components.AppUpdateDialog
 import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_NETEASE
+import com.example.lxmusic.ui.components.activePlatformToSearchSource
+import com.example.lxmusic.ui.components.activePlatformToDiscoverKey
+import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_KUGOU
+import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_QQ
 import com.example.lxmusic.ui.components.topbar.ModernHomeTopBar
 import com.example.lxmusic.ui.components.topbar.ModernMineTopBar
 import com.example.lxmusic.ui.components.topbar.TopBarFadeTailHeight
@@ -138,6 +148,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -168,6 +179,7 @@ import com.example.lxmusic.ui.components.BottomBarTab
 import com.example.lxmusic.ui.icons.NavIcons
 import com.example.lxmusic.data.LiquidGlassSettings
 import com.example.lxmusic.data.SettingsRepository
+import com.example.lxmusic.data.netease.NeteaseLibrary
 import com.example.lxmusic.ui.components.LocalMusicSidePanel
 import com.example.lxmusic.ui.components.MiniPlayerBar
 import com.example.lxmusic.ui.components.resolveCoverModel
@@ -179,12 +191,20 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.example.lxmusic.ui.pages.HomePage
 import com.example.lxmusic.ui.pages.NeteaseHomePage
+import com.example.lxmusic.ui.pages.QqHomePage
 import com.example.lxmusic.data.roaming.PersonalRoamingController
+import com.example.lxmusic.data.roaming.NeteaseRoamingRepository
+import com.example.lxmusic.data.roaming.KuGouRoamingRepository
 import com.example.lxmusic.ui.pages.DiscoverPage
+import com.example.lxmusic.ui.pages.CollectionCircleButton
+import com.example.lxmusic.ui.pages.CollectionTopBar
+import com.example.lxmusic.ui.pages.CollectionShareSheet
 import com.example.lxmusic.ui.pages.RankDetailPage
 import com.example.lxmusic.ui.pages.SearchPage
 import com.example.lxmusic.ui.pages.LoginPage
 import com.example.lxmusic.ui.pages.NeteaseLoginPage
+import com.example.lxmusic.ui.pages.discoverPlatform
+import com.example.lxmusic.ui.pages.QQMusicLoginPage
 import com.example.lxmusic.ui.pages.PlayerStage
 import com.example.lxmusic.ui.pages.PlayerCoverTarget
 import com.example.lxmusic.ui.pages.PlayerTextFlightTarget
@@ -209,6 +229,7 @@ import com.example.lxmusic.ui.pages.GuestMinePage
 import com.example.lxmusic.ui.pages.CollectionDetailPage
 import com.example.lxmusic.ui.pages.SearchPlaylistDetailPage
 import com.example.lxmusic.ui.pages.MinePage
+import com.example.lxmusic.ui.pages.ListeningRankPage
 import com.example.lxmusic.ui.pages.SearchSourceOption
 import com.example.lxmusic.ui.pages.PlaylistManagerPage
 import com.example.lxmusic.ui.effect.PlayerBackdrop
@@ -301,22 +322,26 @@ class MainActivity : ComponentActivity() {
         NeteaseAuth.restore(this)
         VipConfigManager.applySavedVipToApi(this)
         setContent {
-            // 配置 Coil ImageLoader，注册音频封面解码器 + 缓存
-            val imageLoader = ImageLoader.Builder(this)
-                .components { add(AudioArtFetcher.Factory()) }
-                .memoryCache {
-                    coil.memory.MemoryCache.Builder(this)
-                        .maxSizePercent(0.25)
-                        .build()
-                }
-                .diskCache {
-                    coil.disk.DiskCache.Builder()
-                        .directory(cacheDir.resolve("image_cache"))
-                        .maxSizePercent(0.05)
-                        .maxSizeBytes(if (configuredCacheBytes > 0L) configuredCacheBytes else 100L * 1024 * 1024)
-                        .build()
-                }
-                .build()
+            // 配置 Coil ImageLoader，注册音频封面解码器 + 缓存。
+            // 必须 remember：之前每次重组都新建 ImageLoader（新内存缓存 + 新 OkHttp），
+            // 切歌/状态刷新时会打断播放条正在加载的封面，导致首曲封面长时间空白。
+            val imageLoader = remember {
+                ImageLoader.Builder(this)
+                    .components { add(AudioArtFetcher.Factory()) }
+                    .memoryCache {
+                        coil.memory.MemoryCache.Builder(this)
+                            .maxSizePercent(0.25)
+                            .build()
+                    }
+                    .diskCache {
+                        coil.disk.DiskCache.Builder()
+                            .directory(cacheDir.resolve("image_cache"))
+                            .maxSizePercent(0.05)
+                            .maxSizeBytes(if (configuredCacheBytes > 0L) configuredCacheBytes else 100L * 1024 * 1024)
+                            .build()
+                    }
+                    .build()
+            }
 
             CompositionLocalProvider(LocalImageLoader provides imageLoader) {
                 val ctx = LocalContext.current
@@ -359,6 +384,8 @@ class MainActivity : ComponentActivity() {
                 var hapticEnabled by remember { mutableStateOf(settingsRepository.hapticFeedback) }
                 var preferHighRefreshRate by remember { mutableStateOf(settingsRepository.preferHighRefreshRate) }
                 var favoriteToKugou by remember { mutableStateOf(settingsRepository.favoriteToKugou) }
+                var favoriteToNetease by remember { mutableStateOf(settingsRepository.favoriteToNetease) }
+                var favoriteToQq by remember { mutableStateOf(settingsRepository.favoriteToQq) }
                 var favoriteSyncLocal by remember { mutableStateOf(settingsRepository.favoriteSyncLocal) }
                 // 高刷新率实时生效
                 LaunchedEffect(preferHighRefreshRate) {
@@ -468,8 +495,7 @@ class MainActivity : ComponentActivity() {
                                 onDynamicColorChange = { enabled ->
                                     dynamicColor = enabled
                                     settingsRepository.dynamicColor = enabled
-                                    // 跟随封面与主题包互斥
-                                    if (enabled) settingsRepository.themePackId = null
+                                    // 不再自动退出主题包：材质 / 组件 / 圆角由主题包保留，只切换主色来源
                                 },
                                 onThemeColorChange = { hex ->
                                     themeColorHex = hex
@@ -521,6 +547,16 @@ class MainActivity : ComponentActivity() {
                                 onFavoriteToKugouChange = { enabled ->
                                     favoriteToKugou = enabled
                                     settingsRepository.favoriteToKugou = enabled
+                                },
+                                favoriteToNetease = favoriteToNetease,
+                                onFavoriteToNeteaseChange = { enabled ->
+                                    favoriteToNetease = enabled
+                                    settingsRepository.favoriteToNetease = enabled
+                                },
+                                favoriteToQq = favoriteToQq,
+                                onFavoriteToQqChange = { enabled ->
+                                    favoriteToQq = enabled
+                                    settingsRepository.favoriteToQq = enabled
                                 },
                                 favoriteSyncLocal = favoriteSyncLocal,
                                 onFavoriteSyncLocalChange = { enabled ->
@@ -653,6 +689,84 @@ private fun HomePlayEqIcon(
     }
 }
 
+/**
+ * 应用壁纸统一画法：填充 + 可选模糊（0..24dp）+ 不透明度。
+ * 模糊时轻微放大 1.06 倍，避免边缘采样出透明/黑边。
+ */
+private fun Modifier.wallpaperImage(alpha: Float, blurFraction: Float): Modifier {
+    val radius = (blurFraction.coerceIn(0f, 1f) * 24f).dp
+    return this
+        .fillMaxSize()
+        .then(
+            if (radius > 0.dp) {
+                Modifier
+                    .graphicsLayer {
+                        scaleX = 1.06f
+                        scaleY = 1.06f
+                    }
+                    .blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+            } else Modifier
+        )
+        .alpha(alpha)
+}
+
+/**
+ * 全屏覆盖页统一容器（榜单 / 公开歌单 / 专辑 / 登录页）：
+ * - 背景透明，直接透出全局唯一的壁纸层，页面切换不会重载图片 / 重启视频 / 重播 GIF；
+ * - 进入：右侧滑入 + 淡入；返回：滑出 + 淡出，与二级页面切换保持同一套动效；
+ * - 底层页面在覆盖期间只隐藏绘制（保留组合与滚动位置），退出时立刻露出来；
+ * - 空白区域拦截触摸，避免点到隐藏的底层页面。
+ */
+@Composable
+private fun <T : Any> PageOverlay(
+    target: T?,
+    label: String,
+    content: @Composable (T) -> Unit,
+) {
+    AnimatedContent(
+        targetState = target,
+        transitionSpec = {
+            (
+                (
+                    fadeIn(tween(220)) +
+                        scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = tween(260, easing = FastOutSlowInEasing)
+                        )
+                    ) togetherWith (
+                    fadeOut(tween(180)) +
+                        scaleOut(
+                            targetScale = 0.96f,
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        )
+                    )
+                ).using(SizeTransform(clip = false))
+        },
+        label = label,
+        modifier = Modifier.fillMaxSize(),
+    ) { item ->
+        if (item != null) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                )
+                content(item)
+            }
+        } else {
+            // 空状态也占满全屏，避免 AnimatedContent 尺寸从 0 动画到全屏导致收页时裁切/跳动
+            Box(Modifier.fillMaxSize())
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppScaffold(
@@ -674,8 +788,12 @@ fun AppScaffold(
     onHapticEnabledChange: (Boolean) -> Unit = {},
     preferHighRefreshRate: Boolean = false,
     onPreferHighRefreshRateChange: (Boolean) -> Unit = {},
-    favoriteToKugou: Boolean = false,
+    favoriteToKugou: Boolean = true,
     onFavoriteToKugouChange: (Boolean) -> Unit = {},
+    favoriteToNetease: Boolean = true,
+    onFavoriteToNeteaseChange: (Boolean) -> Unit = {},
+    favoriteToQq: Boolean = true,
+    onFavoriteToQqChange: (Boolean) -> Unit = {},
     favoriteSyncLocal: Boolean = false,
     onFavoriteSyncLocalChange: (Boolean) -> Unit = {}
 ) {
@@ -685,8 +803,32 @@ fun AppScaffold(
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val playerViewModel: PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    // 私人漫游：会话级控制器，切 tab 不中断漫游
-    val roamingController = remember { PersonalRoamingController(context.applicationContext, playerViewModel, scope) }
+    // 私人漫游：会话级控制器，切 tab 不中断漫游（按平台各一个，各自持久化）
+    val roamingController = remember {
+        PersonalRoamingController(
+            context.applicationContext, playerViewModel, scope,
+            NeteaseRoamingRepository(), prefsName = "roaming"
+        )
+    }
+    val kugouRoamingController = remember {
+        PersonalRoamingController(
+            context.applicationContext, playerViewModel, scope,
+            KuGouRoamingRepository(), prefsName = "roaming_kugou",
+            initialCatalog = KuGouRoamingRepository.catalog
+        )
+    }
+    val qqRoamingController = remember {
+        val app = context.applicationContext
+        PersonalRoamingController(
+            app, playerViewModel, scope,
+            com.example.lxmusic.data.roaming.QqRoamingRepository(app),
+            prefsName = "roaming_qq",
+            initialCatalog = com.example.lxmusic.data.roaming.QqRoamingRepository.cachedCatalog(app)
+                ?: com.example.lxmusic.data.roaming.QqRoamingRepository.placeholder
+        )
+    }
+    // QQ 音乐直连登录态初始化（重启后从 prefs 恢复凭证）
+    LaunchedEffect(Unit) { com.example.lxmusic.data.qq.QqAuth.init(context.applicationContext) }
     val uiState by playerViewModel.uiState.collectAsState()
     val audioFormat by playerViewModel.audioFormat.collectAsState()
     // 未激活 = 「本地/插件模式」：有在线服务（BFF）但未激活时启用精简界面。
@@ -799,6 +941,8 @@ fun AppScaffold(
                 .getString("account_card_selected", "kugou") ?: "kugou"
         )
     }
+    // 在线歌单管理页当前打开的账号平台（酷狗 / 网易云 / QQ）
+    var managePlaylistPlatform by rememberSaveable { mutableStateOf(ACCOUNT_PLATFORM_KUGOU) }
     fun setMineAccountPlatform(platform: String) {
         if (platform == mineAccountPlatform) return
         mineAccountPlatform = platform
@@ -1021,6 +1165,10 @@ fun AppScaffold(
     // 网易云登录页（与酷狗登录页互不干扰，各自独立的覆盖层与版本号）
     var showNeteaseLoginPage by rememberSaveable { mutableStateOf(false) }
     var neteaseVersion by rememberSaveable { mutableIntStateOf(0) }
+    // QQ 音乐登录页（独立覆盖层 + 版本号）
+    var showQqLoginPage by rememberSaveable { mutableStateOf(false) }
+    var qqVersion by rememberSaveable { mutableIntStateOf(0) }
+
     // 激活成功但未登录时，弹窗里点「去登录」→ 打开登录页
     LaunchedEffect(com.example.lxmusic.ui.components.AppUiEvents.requestLogin) {
         if (com.example.lxmusic.ui.components.AppUiEvents.requestLogin) {
@@ -1030,7 +1178,8 @@ fun AppScaffold(
     }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchSelectedType by rememberSaveable { mutableStateOf("song") }
-    // 搜索音源：kugou / netease（持久化 prefs "music_source"，启动时通过 settingsPrefs 恢复）
+    // 搜索音源：默认跟随当前账号平台；手动切换后记住，直到下次切换账号平台再恢复跟随
+    // （持久化在 prefs "music_source"，启动时恢复）
     var searchSource by rememberSaveable { mutableStateOf("kugou") }
     var searchPlaylistId by rememberSaveable { mutableLongStateOf(0L) }
     var searchPlaylistName by rememberSaveable { mutableStateOf("") }
@@ -1056,6 +1205,8 @@ fun AppScaffold(
     var homeRecommendIndex by rememberSaveable { mutableIntStateOf(0) }
     var homeRecommendOffset by rememberSaveable { mutableIntStateOf(0) }
     val homeRecommendListState = rememberLazyListState(homeRecommendIndex, homeRecommendOffset)
+    // QQ 音乐首页滚动位置：提到 MainActivity 层，切 tab 回来复用同一状态对象
+    val qqHomeListState = rememberLazyListState()
     var discoverScrollIndex by rememberSaveable { mutableIntStateOf(0) }
     var discoverScrollOffset by rememberSaveable { mutableIntStateOf(0) }
     val discoverListState = rememberLazyListState(initialFirstVisibleItemIndex = discoverScrollIndex, initialFirstVisibleItemScrollOffset = discoverScrollOffset)
@@ -1074,6 +1225,22 @@ fun AppScaffold(
     }
     val neteaseLoggedIn = remember(neteaseVersion, mineAccountPlatform) {
         NeteaseAuth.isLoggedIn(context)
+    }
+    val qqLoggedIn = remember(qqVersion, mineAccountPlatform) {
+        com.example.lxmusic.data.qq.QqAuth.isLoggedIn(context)
+    }
+    LaunchedEffect(qqLoggedIn) {
+        if (qqLoggedIn) {
+            qqRoamingController.refreshCatalog()
+            // 补拉/刷新 QQ 昵称与头像（老登录态可能只存了头像）
+            scope.launch {
+                val before = com.example.lxmusic.data.qq.QqAuth.profile
+                val fresh = runCatching { com.example.lxmusic.data.qq.QqDirectClient.refreshProfile() }.getOrNull()
+                if (fresh != null && (fresh.nickname != before.nickname || fresh.avatarUrl != before.avatarUrl)) {
+                    qqVersion++
+                }
+            }
+        }
     }
     // 切换平台会改变播放器页数与页码顺序（网易云多一页漫游），
     // 统一回到封面页，否则下次打开播放器会停在漫游/歌词页
@@ -1110,6 +1277,29 @@ fun AppScaffold(
     var onlineSongList by remember { mutableStateOf<List<SongInfo>>(emptyList()) }
     val settingsPrefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
     val authPrefs = remember { context.getSharedPreferences("auth", android.content.Context.MODE_PRIVATE) }
+    // 账号平台 → 搜索音源 / 发现页平台联动（手动切换保留；切换账号平台后重置为跟随）
+    var lastSyncedPlatform by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(mineAccountPlatform, isGuest) {
+        if (isGuest) {
+            lastSyncedPlatform = mineAccountPlatform
+            return@LaunchedEffect
+        }
+        if (lastSyncedPlatform == null) {
+            val savedDiscover = settingsPrefs.getString("discover_platform", null)
+            discoverPlatform = savedDiscover
+                ?.takeIf { it == "kg" || it == "wy" || it == "tx" }
+                ?: activePlatformToDiscoverKey(mineAccountPlatform)
+        } else if (lastSyncedPlatform != mineAccountPlatform) {
+            // 账号平台切换：搜索 / 发现 / 首页 / 漫游全部跟随新平台
+            discoverPlatform = activePlatformToDiscoverKey(mineAccountPlatform)
+            searchSource = activePlatformToSearchSource(mineAccountPlatform)
+            settingsPrefs.edit()
+                .putString("discover_platform", discoverPlatform)
+                .putString("music_source", searchSource)
+                .apply()
+        }
+        lastSyncedPlatform = mineAccountPlatform
+    }
     var blurNavBar by remember { mutableStateOf(settingsRepository.blurNavBar) }
     // 默认关闭悬浮底栏（原生主题下使用传统导航栏）
     var floatingBottomBar by remember { mutableStateOf(settingsRepository.floatingBottomBar) }
@@ -1142,6 +1332,8 @@ fun AppScaffold(
         floatingBarOpacity = settingsRepository.floatingBarOpacity
     }
     val glassBackdrop = rememberLayerBackdrop()
+    // 只捕获壁纸层的 backdrop：供内容区内的玻璃圆钮采样，避免采样到包含自身的祖先层造成 RenderNode 循环
+    val wallpaperBackdrop = rememberLayerBackdrop()
     // 首页顶栏磨砂采样源：壁纸（zIndex 0）+ 首页列表（zIndex 1），
     // 顶栏用渐进模糊实时采样这两层，内容滑到顶栏下方时会一起被磨砂掉。
     val homeTopHazeState = rememberHazeState()
@@ -1202,7 +1394,6 @@ fun AppScaffold(
     var playerLyricBlur by remember { mutableStateOf(settingsRepository.playerLyricBlur) }
     var playerLyricBlurAmount by remember { mutableFloatStateOf(settingsRepository.playerLyricBlurAmount) }
     var playerTapCoverToLyrics by remember { mutableStateOf(settingsRepository.playerTapCoverToLyrics) }
-    var playerCompactControls by remember { mutableStateOf(settingsRepository.playerCompactControls) }
     var playerMinimalistControls by remember { mutableStateOf(settingsRepository.playerMinimalistControls) }
     var playerShowTopFavorite by remember { mutableStateOf(settingsRepository.playerShowTopFavorite) }
     var playerLyricsHideControls by remember { mutableStateOf(settingsRepository.lyricsHideControls) }
@@ -1219,31 +1410,30 @@ fun AppScaffold(
     var playbackFadeInMs by remember { mutableIntStateOf(settingsRepository.playbackFadeInMs) }
     var playbackCrossfadeNext by remember { mutableStateOf(settingsRepository.playbackCrossfadeNext) }
     var playbackCrossfadeInMs by remember { mutableIntStateOf(settingsRepository.playbackCrossfadeInMs) }
-    var playbackCrossfadeOutMs by remember { mutableIntStateOf(settingsRepository.playbackCrossfadeOutMs) }
     var playbackVolumeNormalization by remember { mutableStateOf(settingsRepository.playbackVolumeNormalization) }
     var playbackVolumeBalance by remember { mutableFloatStateOf(settingsRepository.playbackVolumeBalance) }
     var playbackHighRes by remember { mutableStateOf(settingsRepository.playbackHighRes) }
     var playbackPreemptFocus by remember { mutableStateOf(settingsRepository.playbackPreemptFocus) }
     var playbackPauseOnOtherApp by remember { mutableStateOf(settingsRepository.playbackPauseOnOtherApp) }
     var backgroundImageUri by remember {
+        // 兼容旧版本的 filesDir/bg_image.jpg；新版本统一为 filesDir/bg_media.<ext>
+        val legacy = File(context.filesDir, "bg_image.jpg")
         val saved = settingsRepository.bgImagePath
+            ?: legacy.takeIf { it.exists() }?.absolutePath?.also { settingsRepository.bgImagePath = it }
         mutableStateOf(saved?.let { Uri.fromFile(File(it)).toString() })
     }
     var bgOpacity by remember { mutableFloatStateOf(settingsRepository.bgOpacity) }
+    var bgBlur by remember { mutableFloatStateOf(settingsRepository.bgBlur) }
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            val destFile = File(context.filesDir, "bg_image.jpg")
-            try {
-                // 删除旧文件再写入新文件
-                destFile.delete()
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    destFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                backgroundImageUri = Uri.fromFile(destFile).toString() + "?t=${System.currentTimeMillis()}"
-                settingsRepository.bgImagePath = destFile.absolutePath
-            } catch (_: Exception) {}
+            val applied = com.example.lxmusic.data.WallpaperStore.importUriToApplied(context, uri)
+            if (applied != null) {
+                backgroundImageUri = Uri.fromFile(File(applied)).toString() + "?t=${System.currentTimeMillis()}"
+                settingsRepository.bgImagePath = applied
+                settingsRepository.bgLuminance = com.example.lxmusic.data.WallpaperStore.luminanceOf(applied)
+            }
         }
     }
 
@@ -1253,28 +1443,59 @@ fun AppScaffold(
     var isCurrentSongFavorite by remember { mutableStateOf(false) }
     // 开启「收藏到酷狗」时每次增删后 +1，强制重查一次红心状态
     var kugouLikeTick by remember { mutableStateOf(0) }
-    LaunchedEffect(currentSong?.filePath, favoriteToKugou, kugouLikeTick) {
+    // 网易云 / 酷狗官方喜欢状态（内存镜像 + 本地缓存，点击即时亮、后台校准）
+    val neteaseAuthState = remember(neteaseVersion) { NeteaseAuth.load(context) }
+    val neteaseLikedIds by NeteaseLibrary.likedIds.collectAsState()
+    val neteaseLikePending by NeteaseLibrary.pendingLikes.collectAsState()
+    val kugouLikedHashes by com.example.lxmusic.data.kugou.KuGouLibrary.likedHashes.collectAsState()
+    val kugouLikePending by com.example.lxmusic.data.kugou.KuGouLibrary.pendingHashes.collectAsState()
+    val kugouAuthUidNow = KuGouApi.userid.toLongOrNull() ?: 0L
+    // QQ 官方喜欢状态
+    val qqLikedMids by com.example.lxmusic.data.qq.QqLibrary.likedMids.collectAsState()
+    val qqLikePendingMids by com.example.lxmusic.data.qq.QqLibrary.pendingMids.collectAsState()
+    LaunchedEffect(
+        currentSong?.filePath, favoriteToKugou, favoriteToNetease, favoriteToQq, kugouLikeTick,
+        neteaseLoggedIn, neteaseVersion, neteaseLikedIds,
+        kugouAuthUidNow, kugouLikedHashes,
+        qqLoggedIn, qqVersion, qqLikedMids
+    ) {
         val fp = currentSong?.filePath ?: return@LaunchedEffect
-        val isNeteaseSong = NeteaseApi.isNeteasePath(fp)
+        val isSchemeSong = fp.contains("://")
+        val isLocalFile = fp.startsWith("/")
         val parts = fp.split("|")
-        val hash = parts.getOrElse(0) { "" }
-        val audioId = parts.getOrElse(1) { "0" }.toLongOrNull() ?: 0L
-        if (!isNeteaseSong && hash.isBlank()) {
+        val hash = if (isSchemeSong || isLocalFile) "" else parts.getOrElse(0) { "" }
+        val audioId = if (isSchemeSong || isLocalFile) 0L else parts.getOrElse(1) { "0" }.toLongOrNull() ?: 0L
+        if (!isSchemeSong && !isLocalFile && hash.isBlank()) {
             isCurrentSongFavorite = false
             return@LaunchedEffect
         }
-        val key = if (isNeteaseSong) fp else "${hash}|${audioId}"
-        if (favoriteToKugou && !isNeteaseSong) {
-            // 官方模式：本地「喜欢镜像」先写即亮；酷狗官方喜欢的也亮；本地“我的收藏”忽略
-            if (KuGouApi.token.isNotBlank() && KuGouApi.userid.isNotBlank()) {
-                val liked = withContext(Dispatchers.IO) { KuGouApi.isSongLikedKugou(key) }
-                isCurrentSongFavorite = liked || collectionDao.isLikedSong(key)
-            } else {
-                isCurrentSongFavorite = collectionDao.isLikedSong(key)
-            }
-        } else {
-            isCurrentSongFavorite = collectionDao.isSongCollected(key)
+        val key = if (isSchemeSong || isLocalFile) fp else "${hash}|${audioId}"
+        if (favoriteToNetease && neteaseLoggedIn && NeteaseApi.isNeteasePath(fp)) {
+            val sid = NeteaseApi.neteaseSongIdOf(fp) ?: 0L
+            NeteaseLibrary.prime(context, neteaseAuthState.uid)
+            NeteaseLibrary.ensureLoaded(context, neteaseAuthState.uid)
+            isCurrentSongFavorite = sid > 0L && sid in neteaseLikedIds
+            return@LaunchedEffect
         }
+        if (favoriteToKugou && !isSchemeSong && !fp.startsWith("/") && kugouAuthUidNow > 0L && KuGouApi.token.isNotBlank()) {
+            val norm = KuGouApi.normalizedHash(fp)
+            com.example.lxmusic.data.kugou.KuGouLibrary.prime(context, kugouAuthUidNow)
+            com.example.lxmusic.data.kugou.KuGouLibrary.ensureLoaded(context, kugouAuthUidNow)
+            isCurrentSongFavorite = norm.isNotBlank() && norm in kugouLikedHashes
+            return@LaunchedEffect
+        }
+        if (favoriteToQq && qqLoggedIn && fp.startsWith("tx://")) {
+            val mid = com.example.lxmusic.data.qq.QqDirectClient.midOfPath(fp)
+            com.example.lxmusic.data.qq.QqLibrary.prime(
+                context,
+                com.example.lxmusic.data.qq.QqLibrary.currentUid(context)
+            )
+            com.example.lxmusic.data.qq.QqLibrary.ensureLoaded(context)
+            isCurrentSongFavorite = mid.isNotBlank() && mid in qqLikedMids
+            return@LaunchedEffect
+        }
+        isCurrentSongFavorite = collectionDao.isSongCollected(key) ||
+            (isLocalFile && collectionDao.isSongCollected("$key|0"))
     }
 
     var launchUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -1312,9 +1533,14 @@ fun AppScaffold(
         NeteaseApi.setCustomServerUrl(savedNeteaseUrl.ifBlank { null })
         NeteaseApi.baseUrl = NeteaseApi.effectiveBaseUrl()
         android.util.Log.d("LxMusic", "网易云 API 地址: ${NeteaseApi.baseUrl}")
-        // 恢复搜索音源（酷狗 / 网易云 / 本地 / 插件）；未激活默认「本地」
-        searchSource = settingsPrefs.getString("music_source", null)
-            ?: if (isGuest) "local" else "kugou"
+        // 恢复搜索音源（手动改过的保留）；没有记录或值无效时跟随当前账号平台
+        val savedSearchSource = settingsPrefs.getString("music_source", null)?.takeIf { it.isNotBlank() }
+        searchSource = when {
+            isGuest -> savedSearchSource ?: "local"
+            savedSearchSource != null && savedSearchSource in setOf("kugou", "netease", "tx", "kw") ->
+                savedSearchSource
+            else -> activePlatformToSearchSource(mineAccountPlatform)
+        }
         // VIP userid 由 ownerToken/ownerUserid 统一处理，不再单独加载
         KuGouApi.vipUserid = ""
 
@@ -1432,12 +1658,25 @@ fun AppScaffold(
     // 本地音乐排序/定位回调
     // 排行榜 / 歌单详情页的"定位播放"回调（替代全局单例，避免数据竞争）
     var rankLocateAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // 榜单详情头部滚出后，顶栏接管标题 + 播放全部
+    var rankHeaderCollapsed by remember { mutableStateOf(false) }
+    var rankPlayAllAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // 各类歌单详情（首页推荐 / 平台歌单 / 本地收藏 / 搜索歌单）共用
+    var playlistHeaderCollapsed by remember { mutableStateOf(false) }
+    var playlistPlayAllAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var playlistBatchAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // 通用「更多」菜单（目前提供系统分享；各平台歌单后续可在此扩展收藏等）
+    var collectionShareTitle by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(showRankDetail?.rankid) {
+        rankHeaderCollapsed = false
+        if (showRankDetail == null) rankPlayAllAction = null
+    }
     var playlistLocateAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var playlistMenuAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     // 手机返回键：统一的返回处理，替代原先散落的多个 BackHandler
     // 未激活时搜索是顶层 tab：不拦截系统返回，直接退出应用
-    val backEnabled = showLoginPage || showNeteaseLoginPage || showRankDetail != null || showPublicPlaylist != null ||
+    val backEnabled = showLoginPage || showNeteaseLoginPage || showQqLoginPage || showRankDetail != null || showPublicPlaylist != null ||
         showPublicAlbum != null || showPlayerPage ||
         // morph 已挂载但 showPlayerPage 还没落定（动画态/状态恢复）时也要接管返回键，
         // 否则播放器可见却没人处理返回，会直接退出到桌面
@@ -1447,7 +1686,7 @@ fun AppScaffold(
         (selectedTab == 11 && !isGuest) ||
         selectedTab == 12 || selectedTab == 13 || selectedTab == 14 ||
         selectedTab == 15 || selectedTab == 16 || selectedTab == 17 || selectedTab == 18 ||
-        selectedTab == 19
+        selectedTab == 19 || selectedTab == 20
     // 展开/收起只切状态：动画由 morph 自己跑（spring / 250ms）
     suspend fun expandPlayer(@Suppress("UNUSED_PARAMETER") fromY: Float? = null) {
         playerMorph.keepOpen = true
@@ -1463,6 +1702,7 @@ fun AppScaffold(
         when {
             showLoginPage -> showLoginPage = false
             showNeteaseLoginPage -> showNeteaseLoginPage = false
+            showQqLoginPage -> showQqLoginPage = false
             // 播放器菜单弹出的独立页面在最上层：先关页面，再处理播放器
             showEqualizerPage -> showEqualizerPage = false
             showSoundSettingsPage -> showSoundSettingsPage = false
@@ -1497,6 +1737,7 @@ fun AppScaffold(
             selectedTab == 15 -> selectedTab = 2
             selectedTab == 16 -> selectedTab = 11
             selectedTab == 17 -> selectedTab = previousTab
+            selectedTab == 20 -> selectedTab = 2
         }
     }
 
@@ -1514,7 +1755,7 @@ fun AppScaffold(
     // 迷你播放条底部间距：原生主题下用实测底栏高度（含导航栏 inset 的差值），
     // 保证与底栏严丝合缝；悬浮主题保持胶囊悬浮间距
     val showNavBar = selectedTab in topLevelTabs && showRankDetail == null &&
-        showPublicPlaylist == null && showPublicAlbum == null && !showLoginPage && !showNeteaseLoginPage
+        showPublicPlaylist == null && showPublicAlbum == null && !showLoginPage && !showNeteaseLoginPage && !showQqLoginPage
     val miniPlayerBottomPadding by animateDpAsState(
         targetValue = when {
             !showNavBar -> 0.dp
@@ -1587,23 +1828,8 @@ fun AppScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // hazeSource 必须在 background 外层：采样层要包含不透明基座
-                .then(
-                    if (captureTopBarHaze) Modifier.hazeSource(homeTopHazeState, zIndex = 0f)
-                    else Modifier
-                )
                 .background(MaterialTheme.colorScheme.background)
-        ) {
-            if (backgroundImageUri != null) {
-                val painter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                Image(
-                    painter = painter,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                    contentScale = ContentScale.Crop
-                )
-            }
-        }
+        )
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             containerColor = Color.Transparent,
@@ -1640,29 +1866,15 @@ fun AppScaffold(
                     },
                     label = "topBarTransition"
                 ) { currentTab ->
-                    if (showLoginPage || showNeteaseLoginPage) {
+                    if (showLoginPage || showNeteaseLoginPage || showQqLoginPage) {
                         // 登录页面不显示标题栏
-                    } else if (showRankDetail != null) {
-                        val rank = showRankDetail
-                        TopAppBar(
-                            title = { Text(rank?.rankname ?: stringResource(R.string.title_rank)) },
-                            navigationIcon = {
-                                IconButton(onClick = { rankLocateAction = null; showRankDetail = null }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { rankLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 1 || showPublicPlaylist != null || showPublicAlbum != null) {
-                        // 发现页 / 公开歌单详情：页面自带顶栏，不再显示额外标题栏。
+                    } else if (currentTab == 1 || showRankDetail != null || showPublicPlaylist != null || showPublicAlbum != null) {
+                        // 发现页 / 榜单详情 / 公开歌单详情 / 专辑详情：页面自带顶栏，不再显示额外标题栏。
                         // "发现"顶层 tab 补一个等高的透明占位：三个顶层页面的顶栏槽位高度恒定，
                         // 切换时 AnimatedContent 不会压缩/拉伸顶栏区域。
-                        if (currentTab == 1 && showPublicPlaylist == null && showPublicAlbum == null) {
+                        if (currentTab == 1 && showRankDetail == null &&
+                            showPublicPlaylist == null && showPublicAlbum == null
+                        ) {
                             val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars
                                 .asPaddingValues()
                                 .calculateTopPadding()
@@ -1690,157 +1902,128 @@ fun AppScaffold(
                                 modifier = Modifier.offset { IntOffset(localPanelOffset.value.roundToInt(), 0) }
                             )
                         }
-                    } else if (currentTab == 4) {
-                        TopAppBar(
-                            title = { Text(stringResource(R.string.title_daily_recommend)) },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 5) {
-                        TopAppBar(
-                            title = { Text(stringResource(R.string.title_vip_recommend)) },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 6) {
-                        TopAppBar(
-                            title = { Text(stringResource(R.string.title_history_recommend)) },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 7) {
-                        TopAppBar(
-                            title = { Text(stringResource(R.string.title_style_recommend)) },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 13) {
-                        TopAppBar(
-                            title = { Text("百万收藏") },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 18) {
-                        TopAppBar(
-                            title = { Text("热歌推荐") },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    } else if (currentTab == 19) {
-                        TopAppBar(
-                            title = { Text("定制专区") },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 0 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
+                    } else if (currentTab == 4 || currentTab == 5 || currentTab == 6 || currentTab == 7 ||
+                        currentTab == 13 || currentTab == 18 || currentTab == 19) {
+                        val songListTitle = when (currentTab) {
+                            4 -> stringResource(R.string.title_daily_recommend)
+                            5 -> stringResource(R.string.title_vip_recommend)
+                            6 -> stringResource(R.string.title_history_recommend)
+                            7 -> stringResource(R.string.title_style_recommend)
+                            13 -> "百万收藏"
+                            18 -> "热歌推荐"
+                            else -> "定制专区"
+                        }
+                        CollectionTopBar(
+                            label = "歌单",
+                            title = songListTitle,
+                            collapsed = playlistHeaderCollapsed,
+                            onBack = { selectedTab = 0 },
+                            backdrop = glassBackdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = backgroundImageUri != null,
+                        ) {
+                            CollectionCircleButton(
+                                icon = LxIcons.MyLocation,
+                                contentDescription = stringResource(R.string.action_locate),
+                                onClick = { playlistLocateAction?.invoke() },
+                                enabled = playlistLocateAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.MoreVert,
+                                contentDescription = "更多",
+                                onClick = { collectionShareTitle = songListTitle },
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                        }
                     } else if (currentTab in 8..10) {
                         val playlistName = when (currentTab) {
                             8 -> stringResource(R.string.title_default_favorites)
                             9 -> stringResource(R.string.title_liked)
                             else -> selectedPlaylist?.listname ?: stringResource(R.string.title_playlist_detail)
                         }
-                        TopAppBar(
-                            title = { Text(playlistName) },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
+                        CollectionTopBar(
+                            label = "歌单",
+                            title = playlistName,
+                            collapsed = playlistHeaderCollapsed,
+                            onBack = { selectedTab = 2 },
+                            backdrop = glassBackdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = backgroundImageUri != null,
+                        ) {
+                            CollectionCircleButton(
+                                icon = LxIcons.MyLocation,
+                                contentDescription = stringResource(R.string.action_locate),
+                                onClick = { playlistLocateAction?.invoke() },
+                                enabled = playlistLocateAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.MoreVert,
+                                contentDescription = "更多",
+                                onClick = { collectionShareTitle = playlistName },
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                        }
                     } else if (currentTab == 14) {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    if (selectedCollectionType == "favorites") stringResource(R.string.title_my_favorites)
-                                    else if (selectedCollectionType == "liked") "我喜欢的"
-                                    else stringResource(R.string.title_playlist_detail)
-                                )
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                                if (selectedCollectionType == "playlist") {
-                                    IconButton(onClick = { playlistMenuAction?.invoke() }) {
-                                        Icon(LxIcons.MoreVert, contentDescription = "更多选项")
+                        val collectionTitle =
+                            if (selectedCollectionType == "favorites") stringResource(R.string.title_my_favorites)
+                            else if (selectedCollectionType == "liked") "我喜欢的"
+                            else stringResource(R.string.title_playlist_detail)
+                        CollectionTopBar(
+                            label = "歌单",
+                            title = collectionTitle,
+                            collapsed = playlistHeaderCollapsed,
+                            onBack = { selectedTab = 2 },
+                            backdrop = glassBackdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = backgroundImageUri != null,
+                        ) {
+                            CollectionCircleButton(
+                                icon = LxIcons.MyLocation,
+                                contentDescription = stringResource(R.string.action_locate),
+                                onClick = { playlistLocateAction?.invoke() },
+                                enabled = playlistLocateAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.Checklist,
+                                contentDescription = "批量管理",
+                                onClick = { playlistBatchAction?.invoke() },
+                                enabled = playlistBatchAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.MoreVert,
+                                contentDescription = "更多",
+                                onClick = {
+                                    if (selectedCollectionType == "playlist" && playlistMenuAction != null) {
+                                        playlistMenuAction?.invoke()
+                                    } else {
+                                        collectionShareTitle = collectionTitle
                                     }
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
+                                },
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                        }
                     } else if (currentTab == 11) {
                         SearchTopBar(
                             onBack = {
@@ -1882,6 +2065,7 @@ fun AppScaffold(
                                         }
                                         ThemeModeToggleButton(
                                             isDark = isDark,
+                                            isAuto = themeDarkMode == "auto",
                                             enabled = !isThemeRevealing,
                                             onClick = { origin, startRadius ->
                                                 if (isThemeRevealing) return@ThemeModeToggleButton
@@ -1917,6 +2101,10 @@ fun AppScaffold(
                                             "proxy" -> "激活与在线服务"
                                             "plugins" -> "音乐源插件"
                                             "about" -> "关于应用"
+                                            "accounts" -> "平台账号管理"
+                                            "account_kugou" -> "酷狗音乐"
+                                            "account_netease" -> "网易云音乐"
+                                            "account_qq" -> "QQ 音乐"
                                             "home_order" -> "首页推荐排序"
                                             else -> stringResource(R.string.title_settings)
                                         },
@@ -1927,8 +2115,9 @@ fun AppScaffold(
                             },
                             navigationIcon = {
                                 if (settingsSubPage != null) {
-                                    IconButton(onClick = {
-                                        settingsSubPage = null
+                                    LxIconButton(onClick = {
+                                        settingsSubPage =
+                                            if (settingsSubPage?.startsWith("account_") == true) "accounts" else null
                                     }) {
                                         Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                     }
@@ -1940,39 +2129,58 @@ fun AppScaffold(
                         TopAppBar(
                             title = { Text(stringResource(R.string.title_manage_playlists)) },
                             navigationIcon = {
-                                IconButton(onClick = { selectedTab = 2 }) {
+                                LxIconButton(onClick = { selectedTab = 2 }) {
                                     Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                         )
                     } else if (currentTab == 16) {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    text = searchPlaylistName.ifBlank { stringResource(R.string.title_playlist_detail) },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = { selectedTab = 11 }) {
-                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = { playlistLocateAction?.invoke() }) {
-                                    Icon(LxIcons.MyLocation, contentDescription = stringResource(R.string.action_locate))
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
+                        CollectionTopBar(
+                            label = "歌单",
+                            title = searchPlaylistName.ifBlank { stringResource(R.string.title_playlist_detail) },
+                            collapsed = playlistHeaderCollapsed,
+                            onBack = { selectedTab = 11 },
+                            backdrop = glassBackdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = backgroundImageUri != null,
+                        ) {
+                            CollectionCircleButton(
+                                icon = LxIcons.MyLocation,
+                                contentDescription = stringResource(R.string.action_locate),
+                                onClick = { playlistLocateAction?.invoke() },
+                                enabled = playlistLocateAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.MoreVert,
+                                contentDescription = "更多",
+                                onClick = { collectionShareTitle = searchPlaylistName.ifBlank { "歌单详情" } },
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                        }
                     } else if (currentTab == 17) {
                         // 管理歌单页顶栏（与歌单详情页一致：标题 + 返回）
                         TopAppBar(
                             title = { Text("管理歌单") },
                             navigationIcon = {
-                                IconButton(onClick = { selectedTab = previousTab }) {
+                                LxIconButton(onClick = { selectedTab = previousTab }) {
+                                    Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                        )
+                    } else if (currentTab == 20) {
+                        // 听歌排行页顶栏（二级页：透明底 + 返回）
+                        TopAppBar(
+                            title = { Text("听歌排行") },
+                            navigationIcon = {
+                                LxIconButton(onClick = { selectedTab = 2 }) {
                                     Icon(LxIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
                                 }
                             },
@@ -2024,8 +2232,12 @@ fun AppScaffold(
                             },
                             // 网易云首页不显示左上角「顺序/心动/一键播放」
                             showPlayCapsule = mineAccountPlatform != ACCOUNT_PLATFORM_NETEASE,
-                            // 网易云首页左上角标注平台名（原生主题同一逻辑在下方 TopAppBar 分支）
-                            platformLabel = if (mineAccountPlatform == ACCOUNT_PLATFORM_NETEASE) "网易云" else null,
+                            // 首页左上角标注平台名（原生主题同一逻辑在下方 TopAppBar 分支）
+                            platformLabel = when (mineAccountPlatform) {
+                                ACCOUNT_PLATFORM_NETEASE -> "网易云"
+                                ACCOUNT_PLATFORM_QQ -> "QQ音乐"
+                                else -> null
+                            },
                             backdrop = glassBackdrop,
                             liquidGlass = liquidGlass,
                             hasCustomWallpaper = backgroundImageUri != null,
@@ -2088,7 +2300,7 @@ fun AppScaffold(
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
                                                 .clip(LxRadius.sm)
-                                                .clickable(
+                                                .lxClickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null
                                                 ) { doPlayAll() }
@@ -2099,7 +2311,7 @@ fun AppScaffold(
                                             modifier = Modifier
                                                 .size(34.dp)
                                                 .clip(CircleShape)
-                                                .clickable(
+                                                .lxClickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null
                                                 ) { doPlayAll() }
@@ -2122,7 +2334,7 @@ fun AppScaffold(
                                             modifier = Modifier
                                                 .size(30.dp)
                                                 .clip(CircleShape)
-                                                .clickable(
+                                                .lxClickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null
                                                 ) { showModeSheet = true }
@@ -2139,7 +2351,7 @@ fun AppScaffold(
                                     if (showModeSheet) {
                                         ModalBottomSheet(
                                             onDismissRequest = { showModeSheet = false },
-                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                                         ) {
                                             Text(
@@ -2243,7 +2455,7 @@ fun AppScaffold(
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                             actions = {
                                 if (currentTab == 0) {
-                                    IconButton(
+                                    LxIconButton(
                                         onClick = { homeClickRefresh?.invoke() },
                                         enabled = !isHomeRefreshing
                                     ) {
@@ -2253,7 +2465,7 @@ fun AppScaffold(
                                 // 未激活时搜索已是最左侧顶层 tab，不再在顶栏重复放搜索入口
                                 // （「我的」页只保留设置齿轮，标题固定为「我的」）
                                 if (!isGuest && currentTab != 2) {
-                                    IconButton(onClick = {
+                                    LxIconButton(onClick = {
                                         previousTab = selectedTab
                                         searchQuery = ""
                                         searchSelectedType = "song"
@@ -2263,7 +2475,7 @@ fun AppScaffold(
                                     }
                                 }
                                 if (currentTab == 2) {
-                                    IconButton(onClick = { selectedTab = 12 }) {
+                                    LxIconButton(onClick = { selectedTab = 12 }) {
                                         Icon(LxIcons.Settings, contentDescription = stringResource(R.string.title_settings))
                                     }
                                 }
@@ -2275,25 +2487,35 @@ fun AppScaffold(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
 
-            // 液态玻璃开启时，在捕获层内垫一层不透明背景，让玻璃条下方始终有可模糊的内容
-            // （对齐库示例 BackdropDemoScaffold 把壁纸放进 layerBackdrop）。
-            // 关闭时不绘制，保持原有透明逻辑完全不变。
-            if (liquidGlass) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                )
-                if (backgroundImageUri != null) {
-                    val glassBgPainter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                    Image(
-                        painter = glassBgPainter,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                        contentScale = ContentScale.Crop
+            // 全局唯一壁纸层：图片 / GIF / 视频只渲染这一份。
+            // 放在 layerBackdrop 捕获层内，玻璃底栏/圆钮可以直接采样到壁纸；
+            // 页面切换、覆盖层进出都只动上层内容，壁纸层保持静止，不会重载/重启/变形。
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(wallpaperBackdrop)
+                    .then(
+                        if (captureTopBarHaze) Modifier.hazeSource(homeTopHazeState, zIndex = 0f)
+                        else Modifier
                     )
-                }
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                WallpaperBackdrop(path = backgroundImageUri, alpha = bgOpacity, blurFraction = bgBlur)
             }
+
+            val overlayActive = showRankDetail != null || showPublicPlaylist != null ||
+                showPublicAlbum != null || showLoginPage || showNeteaseLoginPage || showQqLoginPage
+            // 覆盖页淡入/缩放进出时，底层页面同步反向淡出/淡入，避免透明覆盖页滑出时与底层内容重叠发脏
+            val underlyingAlpha by animateFloatAsState(
+                targetValue = if (overlayActive) 0f else 1f,
+                animationSpec = tween(220),
+                label = "overlayUnderlyingAlpha"
+            )
+            val underlyingScale by animateFloatAsState(
+                targetValue = if (overlayActive) 0.96f else 1f,
+                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                label = "overlayUnderlyingScale"
+            )
 
             val layoutDirection = LocalLayoutDirection.current
             // 有背景图时：顶栏不做任何底色遮罩，直接对内容层做「歌词同款」DstIn 渐隐
@@ -2305,6 +2527,11 @@ fun AppScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = underlyingAlpha
+                        scaleX = underlyingScale
+                        scaleY = underlyingScale
+                    }
                     .padding(
                         start = innerPadding.calculateStartPadding(layoutDirection),
                         end = innerPadding.calculateEndPadding(layoutDirection),
@@ -2368,7 +2595,7 @@ fun AppScaffold(
                     val isModernMine = tab == 2
                     // 发现页列表自带顶栏，Scaffold 顶栏槽位只是等高占位 → 内容仍从屏幕顶部开始；
                     // 榜单详情打开时顶栏是 Scaffold 里的真实 TopAppBar，仍需按 innerPadding 让位。
-                    val isDiscoverList = tab == 1 && showRankDetail == null &&
+                    val isDiscoverList = tab == 1 &&
                         showPublicPlaylist == null && showPublicAlbum == null
                     val tabTopPadding = if (isThisModernHome || isModernMine || isDiscoverList) 0.dp
                         else innerPadding.calculateTopPadding()
@@ -2422,7 +2649,26 @@ fun AppScaffold(
                                     isPlaying = isPlaying,
                                     loginVersion = neteaseVersion,
                                     hazeState = if (captureTopBarHaze) homeTopHazeState else null,
-                                    onLoginClick = { showNeteaseLoginPage = true }
+                                    onLoginClick = { showNeteaseLoginPage = true },
+                                    onAddToQueueNext = { song -> addToQueueNext(song) }
+                                )
+                            } else if (mineAccountPlatform == ACCOUNT_PLATFORM_QQ) {
+                                QqHomePage(
+                                    topContentPadding = innerPadding.calculateTopPadding(),
+                                    onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                                    onTogglePlayPause = { playerViewModel.playPause() },
+                                    onOpenSongs = { songs ->
+                                        neteaseDailyForList = songs
+                                        selectedTab = 4
+                                    },
+                                    roamingController = qqRoamingController,
+                                    currentPlayingPath = currentSong?.filePath,
+                                    isPlaying = isPlaying,
+                                    qqVersion = qqVersion,
+                                    hazeState = if (captureTopBarHaze) homeTopHazeState else null,
+                                    onLoginClick = { showQqLoginPage = true },
+                                    onAddToQueueNext = { song -> addToQueueNext(song) },
+                                    listState = qqHomeListState
                                 )
                             } else {
                                 HomePage(
@@ -2480,57 +2726,33 @@ fun AppScaffold(
                                 discoverRecommendScrollIndex = discoverRecommendListState.firstVisibleItemIndex
                                 discoverRecommendScrollOffset = discoverRecommendListState.firstVisibleItemScrollOffset
                             }
-                            AnimatedContent(
-                                targetState = showRankDetail,
-                                transitionSpec = {
-                                    slideInHorizontally(tween(350)) { it } + fadeIn(tween(300)) togetherWith
-                                        slideOutHorizontally(tween(350)) { it / 3 } + fadeOut(tween(200))
+                            DiscoverPage(
+                                onRankClick = { showRankDetail = it },
+                                onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                                onPlaylistClick = { playlist ->
+                                    searchPlaylistId = playlist.specialid
+                                    searchPlaylistName = playlist.specialname ?: "未知歌单"
+                                    searchPlaylistCover = playlist.coverUrl
+                                    searchPlaylistAuthor = playlist.nickname ?: ""
+                                    searchPlaylistGid = playlist.gid ?: ""
+                                    previousTab = selectedTab
+                                    selectedTab = 16
                                 },
-                                label = "rankDetailTransition"
-                            ) { rank ->
-                                if (rank != null) {
-                                    RankDetailPage(
-                                        rank = rank,
-                                        onBack = {
-                                            rankLocateAction = null
-                                            showRankDetail = null
-                                        },
-                                        onPlaySong = { songs, index -> playOnlineSong(songs, index) },
-                                        currentPlayingPath = currentSong?.filePath,
-                                        isPlaying = isPlaying,
-                                        onLocateReady = { rankLocateAction = it },
-                                        onAddToQueueNext = { song -> addToQueueNext(song) }
-                                    )
-                                } else {
-                                    DiscoverPage(
-                                        onRankClick = { showRankDetail = it },
-                                        onPlaySong = { songs, index -> playOnlineSong(songs, index) },
-                                        onPlaylistClick = { playlist ->
-                                            searchPlaylistId = playlist.specialid
-                                            searchPlaylistName = playlist.specialname ?: "未知歌单"
-                                            searchPlaylistCover = playlist.coverUrl
-                                            searchPlaylistAuthor = playlist.nickname ?: ""
-                                            searchPlaylistGid = playlist.gid ?: ""
-                                            previousTab = selectedTab
-                                            selectedTab = 16
-                                        },
-                                        onPublicPlaylistClick = { showPublicPlaylist = it },
-                                        currentPlayingPath = currentSong?.filePath,
-                                        isPlaying = isPlaying,
-                                        onAddToQueueNext = { song -> addToQueueNext(song) },
-                                        listState = discoverListState,
-                                        recommendListState = discoverRecommendListState,
-                                        // 乐库需要在线服务，未激活隐藏（排行榜/歌单/专区为公开接口）
-                                        showYueku = !isGuest,
-                                        // 顶栏高度与首页/我的统一：胶囊顶栏两主题都是 54dp
-                                        topBarContentHeight = 54.dp,
-                                        modernTopBar = true,
-                                        // 入场动画（位移+淡入）跑完再让子页开始加载，
-                                        // 避免 4 个子页的首次请求/长列表组合压在动画首帧上掉帧
-                                        contentReady = tabSwitchSettled
-                                    )
-                                }
-                            }
+                                onPublicPlaylistClick = { showPublicPlaylist = it },
+                                currentPlayingPath = currentSong?.filePath,
+                                isPlaying = isPlaying,
+                                onAddToQueueNext = { song -> addToQueueNext(song) },
+                                listState = discoverListState,
+                                recommendListState = discoverRecommendListState,
+                                // 乐库需要在线服务，未激活隐藏（排行榜/歌单/专区为公开接口）
+                                showYueku = !isGuest,
+                                // 顶栏高度与首页/我的统一：胶囊顶栏两主题都是 54dp
+                                topBarContentHeight = 54.dp,
+                                modernTopBar = true,
+                                // 入场动画（位移+淡入）跑完再让子页开始加载，
+                                // 避免 4 个子页的首次请求/长列表组合压在动画首帧上掉帧
+                                contentReady = tabSwitchSettled
+                            )
                         }
                         2 -> if (isGuest) {
                             GuestMinePage(
@@ -2545,11 +2767,19 @@ fun AppScaffold(
                         } else MinePage(
                             loginVersion = loginVersion,
                             neteaseVersion = neteaseVersion,
+                            qqVersion = qqVersion,
                             accountTab = mineAccountPlatform,
                             onAccountPlatformChange = { setMineAccountPlatform(it) },
                             onLocalClick = { selectedTab = 3 },
+                            onListeningRankClick = { selectedTab = 20 },
                             onAvatarClick = { showLoginPage = true },
                             onNeteaseLoginClick = { showNeteaseLoginPage = true },
+                            onQqLoginClick = { showQqLoginPage = true },
+                            onQqAuthChanged = { qqVersion++ },
+                            onOpenAccountManagement = {
+                                selectedTab = 12
+                                settingsSubPage = "accounts"
+                            },
                             onNeteaseAuthChanged = { neteaseVersion++ },
                             onNeteasePlaylistClick = { id, name, cover, count, creator ->
                                 // 复用公开歌单详情覆盖层：平台 wy + 登录态下走官方接口（私密歌单也能读）
@@ -2562,8 +2792,18 @@ fun AppScaffold(
                                     creator = creator
                                 )
                             },
+                            onQqPlaylistClick = { id, name, cover, count ->
+                                showPublicPlaylist = PublicPlaylistProviders.PublicPlaylist(
+                                    platform = "tx",
+                                    id = id,
+                                    name = name,
+                                    coverUrl = cover,
+                                    trackCount = count
+                                )
+                            },
                             onManagePlaylists = { selectedTab = 15 },
-                            onManageKugouPlaylists = {
+                            onManagePlatformPlaylists = { platform ->
+                                managePlaylistPlatform = platform
                                 previousTab = selectedTab
                                 selectedTab = 17
                             },
@@ -2571,9 +2811,9 @@ fun AppScaffold(
                                 selectedPlaylist = playlist
                                 selectedTab = when {
                                     playlist.listname == "默认收藏" -> 8
-                                    playlist.listname == "我喜欢" ->
+                                    playlist.listname?.contains("喜欢") == true ->
                                         if (favoriteToKugou) {
-                                            // 官方模式：我喜欢的列表走本地「喜欢镜像」（读 liked_songs）
+                                            // 官方模式：我喜欢的列表走官方喜欢歌单 + 最近写入的乐观补齐
                                             selectedCollectionType = "liked"
                                             14
                                         } else 9
@@ -2623,6 +2863,12 @@ fun AppScaffold(
                                 currentPlayingPath = currentSong?.filePath,
                                 isPlaying = isPlaying,
                                 onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                                 onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2636,6 +2882,12 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2660,6 +2912,12 @@ fun AppScaffold(
                                 currentPlayingPath = currentSong?.filePath,
                                 isPlaying = isPlaying,
                                 onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                                 onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2685,6 +2943,12 @@ fun AppScaffold(
                                 currentPlayingPath = currentSong?.filePath,
                                 isPlaying = isPlaying,
                                 onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                                 onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2698,6 +2962,12 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2710,6 +2980,12 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onAddToQueueNext = { song -> addToQueueNext(song) },
 
 
@@ -2722,6 +2998,12 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onAddToQueueNext = { song -> addToQueueNext(song) },
                         )
                         8, 9, 10 -> {                            val playlist = when (tab) {
@@ -2737,6 +3019,12 @@ fun AppScaffold(
                                     currentPlayingPath = currentSong?.filePath,
                                     isPlaying = isPlaying,
                                     onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                                     onAddToQueueNext = { song -> addToQueueNext(song) },
                                     onSelectionModeChange = { isSelectionModeActive = it },
                                     listState = playlistDetailListState
@@ -2751,6 +3039,12 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onMenuReady = { playlistMenuAction = it },
                             onAddToQueueNext = { song -> addToQueueNext(song) },
                             onSelectionModeChange = { isSelectionModeActive = it }
@@ -2801,25 +3095,64 @@ fun AppScaffold(
                             currentPlayingPath = currentSong?.filePath,
                             isPlaying = isPlaying,
                             onLocateReady = { playlistLocateAction = it },
+                                onPlayAllReady = { playlistPlayAllAction = it },
+                                onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                onBatchManageReady = { playlistBatchAction = it },
+                                backdrop = wallpaperBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
                             onAddToQueueNext = { song -> addToQueueNext(song) },
                             onSelectionModeChange = { isSelectionModeActive = it }
                         )
                         17 -> PlaylistManagePage(
-                            onBack = { selectedTab = previousTab }
+                            onBack = { selectedTab = previousTab },
+                            platform = when (managePlaylistPlatform) {
+                                ACCOUNT_PLATFORM_NETEASE -> "wy"
+                                ACCOUNT_PLATFORM_QQ -> "tx"
+                                else -> "kg"
+                            }
+                        )
+                        20 -> ListeningRankPage(
+                            onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                            onAddToQueueNext = { song -> addToQueueNext(song) },
+                            currentPlayingPath = currentSong?.filePath,
+                            isPlaying = isPlaying
                         )
                         12 -> SettingsPage(
                             currentUri = backgroundImageUri,
                             bgOpacity = bgOpacity,
+                            bgBlur = bgBlur,
                             onPickImage = { imagePickerLauncher.launch("image/*") },
                             onOpacityChange = { bgOpacity = it; settingsRepository.bgOpacity = it },
+                            onBlurChange = { bgBlur = it; settingsRepository.bgBlur = it },
                             onReset = {
-                                File(context.filesDir, "bg_image.jpg").delete()
+                                com.example.lxmusic.data.WallpaperStore.clearApplied(context)
                                 backgroundImageUri = null
                                 settingsRepository.bgImagePath = null
                                 settingsRepository.bgOpacity = 0.5f
                                 bgOpacity = 0.5f
+                                settingsRepository.bgBlur = 0f
+                                bgBlur = 0f
+                                settingsRepository.bgOffsetX = 0f
+                                settingsRepository.bgOffsetY = 0f
                             },
-                            onLogout = { selectedTab = 2 },
+                            loginVersion = loginVersion,
+                            neteaseVersion = neteaseVersion,
+                            qqVersion = qqVersion,
+                            onOpenPlatformLogin = { platformId ->
+                                when (platformId) {
+                                    ACCOUNT_PLATFORM_KUGOU -> showLoginPage = true
+                                    ACCOUNT_PLATFORM_NETEASE -> showNeteaseLoginPage = true
+                                    ACCOUNT_PLATFORM_QQ -> showQqLoginPage = true
+                                }
+                            },
+                            onPlatformAuthChanged = { platformId ->
+                                when (platformId) {
+                                    ACCOUNT_PLATFORM_KUGOU -> loginVersion++
+                                    ACCOUNT_PLATFORM_NETEASE -> neteaseVersion++
+                                    ACCOUNT_PLATFORM_QQ -> qqVersion++
+                                }
+                            },
                             onDynamicColorChange = onDynamicColorChange,
                             onThemeColorChange = onThemeColorChange,
                             // 主题风格切换即时生效：改 SettingsRepository 的 state（它同时写 prefs），
@@ -2827,31 +3160,19 @@ fun AppScaffold(
                             onThemeModeChange = { mode -> settingsRepository.themeMode = mode },
                             onBackgroundImageChange = { presetImageUri ->
                                 if (presetImageUri != null) {
-                                    // 应用预设的背景图片
-                                    try {
-                                        val destFile = File(context.filesDir, "bg_image.jpg")
-                                        
-                                        // 判断是内部存储绝对路径还是content:// URI
-                                        if (presetImageUri.startsWith("/")) {
-                                            // 内部存储绝对路径，直接复制文件
-                                            File(presetImageUri).inputStream().use { input ->
-                                                destFile.outputStream().use { output -> input.copyTo(output) }
-                                            }
-                                        } else {
-                                            // content:// URI，通过contentResolver读取
-                                            val sourceUri = Uri.parse(presetImageUri)
-                                            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                                                destFile.outputStream().use { output -> input.copyTo(output) }
-                                            }
-                                        }
-                                        backgroundImageUri = Uri.fromFile(destFile).toString() + "?t=${System.currentTimeMillis()}"
-                                        settingsRepository.bgImagePath = destFile.absolutePath
-                                    } catch (e: Exception) {
-                                        android.util.Log.e("LxMusic", "apply background image failed", e)
+                                    val applied = if (presetImageUri.startsWith("/")) {
+                                        com.example.lxmusic.data.WallpaperStore.copyFileToApplied(context, presetImageUri)
+                                    } else {
+                                        com.example.lxmusic.data.WallpaperStore.importUriToApplied(context, Uri.parse(presetImageUri))
+                                    }
+                                    if (applied != null) {
+                                        backgroundImageUri = Uri.fromFile(File(applied)).toString() + "?t=${System.currentTimeMillis()}"
+                                        settingsRepository.bgImagePath = applied
+                                        settingsRepository.bgLuminance =
+                                            com.example.lxmusic.data.WallpaperStore.luminanceOf(applied)
                                     }
                                 } else {
-                                    // 清除背景图片
-                                    File(context.filesDir, "bg_image.jpg").delete()
+                                    com.example.lxmusic.data.WallpaperStore.clearApplied(context)
                                     backgroundImageUri = null
                                     settingsRepository.bgImagePath = null
                                 }
@@ -3051,11 +3372,6 @@ fun AppScaffold(
                                 playerTapCoverToLyrics = enabled
                                 settingsRepository.playerTapCoverToLyrics = enabled
                             },
-                            playerCompactControls = playerCompactControls,
-                            onPlayerCompactControlsChange = { enabled ->
-                                playerCompactControls = enabled
-                                settingsRepository.playerCompactControls = enabled
-                            },
                             playerMinimalistControls = playerMinimalistControls,
                             onPlayerMinimalistControlsChange = { enabled ->
                                 playerMinimalistControls = enabled
@@ -3101,11 +3417,6 @@ fun AppScaffold(
                                 playbackCrossfadeInMs = value
                                 settingsRepository.playbackCrossfadeInMs = value
                             },
-                            playbackCrossfadeOutMs = playbackCrossfadeOutMs,
-                            onPlaybackCrossfadeOutMsChange = { value ->
-                                playbackCrossfadeOutMs = value
-                                settingsRepository.playbackCrossfadeOutMs = value
-                            },
                             playbackVolumeNormalization = playbackVolumeNormalization,
                             onPlaybackVolumeNormalizationChange = { enabled ->
                                 playbackVolumeNormalization = enabled
@@ -3129,6 +3440,10 @@ fun AppScaffold(
                             onPlaybackPreemptFocusChange = { enabled ->
                                 playbackPreemptFocus = enabled
                                 settingsRepository.playbackPreemptFocus = enabled
+                                // 立即刷新服务的音频焦点策略（播放中切换也生效）
+                                context.sendBroadcast(
+                                    android.content.Intent("com.example.lxmusic.SETTINGS_CHANGED")
+                                )
                             },
                             playbackPauseOnOtherApp = playbackPauseOnOtherApp,
                             onPlaybackPauseOnOtherAppChange = { enabled ->
@@ -3169,6 +3484,10 @@ fun AppScaffold(
                             onPreferHighRefreshRateChange = onPreferHighRefreshRateChange,
                             favoriteToKugou = favoriteToKugou,
                             onFavoriteToKugouChange = onFavoriteToKugouChange,
+                            favoriteToNetease = favoriteToNetease,
+                            onFavoriteToNeteaseChange = onFavoriteToNeteaseChange,
+                            favoriteToQq = favoriteToQq,
+                            onFavoriteToQqChange = onFavoriteToQqChange,
                             favoriteSyncLocal = favoriteSyncLocal,
                             onFavoriteSyncLocalChange = onFavoriteSyncLocalChange,
                             settingsSubPage = settingsSubPage,
@@ -3178,116 +3497,97 @@ fun AppScaffold(
                     } // 关闭横屏限宽容器
                 }
 
-                // 公开歌单详情覆盖层：和首页一样铺 App 背景（壁纸/纯色），
-                // 只透背景、不透下层 tab 内容
-                if (showPublicPlaylist != null) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
-                        )
-                        if (backgroundImageUri != null) {
-                            val painter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        PublicPlaylistDetailPage(
-                            playlist = showPublicPlaylist!!,
-                            onBack = { showPublicPlaylist = null },
-                            onPlaySong = { songs, index -> playOnlineSong(songs, index) },
-                            currentPlayingPath = currentSong?.filePath,
-                            isPlaying = isPlaying
-                        )
-                    }
-                }
-
-                // 专辑详情覆盖层（搜索「专辑」点进来）：铺 App 背景，底栏隐藏、胶囊播放条保留
-                if (showPublicAlbum != null) {
-                    val album = showPublicAlbum!!
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
-                        )
-                        if (backgroundImageUri != null) {
-                            val painter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        PublicAlbumDetailPage(
-                            albumId = album.albumid,
-                            albumName = album.albumname ?: "未知专辑",
-                            artist = album.authorname.orEmpty(),
-                            coverUrl = album.coverUrl,
-                            songCount = album.songcount,
-                            onBack = { showPublicAlbum = null },
-                            onPlaySong = { songs, index -> playOnlineSong(songs, index) },
-                            currentPlayingPath = currentSong?.filePath,
-                            isPlaying = isPlaying
-                        )
-                    }
-                }
-
-                // 覆盖层页面（登录页保留覆盖层方式）
-                if (showLoginPage) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                        if (backgroundImageUri != null) {
-                            val painter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        LoginPage(
-                            onBack = { showLoginPage = false },
-                            onLoginSuccess = { nickname ->
-                                showLoginPage = false
-                                loginVersion++
-                                // 登录成功后请求一次首页自动刷新：
-                                // 首页若正挂在组合里由 loginVersion 变化当场消费；
-                                // 若在其他 tab，则下次进首页（HomePage 重建）时消费标记
-                                settingsRepository.requestHomeRefresh()
-                            }
-                        )
-                    }
-                }
-
-                // 网易云登录页：与酷狗登录页同一套覆盖层与背景处理，成功后只刷新账号卡
-                if (showNeteaseLoginPage) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                        if (backgroundImageUri != null) {
-                            val painter = rememberAsyncImagePainter(model = Uri.parse(backgroundImageUri))
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().alpha(bgOpacity),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        NeteaseLoginPage(
-                            onBack = { showNeteaseLoginPage = false },
-                            onLoginSuccess = {
-                                showNeteaseLoginPage = false
-                                neteaseVersion++
-                            }
-                        )
-                    }
-                }
             }
+
+                // 覆盖层统一：透明透出全局唯一壁纸层，右侧滑入 + 淡入 / 滑出，与二级页面切换一致
+                PageOverlay(target = showRankDetail, label = "rankOverlay") { rank ->
+                    RankDetailPage(
+                        rank = rank,
+                        onBack = {
+                            rankLocateAction = null
+                            showRankDetail = null
+                        },
+                        onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                        currentPlayingPath = currentSong?.filePath,
+                        isPlaying = isPlaying,
+                        onLocateReady = { rankLocateAction = it },
+                        onPlayAllReady = { rankPlayAllAction = it },
+                        onHeaderCollapsedChange = { rankHeaderCollapsed = it },
+                        onAddToQueueNext = { song -> addToQueueNext(song) },
+                        backdrop = wallpaperBackdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = backgroundImageUri != null,
+                    )
+                }
+
+                PageOverlay(target = showPublicPlaylist, label = "publicPlaylistOverlay") { playlist ->
+                    PublicPlaylistDetailPage(
+                        playlist = playlist,
+                        onBack = { showPublicPlaylist = null },
+                        onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                        currentPlayingPath = currentSong?.filePath,
+                        isPlaying = isPlaying,
+                        onLocateReady = { playlistLocateAction = it },
+                        onAddToQueueNext = { song -> addToQueueNext(song) },
+                        backdrop = wallpaperBackdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = backgroundImageUri != null
+                    )
+                }
+
+                PageOverlay(target = showPublicAlbum, label = "publicAlbumOverlay") { album ->
+                    PublicAlbumDetailPage(
+                        albumId = album.albumid,
+                        albumName = album.albumname ?: "未知专辑",
+                        artist = album.authorname.orEmpty(),
+                        coverUrl = album.coverUrl,
+                        songCount = album.songcount,
+                        onBack = { showPublicAlbum = null },
+                        onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                        currentPlayingPath = currentSong?.filePath,
+                        isPlaying = isPlaying,
+                        onLocateReady = { playlistLocateAction = it },
+                        onAddToQueueNext = { song -> addToQueueNext(song) },
+                        backdrop = wallpaperBackdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = backgroundImageUri != null
+                    )
+                }
+
+                PageOverlay(target = showLoginPage.takeIf { it }, label = "loginOverlay") {
+                    LoginPage(
+                        onBack = { showLoginPage = false },
+                        onLoginSuccess = { nickname ->
+                            showLoginPage = false
+                            loginVersion++
+                            // 登录成功后请求一次首页自动刷新：
+                            // 首页若正挂在组合里由 loginVersion 变化当场消费；
+                            // 若在其他 tab，则下次进首页（HomePage 重建）时消费标记
+                            settingsRepository.requestHomeRefresh()
+                        }
+                    )
+                }
+
+                PageOverlay(target = showNeteaseLoginPage.takeIf { it }, label = "neteaseLoginOverlay") {
+                    NeteaseLoginPage(
+                        onBack = { showNeteaseLoginPage = false },
+                        onLoginSuccess = {
+                            showNeteaseLoginPage = false
+                            neteaseVersion++
+                        }
+                    )
+                }
+
+                PageOverlay(target = showQqLoginPage.takeIf { it }, label = "qqLoginOverlay") {
+                    QQMusicLoginPage(
+                        onBack = { showQqLoginPage = false },
+                        onLoginSuccess = {
+                            showQqLoginPage = false
+                            qqVersion++
+                        }
+                    )
+                }
+
             // 顶栏渐变统一交给内容层的 DstIn 渐隐（有/无壁纸都一样），
             // 这里不再额外汇一条色带——否则无壁纸时会在顶栏下方出现一条明显的色条。
             } // 关闭外层 Box
@@ -3305,6 +3605,13 @@ fun AppScaffold(
                 .offset { IntOffset((localPanelOffset.value - localPanelWidthPx).roundToInt(), 0) }
         )
     }
+
+    CollectionShareSheet(
+        visible = collectionShareTitle != null,
+        title = collectionShareTitle ?: "",
+        onDismiss = { collectionShareTitle = null },
+        onBatchManage = if (selectedTab in 8..10 || selectedTab == 16) playlistBatchAction else null,
+    )
 
     // 播放条实际高度（测量）与其顶部位置：跟手展开的起点 = 播放条顶部，
     // 页面顶从播放条位置升起、显示页面顶部内容（播放条即页面的收起形态，
@@ -3461,7 +3768,7 @@ fun AppScaffold(
     AnimatedVisibility(
         visible = currentSong != null && (!showPlayerPage || revealBusy) &&
             selectedTab !in listOf(12, 15, 17) && !isSelectionModeActive &&
-            !showLoginPage && !showNeteaseLoginPage &&
+            !showLoginPage && !showNeteaseLoginPage && !showQqLoginPage &&
             (!floatingBottomBar || !showNavBar),
         modifier = Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280)) + fadeIn(tween(220)),
@@ -3664,9 +3971,23 @@ fun AppScaffold(
                         progress = playerViewModel.progress,
                         audioFormat = audioFormat,
                         pagerState = playerPagerState,
-                        roamingController = if (mineAccountPlatform == ACCOUNT_PLATFORM_NETEASE) roamingController else null,
-                        roamingLoggedIn = neteaseLoggedIn,
-                        onRoamingLogin = { showNeteaseLoginPage = true },
+                        roamingController = when (mineAccountPlatform) {
+                            ACCOUNT_PLATFORM_NETEASE -> roamingController
+                            ACCOUNT_PLATFORM_KUGOU -> kugouRoamingController
+                            ACCOUNT_PLATFORM_QQ -> qqRoamingController
+                            else -> null
+                        },
+                        roamingLoggedIn = when (mineAccountPlatform) {
+                            ACCOUNT_PLATFORM_KUGOU -> true
+                            ACCOUNT_PLATFORM_QQ -> qqLoggedIn
+                            else -> neteaseLoggedIn
+                        },
+                        onRoamingLogin = {
+                            when (mineAccountPlatform) {
+                                ACCOUNT_PLATFORM_NETEASE -> showNeteaseLoginPage = true
+                                ACCOUNT_PLATFORM_QQ -> showQqLoginPage = true
+                            }
+                        },
                         onSidePageActiveChange = { playerSidePageActive = it },
                         onPlayPause = { playerViewModel.playPause() },
                         onNext = { playNext() },
@@ -3684,73 +4005,173 @@ fun AppScaffold(
                         isFavorite = isCurrentSongFavorite,
                         onFavoriteClick = {
                             val song = currentSong ?: return@PlayerStage
-                            scope.launch(Dispatchers.IO) {
-                                val isNeteaseSong = NeteaseApi.isNeteasePath(song.filePath)
-                                val parts = song.filePath.split("|")
-                                val hash = if (isNeteaseSong) "" else parts.getOrElse(0) { "" }
-                                val audioId = if (isNeteaseSong) 0L else parts.getOrElse(1) { "0" }.toLongOrNull() ?: 0L
-                                if (!isNeteaseSong && hash.isBlank()) return@launch
-                                val key = if (isNeteaseSong) song.filePath else "${hash}|${audioId}"
-                                // 开启「收藏到酷狗」：本地先写「喜欢镜像」（立即可见、不消失），酷狗后台慢慢同步；
-                                // “同步到本地收藏”开启时再额外复制一份到本地“我的收藏”
-                                // 网易云歌曲暂无官方同步，一律走本地收藏
-                                if (favoriteToKugou && !isNeteaseSong) {
-                                    val target = !isCurrentSongFavorite
-                                    isCurrentSongFavorite = target
-                                    if (target) {
-                                        collectionDao.insertLikedSong(
-                                            com.example.lxmusic.LikedSongEntity(
-                                                filePath = key,
+                            // 网易云官方模式：点击立即变红，后台同步官方「我喜欢」，失败回滚并提示
+                            if (favoriteToNetease && neteaseLoggedIn && NeteaseApi.isNeteasePath(song.filePath)) {
+                                val sid = NeteaseApi.neteaseSongIdOf(song.filePath) ?: 0L
+                                if (sid <= 0L) {
+                                    android.widget.Toast.makeText(context, "无法识别该网易云歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                if (sid in neteaseLikePending) {
+                                    android.widget.Toast.makeText(context, "正在同步，请稍候", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                val target = !isCurrentSongFavorite
+                                isCurrentSongFavorite = target
+                                scope.launch(Dispatchers.IO) {
+                                    val result = NeteaseLibrary.setLiked(context, neteaseAuthState.uid, sid, target)
+                                    result.onSuccess {
+                                        // “同步到本地收藏”开启时额外镜像一份到本地收藏（默认关闭）
+                                        if (favoriteSyncLocal) {
+                                            val entity = com.example.lxmusic.CollectedSongEntity(
+                                                filePath = song.filePath,
                                                 title = song.title,
                                                 artist = song.artist,
                                                 albumArtUri = song.albumArtUri,
                                                 duration = song.duration,
-                                                hash = hash,
-                                                audioId = audioId,
+                                                hash = "",
+                                                audioId = 0,
                                                 albumId = song.albumId,
                                                 mixsongid = song.mixsongid
                                             )
-                                        )
-                                        if (favoriteSyncLocal) {
-                                            collectionDao.insertCollectedSong(
-                                                com.example.lxmusic.CollectedSongEntity(
-                                                    filePath = key,
-                                                    title = song.title,
-                                                    artist = song.artist,
-                                                    albumArtUri = song.albumArtUri,
-                                                    duration = song.duration,
-                                                    hash = hash,
-                                                    audioId = audioId,
-                                                    albumId = song.albumId,
-                                                    mixsongid = song.mixsongid
-                                                )
-                                            )
+                                            if (target) collectionDao.insertCollectedSong(entity)
+                                            else collectionDao.deleteCollectedSong(entity.filePath)
                                         }
-                                    } else {
-                                        collectionDao.deleteLikedSong(key)
-                                        if (favoriteSyncLocal) collectionDao.deleteCollectedSong(key)
+                                        withContext(Dispatchers.Main) {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                if (target) "已添加到喜欢（网易云）" else "已取消喜欢（网易云）",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }.onFailure { e ->
+                                        withContext(Dispatchers.Main) {
+                                            isCurrentSongFavorite = !target
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "同步网易云失败，已恢复原状态：${e.message ?: "网络错误"}",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
-                                    kugouLikeTick++
-                                    // 维护「我喜欢的」统一数量（官方∪本地）
-                                    if (target) KuGouApi.bumpLikedCount(1) else KuGouApi.bumpLikedCount(-1)
-                                    // 后台同步酷狗（失败不影响本地）
-                                    val kugouOk = if (KuGouApi.token.isNotBlank() && KuGouApi.userid.isNotBlank()) {
-                                        if (target) KuGouApi.addToKugouLike(song) else KuGouApi.removeFromKugouLike(song)
-                                    } else false
-                                    val msg = when {
-                                        target && kugouOk -> "已喜欢"
-                                        target && KuGouApi.token.isBlank() -> "已喜欢（未登录，暂未同步官方）"
-                                        target -> "已喜欢（官方同步失败）"
-                                        kugouOk -> "已取消喜欢"
-                                        else -> "已取消喜欢（官方同步失败）"
-                                    }
-                                    withContext(Dispatchers.Main) {
-                                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                    return@launch
                                 }
+                                return@PlayerStage
+                            }
+                            // 酷狗官方模式：点击立即变红，后台同步官方「喜欢」歌单，失败回滚并提示
+                            if (favoriteToKugou && !song.filePath.contains("://") && !song.filePath.startsWith("/") &&
+                                KuGouApi.token.isNotBlank() && kugouAuthUidNow > 0L) {
+                                val hash = KuGouApi.normalizedHash(song.filePath)
+                                if (hash.isBlank()) {
+                                    android.widget.Toast.makeText(context, "无法识别该酷狗歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                if (hash in kugouLikePending) {
+                                    android.widget.Toast.makeText(context, "正在同步，请稍候", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                val target = !isCurrentSongFavorite
+                                isCurrentSongFavorite = target
+                                scope.launch(Dispatchers.IO) {
+                                    val result = com.example.lxmusic.data.kugou.KuGouLibrary.setLiked(context, kugouAuthUidNow, song, target)
+                                    result.onSuccess {
+                                        if (favoriteSyncLocal) {
+                                            val entity = com.example.lxmusic.CollectedSongEntity(
+                                                filePath = song.filePath,
+                                                title = song.title,
+                                                artist = song.artist,
+                                                albumArtUri = song.albumArtUri,
+                                                duration = song.duration,
+                                                hash = song.filePath.substringBefore("|"),
+                                                audioId = song.filePath.substringAfter("|", "0").toLongOrNull() ?: 0L,
+                                                albumId = song.albumId,
+                                                mixsongid = song.mixsongid
+                                            )
+                                            if (target) collectionDao.insertCollectedSong(entity)
+                                            else collectionDao.deleteCollectedSong(entity.filePath)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                if (target) "已添加到喜欢（酷狗）" else "已取消喜欢（酷狗）",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }.onFailure { e ->
+                                        withContext(Dispatchers.Main) {
+                                            isCurrentSongFavorite = !target
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "同步酷狗失败，已恢复原状态：${e.message ?: "网络错误"}",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                                return@PlayerStage
+                            }
+                            // QQ 音乐官方模式：点击立即变红，后台同步官方「我喜欢」，失败回滚并提示
+                            if (favoriteToQq && qqLoggedIn && song.filePath.startsWith("tx://")) {
+                                val mid = com.example.lxmusic.data.qq.QqDirectClient.midOfPath(song.filePath)
+                                if (mid.isBlank()) {
+                                    android.widget.Toast.makeText(context, "无法识别该 QQ 音乐歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                if (mid in qqLikePendingMids) {
+                                    android.widget.Toast.makeText(context, "正在同步，请稍候", android.widget.Toast.LENGTH_SHORT).show()
+                                    return@PlayerStage
+                                }
+                                val target = !isCurrentSongFavorite
+                                isCurrentSongFavorite = target
+                                scope.launch(Dispatchers.IO) {
+                                    val result = com.example.lxmusic.data.qq.QqLibrary.setLiked(context, song, target)
+                                    result.onSuccess {
+                                        if (favoriteSyncLocal) {
+                                            val entity = com.example.lxmusic.CollectedSongEntity(
+                                                filePath = song.filePath,
+                                                title = song.title,
+                                                artist = song.artist,
+                                                albumArtUri = song.albumArtUri,
+                                                duration = song.duration,
+                                                hash = "",
+                                                audioId = 0,
+                                                albumId = song.albumId,
+                                                mixsongid = song.mixsongid
+                                            )
+                                            if (target) collectionDao.insertCollectedSong(entity)
+                                            else collectionDao.deleteCollectedSong(entity.filePath)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                if (target) "已添加到喜欢（QQ音乐）" else "已取消喜欢（QQ音乐）",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }.onFailure { e ->
+                                        withContext(Dispatchers.Main) {
+                                            isCurrentSongFavorite = !target
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "同步 QQ 音乐失败，已恢复原状态：${e.message ?: "网络错误"}",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                                return@PlayerStage
+                            }
+                            scope.launch(Dispatchers.IO) {
+                                val isSchemeSong = song.filePath.contains("://")
+                                val isLocalFile = song.filePath.startsWith("/")
+                                val parts = song.filePath.split("|")
+                                val hash = if (isSchemeSong || isLocalFile) "" else parts.getOrElse(0) { "" }
+                                val audioId = if (isSchemeSong || isLocalFile) 0L else parts.getOrElse(1) { "0" }.toLongOrNull() ?: 0L
+                                if (!isSchemeSong && !isLocalFile && hash.isBlank()) return@launch
+                                val key = if (isSchemeSong || isLocalFile) song.filePath else "${hash}|${audioId}"
                                 if (isCurrentSongFavorite) {
                                     collectionDao.deleteCollectedSong(key)
+                                    // 兼容旧版本把本地文件存成 "/path|0" 的记录
+                                    if (isLocalFile) collectionDao.deleteCollectedSong("$key|0")
                                     withContext(Dispatchers.Main) { isCurrentSongFavorite = false }
                                 } else {
                                     val entity = com.example.lxmusic.CollectedSongEntity(
@@ -3803,7 +4224,6 @@ fun AppScaffold(
                         playerLyricBlur = playerLyricBlur,
                         playerLyricBlurAmount = playerLyricBlurAmount,
                         playerTapCoverToLyrics = playerTapCoverToLyrics,
-                        playerCompactControls = playerCompactControls,
                         playerMinimalistControls = playerMinimalistControls,
                         playerShowTopFavorite = playerShowTopFavorite,
                         playerLyricsHideControls = playerLyricsHideControls,
@@ -3882,6 +4302,7 @@ fun AppScaffold(
                             rotationAngle = { rotationAngle.value },
                             playing = isPlaying,
                             bgPainter = bgPainter,
+                            wallpaperBlur = bgBlur,
                             albumPainter = albumPainter,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -4033,7 +4454,7 @@ fun AppScaffold(
             // 展开/收起动画期间保持组合：底栏要跟着进度被页面“推走”/“推回来”，
             // 而不是等动画结束才整体弹出（两边主题一致）
             visible = selectedTab in topLevelTabs && (!showPlayerPage || revealBusy) && showRankDetail == null &&
-                showPublicPlaylist == null && showPublicAlbum == null && !showLoginPage && !showNeteaseLoginPage,
+                showPublicPlaylist == null && showPublicAlbum == null && !showLoginPage && !showNeteaseLoginPage && !showQqLoginPage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { bottomBarHeightPx = it.height },
@@ -4060,6 +4481,8 @@ fun AppScaffold(
                     // 播放器 overlay 是它的兄弟节点、根本不参与采样。
                     // 之前置空 backdrop 会让底栏在点击播放条那一瞬间「换一种材质」再换回来 —— 就是闪烁。
                     liquidGlass = liquidGlass,
+                    indicatorEnabled = settingsRepository.bottomBarIndicator,
+                    indicatorScaleEnabled = settingsRepository.bottomBarIndicatorScale,
                     hasCustomWallpaper = backgroundImageUri != null,
                     backdrop = glassBackdrop,
                     navBarOpacity = if (floatingBottomBar) floatingBarOpacity else navBarOpacity,

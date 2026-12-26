@@ -4,9 +4,17 @@
   "desc": "新增底栏图标与平台品牌标识，优化封面动画，修复若干问题",
   "apkUrl": "https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
   "apkMirrors": [
-    "https://gh-proxy.com/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://g.blfrp.cn/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://ghproxy.monkeyray.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://cfgh.ikgy.top/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://ghgo.de5.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://down.mxw.xx.kg/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://jiashu.1win.eu.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://ghproxy.icu/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
+    "https://gh-proxy.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
     "https://ghproxy.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
-    "https://ghfast.top/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk",
-    "https://gh.llkk.cc/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk"
-  ]
+    "https://gh-proxy.com/https://github.com/CouchLx/LxMusic/releases/download/v3.7.65/app-release.apk"
+  ],
+  "size": 27859610,
+  "sha256": "3eb675601af04669f84b87d9f4f5be1750d4e9d1fb14608682353c82539d6fef"
 }

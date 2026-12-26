@@ -1,4 +1,7 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.lxCombinedClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -102,12 +105,20 @@ fun RankDetailPage(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
+    onPlayAllReady: (() -> Unit) -> Unit = {},
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
     onAddToQueueNext: (SongInfo) -> Unit = {},
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    liquidGlass: Boolean = false,
+    hasCustomWallpaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val songs = remember { mutableStateListOf<SongInfo>() }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    // 当前正在准备的动作："play" / "shuffle" / null；两个按钮各自显示加载态，互不影响
+    var preparingAction by remember { mutableStateOf<String?>(null) }
+    var showShareSheet by remember { mutableStateOf(false) }
     var currentPage by remember { mutableIntStateOf(1) }
     var totalSongs by remember { mutableIntStateOf(0) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -201,6 +212,18 @@ fun RankDetailPage(
         allSongs
     }
 
+    fun playAll(shuffle: Boolean = false) {
+        if (songs.isEmpty() || preparingAction != null) return
+        preparingAction = if (shuffle) "shuffle" else "play"
+        scope.launch {
+            val allSongs = loadAllSongs()
+            preparingAction = null
+            if (allSongs.isNotEmpty()) {
+                onPlaySong(if (shuffle) allSongs.shuffled() else allSongs, 0)
+            }
+        }
+    }
+
     val imageLoader = coil.compose.LocalImageLoader.current
 
     LaunchedEffect(rank.rankid) {
@@ -241,6 +264,16 @@ fun RankDetailPage(
         }
     }
     LaunchedEffect(rank.rankid) { onLocateReady(::locateToCurrentSong) }
+    LaunchedEffect(rank.rankid) { onPlayAllReady { playAll() } }
+
+    // 头部（封面/信息/按钮/列表标题）随列表滚走；滚出后由顶栏接管标题 + 播放全部
+    val headerCollapsed by remember {
+        derivedStateOf {
+            val headerShown = !(isLoading && songs.isEmpty()) && !(loadError && songs.isEmpty())
+            headerShown && listState.firstVisibleItemIndex > 0
+        }
+    }
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -255,27 +288,35 @@ fun RankDetailPage(
         }
     }
 
-    var contentVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { contentVisible = true }
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 400),
-        label = "contentAlpha"
-    )
-    val contentOffsetY by animateFloatAsState(
-        targetValue = if (contentVisible) 0f else with(LocalDensity.current) { 30.dp.toPx() },
-        animationSpec = tween(durationMillis = 400),
-        label = "contentOffsetY"
-    )
-
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .graphicsLayer {
-            alpha = contentAlpha
-            translationY = contentOffsetY
+    Column(modifier = Modifier.fillMaxSize()) {
+        CollectionTopBar(
+            label = "排行榜",
+            title = rank.rankname ?: "排行榜",
+            collapsed = headerCollapsed,
+            onBack = onBack,
+            backdrop = backdrop,
+            liquidGlass = liquidGlass,
+            hasCustomWallpaper = hasCustomWallpaper,
+        ) {
+            CollectionCircleButton(
+                icon = LxIcons.MyLocation,
+                contentDescription = "定位当前播放",
+                onClick = { locateToCurrentSong() },
+                backdrop = backdrop,
+                liquidGlass = liquidGlass,
+                hasCustomWallpaper = hasCustomWallpaper,
+            )
+            Spacer(Modifier.width(8.dp))
+            CollectionCircleButton(
+                icon = LxIcons.MoreVert,
+                contentDescription = "更多",
+                onClick = { showShareSheet = true },
+                backdrop = backdrop,
+                liquidGlass = liquidGlass,
+                hasCustomWallpaper = hasCustomWallpaper,
+            )
         }
-
-    ) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         if (isLoading && songs.isEmpty()) {
             CircularWavyProgressIndicator(
                 color = MaterialTheme.colorScheme.primary,
@@ -288,110 +329,39 @@ fun RankDetailPage(
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
+                LxButton(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 100.dp)
+                contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 24.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val imgUrl = rank.coverUrl
-                        val cardSize = 220.dp
-                        if (imgUrl.isNotBlank()) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(imgUrl)
-                                    .memoryCacheKey(imgUrl)
-                                    .crossfade(150)
-                                    .build()
-                            )
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(LxSpacing.l))
-                        Text(rank.rankname ?: "排行榜", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(LxSpacing.xs))
-                        Text(
-                            text = if (totalSongs > 0) "共 $totalSongs 首" else " ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        var isLoadingAll by remember { mutableStateOf(false) }
-                        Button(
-                            onClick = {
-                                if (songs.isNotEmpty() && !isLoadingAll) {
-                                    scope.launch {
-                                        isLoadingAll = true
-                                        val allSongs = loadAllSongs()
-                                        isLoadingAll = false
-                                        if (allSongs.isNotEmpty()) {
-                                            onPlaySong(allSongs, 0)
-                                        }
-                                    }
-                                }
-                            },
-                            shape = LxRadius.xxl,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            enabled = !isLoadingAll
-                        ) {
-                            Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isLoadingAll) "加载中..." else "播放全部")
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        RecordShelfEntry(
-                            songs = songs,
-                            onPlaySong = onPlaySong,
-                            currentPlayingPath = currentPlayingPath,
-                            isPlaying = isPlaying,
-                            collectionKey = rank.rankname.orEmpty(),
-                            compact = true
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        IconButton(onClick = {
+                item(key = "header") {
+                    CollectionDetailHeader(
+                        coverUrl = rank.coverUrl,
+                        title = rank.rankname ?: "排行榜",
+                        subtitle = null,
+                        meta = if (totalSongs > 0) "共 $totalSongs 首" else null,
+                        playAllEnabled = songs.isNotEmpty() && preparingAction != "play",
+                        playLoading = preparingAction == "play",
+                        shuffleEnabled = songs.isNotEmpty() && preparingAction != "shuffle",
+                        shuffleLoading = preparingAction == "shuffle",
+                        onPlayAll = { playAll() },
+                        onShufflePlay = { playAll(shuffle = true) },
+                        songs = songs,
+                        onPlaySong = onPlaySong,
+                        currentPlayingPath = currentPlayingPath,
+                        collectionKey = rank.rankname.orEmpty(),
+                        showRankNumbers = showRankNumbers,
+                        onToggleRankNumbers = {
                             showRankNumbers = !showRankNumbers
                             prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
-                        }) {
-                            Icon(
-                                LxIcons.FilterList,
-                                contentDescription = "隐藏排序",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                        },
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = hasCustomWallpaper,
+                    )
                 }
                 itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
                     var showSheet by remember { mutableStateOf(false) }
@@ -409,7 +379,7 @@ fun RankDetailPage(
                     if (showSheet) {
                         ModalBottomSheet(
                             onDismissRequest = { showSheet = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                         ) {
                             Row(
@@ -425,7 +395,7 @@ fun RankDetailPage(
                                     )
                                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                         Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -451,7 +421,14 @@ fun RankDetailPage(
                 }
             }
         }
+        CollectionScrollToTopButton(listState = listState)
+        }
     }
+    CollectionShareSheet(
+        visible = showShareSheet,
+        title = rank.rankname ?: "排行榜",
+        onDismiss = { showShareSheet = false },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -487,8 +464,8 @@ fun RankSongCard(
     )
 
     val cardBg = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        isCurrentSong -> MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+        isSelected -> com.example.lxmusic.ui.design.LxTheme.colors.accentSoft
+        isCurrentSong -> com.example.lxmusic.ui.design.LxTheme.colors.accentSoft.copy(alpha = 0.5f)
         else -> Color.Transparent
     }
 
@@ -497,7 +474,7 @@ fun RankSongCard(
             .fillMaxWidth()
             .then(
                 if (onLongClick != null) {
-                    Modifier.combinedClickable(
+                    Modifier.lxCombinedClickable(
                         onClick = onClick,
                         onLongClick = onLongClick
                     )
@@ -673,7 +650,7 @@ fun RankSongCard(
                 }
             } else if (onMenuClick != null) {
                 // 正常模式：菜单按钮
-                IconButton(
+                LxIconButton(
                     onClick = onMenuClick,
                     modifier = Modifier.size(40.dp)
                 ) {

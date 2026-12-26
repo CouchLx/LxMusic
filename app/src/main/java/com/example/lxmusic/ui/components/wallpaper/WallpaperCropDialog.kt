@@ -1,4 +1,7 @@
 package com.example.lxmusic.ui.components.wallpaper
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxOutlinedButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -153,8 +156,16 @@ fun WallpaperCropDialog(
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
-    // 手机屏幕标准高宽比（默认 9 : 19.5）
-    val phoneAspectRatio = 9f / 19.5f
+    // 按设备真实屏幕宽高比裁剪，让裁剪结果与屏幕 1:1 匹配：
+    // 这样 1x 铺满时没有多余的水平余量（不会出现一滑就到边界、露出图片边缘的情况）。
+    val phoneAspectRatio = remember {
+        val dm = context.resources.displayMetrics
+        if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+            (dm.widthPixels.toFloat() / dm.heightPixels.toFloat()).coerceIn(0.3f, 1.2f)
+        } else {
+            9f / 19.5f
+        }
+    }
 
     LaunchedEffect(imageUri) {
         isLoading = true
@@ -212,7 +223,7 @@ fun WallpaperCropDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
+                            LxIconButton(
                                 onClick = onDismiss,
                                 enabled = !isSaving
                             ) {
@@ -226,7 +237,7 @@ fun WallpaperCropDialog(
                                 color = Color.White
                             )
 
-                            IconButton(
+                            LxIconButton(
                                 onClick = {
                                     scale = 1f
                                     offset = Offset.Zero
@@ -307,7 +318,7 @@ fun WallpaperCropDialog(
                                 .padding(horizontal = 24.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(LxSpacing.l)
                         ) {
-                            OutlinedButton(
+                            LxOutlinedButton(
                                 onClick = onDismiss,
                                 enabled = !isSaving,
                                 modifier = Modifier
@@ -321,9 +332,9 @@ fun WallpaperCropDialog(
                                 Text("取消", fontSize = 15.sp)
                             }
 
-                            Button(
+                            LxButton(
                                 onClick = {
-                                    if (isSaving) return@Button
+                                    if (isSaving) return@LxButton
                                     isSaving = true
                                     scope.launch(Dispatchers.IO) {
                                         try {

@@ -4,6 +4,9 @@
 )
 
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxFilledTonalIconButton
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -102,7 +105,8 @@ fun NeteaseHomePage(
     isPlaying: Boolean = false,
     loginVersion: Int = 0,
     hazeState: HazeState? = null,
-    onLoginClick: () -> Unit = {}
+    onLoginClick: () -> Unit = {},
+    onAddToQueueNext: ((SongInfo) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("netease_home", android.content.Context.MODE_PRIVATE) }
@@ -145,6 +149,7 @@ fun NeteaseHomePage(
                 onSongClick = onSongClick,
                 currentPlayingPath = currentPlayingPath,
                 isPlaying = isPlaying,
+                onAddToQueueNext = onAddToQueueNext,
                 action = action
             )
         } else {
@@ -518,7 +523,7 @@ fun NeteaseHomePage(
                         },
                         action = if (!account.loggedIn) {
                             {
-                                TextButton(onClick = onLoginClick) { Text("去登录") }
+                                LxTextButton(onClick = onLoginClick) { Text("去登录") }
                             }
                         } else null
                     )
@@ -586,7 +591,7 @@ private fun RoamingEntry(
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+            .lxClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -601,7 +606,7 @@ private fun RoamingEntry(
             Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         // 独立按钮：未漫游时一键用默认模式起播；漫游中就是播放/暂停
-        FilledTonalIconButton(onClick = onPlayClick, modifier = Modifier.size(36.dp)) {
+        LxFilledTonalIconButton(onClick = onPlayClick, modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = if (isPlaying) LxIcons.Pause else LxIcons.PlayArrow,
                 contentDescription = when {

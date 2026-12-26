@@ -1,6 +1,11 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxSmallFloatingActionButton
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -488,7 +493,7 @@ fun LocalMusicPage(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clickable(
+                            .lxClickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { onShowSidePanelChange(false) }
@@ -499,7 +504,7 @@ fun LocalMusicPage(
 
         // 回到顶部按钮（纯色，背景图下更清晰）
         if (showScrollToTop && !showSidePanel) {
-            SmallFloatingActionButton(
+            LxSmallFloatingActionButton(
                 onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -527,7 +532,7 @@ fun LocalMusicPage(
     contextSong?.let { song ->
         ModalBottomSheet(
             onDismissRequest = { contextSong = null },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         ) {
             Row(
@@ -548,7 +553,7 @@ fun LocalMusicPage(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(LxRadius.sm)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -584,6 +589,7 @@ private fun LocalMusicStatsBar(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false
 ) {
+    val colors = com.example.lxmusic.ui.design.LxTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -591,10 +597,10 @@ private fun LocalMusicStatsBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 左侧：随机播放
-        Surface(
+        LxPressSurface(
             onClick = onShufflePlay,
             shape = LxRadius.xl,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = colors.accentSoft,
             modifier = Modifier.height(36.dp)
         ) {
             Row(
@@ -605,13 +611,13 @@ private fun LocalMusicStatsBar(
                     imageVector = LxIcons.Shuffle,
                     contentDescription = stringResource(R.string.local_shuffle_play),
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = colors.accent
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "$songCount",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = colors.accent
                 )
             }
         }
@@ -632,10 +638,10 @@ private fun LocalMusicStatsBar(
         }
 
         // 右侧：排序按钮
-        Surface(
+        LxPressSurface(
             onClick = onSortClick,
             shape = LxRadius.xl,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = colors.surface,
             modifier = Modifier.height(36.dp)
         ) {
             Row(
@@ -646,13 +652,13 @@ private fun LocalMusicStatsBar(
                     imageVector = LxIcons.Sort,
                     contentDescription = stringResource(R.string.local_sort),
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = colors.iconMuted
                 )
                 Spacer(modifier = Modifier.width(LxSpacing.xs))
                 Text(
                     text = stringResource(R.string.local_sort),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.textSecondary
                 )
             }
         }
@@ -702,7 +708,7 @@ fun LocalMusicTopBar(
             containerColor = Color.Transparent
         ),
         navigationIcon = {
-            IconButton(onClick = onMenuClick) {
+            LxIconButton(onClick = onMenuClick) {
                 Icon(
                     imageVector = if (isMenuOpen) LxIcons.Close else LxIcons.Menu,
                     contentDescription = stringResource(R.string.local_menu)
@@ -710,14 +716,14 @@ fun LocalMusicTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onLocateClick) {
+            LxIconButton(onClick = onLocateClick) {
                 Icon(
                     imageVector = LxIcons.MyLocation,
                     contentDescription = "定位正在播放",
                     modifier = Modifier.size(22.dp)
                 )
             }
-            IconButton(onClick = onSearchClick) {
+            LxIconButton(onClick = onSearchClick) {
                 Icon(
                     imageVector = LxIcons.Search,
                     contentDescription = stringResource(R.string.title_search)
@@ -847,7 +853,7 @@ private fun SongCard(
             Spacer(modifier = Modifier.width(LxSpacing.s))
 
             // 更多操作按钮
-            IconButton(
+            LxIconButton(
                 onClick = onMoreClick,
                 modifier = Modifier.size(40.dp)
             ) {
@@ -959,7 +965,7 @@ private fun PermissionState(onRequestPermission: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(LxSpacing.xxl))
-            Button(
+            LxButton(
                 onClick = onRequestPermission,
                 shape = LxRadius.md,
                 contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp)

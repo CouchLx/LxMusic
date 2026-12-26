@@ -483,7 +483,7 @@ fun HomePage(
                                         if (showSheet) {
                                             ModalBottomSheet(
                                                 onDismissRequest = { showSheet = false },
-                                                containerColor = MaterialTheme.colorScheme.surface,
+                                                containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                                                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                                             ) {
                                                 Row(
@@ -504,7 +504,7 @@ fun HomePage(
                                                         )
                                                         Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                                     } else {
-                                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                                             Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         }
                                                     }

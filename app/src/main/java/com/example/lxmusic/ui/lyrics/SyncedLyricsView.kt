@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.lyrics
+import com.example.lxmusic.ui.design.lxCombinedClickable
 
 import androidx.compose.foundation.combinedClickable
 
@@ -422,7 +423,7 @@ fun SyncedLyricsView(
                         .widthIn(max = maxTextWidth)
                         .then(
                             if (onLyricClick != null) {
-                                Modifier.combinedClickable(
+                                Modifier.lxCombinedClickable(
                                     onClick = { onLyricClick(line) },
                                     onLongClick = null
                                 )

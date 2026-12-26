@@ -1,4 +1,9 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxDropdownMenuItem
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -303,6 +308,7 @@ private fun DiscoverTopTabBar(
         "wy" to "网易云",
         "tx" to "QQ音乐"
     )
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     // 乐库页是酷狗专属数据，平台切换没有意义：该页隐藏左侧平台胶囊
     val showPlatform = tabs.getOrNull(selectedIndex)?.title != "乐库"
@@ -376,7 +382,7 @@ private fun DiscoverTopTabBar(
                                             coordinates.size.height
                                     )
                                 }
-                                .clickable(
+                                .lxClickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
                                 ) { onTabSelected(index) }
@@ -415,7 +421,7 @@ private fun DiscoverTopTabBar(
             if (selectedIndex == 0) {
                 val context = LocalContext.current
                 Spacer(modifier = Modifier.width(LxSpacing.s))
-                Surface(
+                LxPressSurface(
                     onClick = {
                         context.performHapticFeedback(HapticFeedbackEffect.Tick)
                         val next = if (rankColumns >= 3) 1 else rankColumns + 1
@@ -457,7 +463,7 @@ private fun DiscoverTopTabBar(
             if (showPlatform) {
                 Spacer(modifier = Modifier.width(LxSpacing.s))
                 Box {
-                    Surface(
+                    LxPressSurface(
                         onClick = { showMenu = true },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -485,17 +491,38 @@ private fun DiscoverTopTabBar(
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         platforms.forEach { (key, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label, fontSize = 13.sp) },
+                            val selected = discoverPlatform == key
+                            val menuColors = com.example.lxmusic.ui.design.LxTheme.colors
+                            LxDropdownMenuItem(
+                                text = {
+                                    Text(
+                                        label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) menuColors.accent else menuColors.textPrimary
+                                    )
+                                },
                                 trailingIcon = {
-                                    if (discoverPlatform == key) {
-                                        Icon(LxIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    if (selected) {
+                                        Icon(
+                                            LxIcons.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = menuColors.accent
+                                        )
                                     }
                                 },
-                                onClick = { showMenu = false; discoverPlatform = key }
+                                onClick = {
+                                    showMenu = false
+                                    discoverPlatform = key
+                                    // 手动切换：记住选择；下次账号平台变化时会重新跟随账号平台
+                                    context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+                                        .edit().putString("discover_platform", key).apply()
+                                }
                             )
                         }
                     }
@@ -633,7 +660,7 @@ private fun RecommendTabContent(
             ) {
                 Text("推荐内容加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                Button(onClick = { loadData(selectedStyle) }) {
+                LxButton(onClick = { loadData(selectedStyle) }) {
                     Text("重新加载")
                 }
             }
@@ -655,8 +682,8 @@ private fun RecommendTabContent(
                             val isTagSelected = tag == selectedStyle
                             Surface(
                                 shape = LxRadius.lg,
-                                color = if (isTagSelected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                color = if (isTagSelected) com.example.lxmusic.ui.design.LxTheme.colors.accentSoft
+                                else com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted,
                                 modifier = Modifier
                                     .clip(LxRadius.lg)
                                     .clickable {
@@ -670,8 +697,8 @@ private fun RecommendTabContent(
                                         fontSize = 13.sp,
                                         fontWeight = if (isTagSelected) FontWeight.Bold else FontWeight.Normal
                                     ),
-                                    color = if (isTagSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isTagSelected) com.example.lxmusic.ui.design.LxTheme.colors.accent
+                                    else com.example.lxmusic.ui.design.LxTheme.colors.textSecondary,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
@@ -753,7 +780,7 @@ private fun RecommendTabContent(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            IconButton(
+                            LxIconButton(
                                 onClick = { loadData(selectedStyle) },
                                 modifier = Modifier.size(32.dp)
                             ) {
@@ -847,7 +874,7 @@ private fun RecommendTabContent(
                             }
 
                             // 更多操作按钮
-                            IconButton(
+                            LxIconButton(
                                 onClick = { showSheet = true },
                                 modifier = Modifier.size(36.dp)
                             ) {
@@ -863,7 +890,7 @@ private fun RecommendTabContent(
                         if (showSheet) {
                             ModalBottomSheet(
                                 onDismissRequest = { showSheet = false },
-                                containerColor = MaterialTheme.colorScheme.surface,
+                                containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                             ) {
                                 Row(
@@ -884,7 +911,7 @@ private fun RecommendTabContent(
                                         )
                                         Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                     } else {
-                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                             Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -1087,7 +1114,7 @@ private fun YuekuSongRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(
+        LxIconButton(
             onClick = { showSheet = true },
             modifier = Modifier.size(36.dp)
         ) {
@@ -1103,7 +1130,7 @@ private fun YuekuSongRow(
     if (showSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         ) {
             Row(
@@ -1124,7 +1151,7 @@ private fun YuekuSongRow(
                     )
                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                 } else {
-                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                         Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1325,7 +1352,7 @@ private fun JingxuanTabContent(
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(LxSpacing.m))
-                    Button(onClick = {
+                    LxButton(onClick = {
                         isLoading = true
                         loadError = false
                         scope.launch(Dispatchers.IO) {
@@ -1514,7 +1541,7 @@ private fun ZoneRow(
                 strokeWidth = 3.dp
             )
         } else {
-            IconButton(onClick = onPlay, modifier = Modifier.size(36.dp)) {
+            LxIconButton(onClick = onPlay, modifier = Modifier.size(36.dp)) {
                 Icon(
                     LxIcons.PlayArrow,
                     contentDescription = "播放",
@@ -1643,7 +1670,7 @@ private fun PindaoTabContent(
                 verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
             ) {
                 Text("频道加载失败：$loadError", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { loadData() }) {
+                LxButton(onClick = { loadData() }) {
                     Text("重试")
                 }
             }
@@ -1680,7 +1707,7 @@ private fun PindaoTabContent(
                         }
                         // 有可播歌曲才显示播放全部（纯歌单型专区不显示）
                         if (songs.isNotEmpty()) {
-                            IconButton(
+                            LxIconButton(
                                 onClick = { onPlaySong?.invoke(songs, 0) },
                                 modifier = Modifier.size(40.dp)
                             ) {
@@ -1916,7 +1943,7 @@ fun RankTabContent(
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(LxSpacing.m))
-                    Button(onClick = {
+                    LxButton(onClick = {
                         isLoading = true
                         loadError = false
                         scope.launch(Dispatchers.IO) {
@@ -2280,4 +2307,3 @@ private fun RankGridCard(
         }
     }
 }
-

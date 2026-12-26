@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components.bottombar
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -228,9 +229,8 @@ fun FloatingGlassPlayerCapsule(
             .onGloballyPositioned { coordinates ->
                 onBoundsChanged(if (coordinates.isAttached) coordinates.boundsInRoot() else null)
             }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+            .lxClickable(
+                pressedScale = 0.97f,
                 onClick = onClick
             )
             // 上拉跟手展开：方向锁定纵向拖拽（超过 touchSlop 且纵向明显占优才接管，点击/横滑不受影响）
@@ -328,19 +328,19 @@ fun FloatingGlassPlayerCapsule(
                     // 按歌曲身份重建图片子组合：同一槽位切歌时不会复用上一首的 painter，
                     // 封面与歌名/歌手/播放状态在同一帧一起切换。
                     key(song.filePath, song.albumArtUri) {
+                        // 底层占位图标：无封面或加载中/失败时不再是一片空白
+                        Icon(
+                            imageVector = LxIcons.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         if (albumModel != null) {
-                            AsyncImage(
+                            com.example.lxmusic.ui.components.CoverImageWithRetry(
                                 model = albumModel,
                                 contentDescription = song.title,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Icon(
-                                imageVector = LxIcons.MusicNote,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -352,9 +352,8 @@ fun FloatingGlassPlayerCapsule(
                 modifier = Modifier
                     .size(LxChrome.playerButton)
                     .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                    .lxClickable(
+                        pressedScale = 0.90f,
                         onClick = onPlayPause
                     ),
                 contentAlignment = Alignment.Center

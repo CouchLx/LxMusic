@@ -1,4 +1,10 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxFilledTonalIconButton
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -90,6 +96,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +117,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.example.lxmusic.ui.components.IOLoadingIndicator
 import com.example.lxmusic.KuGouApi
+import com.example.lxmusic.data.kugou.KuGouLibrary
 import com.example.lxmusic.MusicDatabase
 import com.example.lxmusic.PlaylistSongCrossRef
 import com.example.lxmusic.PlaylistTrackSong
@@ -137,9 +145,15 @@ fun PlaylistDetailPage(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
+    onPlayAllReady: (() -> Unit) -> Unit = {},
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
+    onBatchManageReady: ((() -> Unit)?) -> Unit = {},
     onAddToQueueNext: (SongInfo) -> Unit = {},
     onSelectionModeChange: (Boolean) -> Unit = {},
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    liquidGlass: Boolean = false,
+    hasCustomWallpaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -148,6 +162,9 @@ fun PlaylistDetailPage(
     val songs = remember { mutableStateListOf<SongInfo>() }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    var preparingAction by remember { mutableStateOf<String?>(null) }
+    val prefs = remember { context.getSharedPreferences("rank_cache", android.content.Context.MODE_PRIVATE) }
+    var showRankNumbers by remember { mutableStateOf(prefs.getBoolean("show_rank_numbers", true)) }
     var totalSongs by remember { mutableIntStateOf(0) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var noMoreData by remember { mutableStateOf(false) }
@@ -163,6 +180,20 @@ fun PlaylistDetailPage(
     // 选中模式状态
     var selectMode by remember { mutableStateOf(false) }
     var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(songs.size, selectMode) {
+        if (songs.isEmpty()) {
+            onBatchManageReady(null)
+        } else {
+            onBatchManageReady {
+                if (selectMode) {
+                    selectMode = false
+                    selectedFiles = emptySet()
+                } else {
+                    selectMode = true
+                }
+            }
+        }
+    }
     var showMoveSheet by remember { mutableStateOf(false) }
     var movePlaylists by remember { mutableStateOf<List<UserPlaylistEntity>>(emptyList()) }
 
@@ -189,8 +220,24 @@ fun PlaylistDetailPage(
             artist = song.artist,
             filePath = "${song.hash}|${song.mixsongid}",
             albumArtUri = song.coverUrl,
-            duration = song.durationMs
+            duration = song.durationMs,
+            albumId = song.album_id,
+            mixsongid = song.mixsongid,
+            playlistFileId = song.fileid
         )
+    }
+
+    // 从酷狗官方歌单移除一首歌（优先 fileid，失败回退 hash），成功后记录本地乐观删除
+    suspend fun removeKugouSong(songItem: SongInfo): Boolean {
+        if (playlist.listid <= 0L) return false
+        val hash = songItem.filePath.substringBefore("|")
+        val ver = playlist.list_ver
+        val byFileId = if (songItem.playlistFileId > 0L) {
+            KuGouApi.removeFromKugouPlaylistByFileid(playlist.listid, songItem.playlistFileId, ver)
+        } else false
+        val ok = byFileId || KuGouApi.removeFromKugouPlaylist(playlist.listid, songItem, ver)
+        if (ok) KuGouApi.recordLocallyRemoved(playlist.listid, hash)
+        return ok
     }
 
     fun loadPage(page: Int, append: Boolean = false) {
@@ -219,12 +266,20 @@ fun PlaylistDetailPage(
                     mapped = KuGouApi.filterLocallyRemoved(targetListId, rawList)
                     total = respNew.data?.count ?: 0
                 }
-                Pair(mapped ?: emptyList(), total)
+                val rawMapped = mapped ?: emptyList()
+                // 首屏合并本地已确认的新增/删除（官方读端同步慢时即时显示）；追加页只过滤已删除
+                val finalMapped = if (!append && page == 1) {
+                    KuGouApi.applyLocalOps(targetListId, rawMapped)
+                } else {
+                    KuGouApi.filterLocallyRemoved(targetListId, rawMapped)
+                }
+                Pair(finalMapped, total)
             }
             withContext(Dispatchers.Main) {
                 // 已经切到别的歌单：丢弃过期结果，避免把上一歌单的数据写进来
                 if (seq != requestSeq) return@withContext
                 result.onSuccess { (mapped, total) ->
+                    if (total > 0) KuGouApi.recordPlaylistRealCount(targetListId, total)
                     if (append) {
                         songs.addAll(mapped)
                     } else {
@@ -277,7 +332,39 @@ fun PlaylistDetailPage(
                 val results = jobs.awaitAll()
                 results.forEach { list -> allSongs.addAll(list) }
             }
-            allSongs
+            KuGouApi.applyLocalOps(playlist.listid, allSongs)
+        }
+    }
+
+    fun playAll(shuffle: Boolean = false) {
+        if (songs.isEmpty() || preparingAction != null) return
+        preparingAction = if (shuffle) "shuffle" else "play"
+        scope.launch {
+            val allSongs = loadAllSongs()
+            preparingAction = null
+            if (allSongs.isNotEmpty()) {
+                onPlaySong(if (shuffle) allSongs.shuffled() else allSongs, 0)
+            }
+        }
+    }
+    LaunchedEffect(playlist.listid) { onPlayAllReady { playAll() } }
+
+    // 头部随列表滚走；滚出后顶栏接管标题与播放键
+    val headerCollapsed by remember {
+        derivedStateOf {
+            val headerShown = !(isLoading && songs.isEmpty()) && !(loadError && songs.isEmpty())
+            selectMode || (headerShown && listState.firstVisibleItemIndex > 0)
+        }
+    }
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
+
+    // 任何地方成功加歌/删歌后（本地乐观缓存版本号变化），当前详情页即时重载首屏
+    val playlistOpsVersion by KuGouApi.playlistOpsVersion.collectAsState()
+    var lastOpsVersion by remember { mutableStateOf(KuGouApi.playlistOpsVersion.value) }
+    LaunchedEffect(playlistOpsVersion) {
+        if (playlistOpsVersion != lastOpsVersion) {
+            lastOpsVersion = playlistOpsVersion
+            loadPage(1, append = false)
         }
     }
 
@@ -296,7 +383,7 @@ fun PlaylistDetailPage(
             it.filePath == targetPath || (targetHash.isNotBlank() && it.filePath.substringBefore("|").uppercase() == targetHash)
         }
         if (targetIndex >= 0) {
-            scope.launch { listState.animateScrollToItem((targetIndex + 2).coerceAtLeast(0)) }
+            scope.launch { listState.animateScrollToItem((targetIndex + 1).coerceAtLeast(0)) }
             Toast.makeText(context, "已定位到第 ${targetIndex + 1} 首歌曲", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(context, "当前播放歌曲不在本列表中", Toast.LENGTH_SHORT).show()
@@ -347,195 +434,102 @@ fun PlaylistDetailPage(
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
+                LxButton(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (selectMode) 140.dp else 100.dp)
+                contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 64.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val imgUrl = playlist.coverUrl
-                        val cardSize = 220.dp
-                        if (imgUrl.isNotBlank()) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(imgUrl)
-                                    .memoryCacheKey(imgUrl)
-                                    .crossfade(150)
-                                    .build()
-                            )
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(LxSpacing.l))
-                        Text(playlist.listname ?: "歌单详情", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(LxSpacing.xs))
-                        AnimatedContent(
-                            targetState = selectMode,
-                            label = "playlistSubtitleAnim"
-                        ) { isSelecting ->
-                            if (isSelecting) {
-                                Text(
-                                    text = "已选 ${selectedFiles.size} / ${songs.size} 首歌曲",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                Text(
-                                    text = if (totalSongs > 0) "共 ${KuGouApi.playlistRealCount(playlist.listid) ?: totalSongs} 首" else " ",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-                item {
-                    AnimatedContent(
-                        targetState = selectMode,
-                        label = "playlistActionBarAnim"
-                    ) { isSelecting ->
-                        if (isSelecting) {
-                            Surface(
-                                shape = LxRadius.xl,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clip(LxRadius.md)
-                                            .clickable {
-                                                selectedFiles = if (isAllSelected) emptySet()
-                                                else songs.map { it.filePath }.toSet()
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                    ) {
-                                        LxCheckbox(
-                                            checked = isAllSelected,
-                                            onCheckedChange = { checked ->
-                                                selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
-                                            },
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = if (isAllSelected) "取消全选" else "全选",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "(${selectedFiles.size}/${songs.size})",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            selectMode = false
-                                            selectedFiles = emptySet()
-                                        }
-                                    ) {
-                                        Text(
-                                            text = "完成",
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
+                item(key = "header") {
+                    if (selectMode) {
+                        Surface(
+                            shape = LxRadius.xl,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                var isLoadingAll by remember { mutableStateOf(false) }
-                                Button(
-                                    onClick = {
-                                        if (songs.isNotEmpty() && !isLoadingAll) {
-                                            scope.launch {
-                                                isLoadingAll = true
-                                                val allSongs = loadAllSongs()
-                                                isLoadingAll = false
-                                                if (allSongs.isNotEmpty()) {
-                                                    onPlaySong(allSongs, 0)
-                                                }
-                                            }
+                                val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(LxRadius.md)
+                                        .clickable {
+                                            selectedFiles = if (isAllSelected) emptySet()
+                                            else songs.map { it.filePath }.toSet()
                                         }
-                                    },
-                                    shape = LxRadius.xxl,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    enabled = !isLoadingAll,
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
-                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (isLoadingAll) "加载中..." else "播放全部", fontWeight = FontWeight.SemiBold)
+                                    LxCheckbox(
+                                        checked = isAllSelected,
+                                        onCheckedChange = { checked ->
+                                            selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isAllSelected) "取消全选" else "全选",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "(${selectedFiles.size}/${songs.size})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-
-                                RecordShelfEntry(
-                                    songs = songs,
-                                    onPlaySong = onPlaySong,
-                                    currentPlayingPath = currentPlayingPath,
-                                    isPlaying = isPlaying,
-                                    collectionKey = playlist.listname.orEmpty(),
-                                    compact = true
-                                )
-
-                                FilledTonalIconButton(
-                                    onClick = { selectMode = true },
-                                    modifier = Modifier.size(42.dp),
-                                    shape = CircleShape
+                                LxTextButton(
+                                    onClick = {
+                                        selectMode = false
+                                        selectedFiles = emptySet()
+                                    }
                                 ) {
-                                    Icon(
-                                        imageVector = LxIcons.Checklist,
-                                        contentDescription = "批量管理",
-                                        modifier = Modifier.size(22.dp)
+                                    Text(
+                                        text = "完成",
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                         }
+                    } else {
+                        CollectionDetailHeader(
+                            coverUrl = playlist.coverUrl,
+                            title = playlist.listname ?: "歌单详情",
+                            subtitle = null,
+                            meta = if (totalSongs > 0) "共 ${KuGouApi.playlistRealCount(playlist.listid) ?: totalSongs} 首" else null,
+                            playAllEnabled = songs.isNotEmpty() && preparingAction != "play",
+                            playLoading = preparingAction == "play",
+                            shuffleEnabled = songs.isNotEmpty() && preparingAction != "shuffle",
+                            shuffleLoading = preparingAction == "shuffle",
+                            onPlayAll = { playAll() },
+                            onShufflePlay = { playAll(shuffle = true) },
+                            songs = songs,
+                            onPlaySong = onPlaySong,
+                            currentPlayingPath = currentPlayingPath,
+                            collectionKey = playlist.listname.orEmpty(),
+                            showRankNumbers = showRankNumbers,
+                            onToggleRankNumbers = {
+                                showRankNumbers = !showRankNumbers
+                                prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
+                            },
+                            backdrop = backdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = hasCustomWallpaper,
+                        )
                     }
                 }
                 itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
@@ -543,7 +537,7 @@ fun PlaylistDetailPage(
                     RankSongCard(
                         rank = index + 1,
                         song = song,
-                        showRank = false,
+                        showRank = showRankNumbers,
                         isCurrentSong = song.filePath == currentPlayingPath,
                         isPlaying = isPlaying && song.filePath == currentPlayingPath,
                         selectMode = selectMode,
@@ -607,6 +601,8 @@ fun PlaylistDetailPage(
             }
         }
 
+        CollectionScrollToTopButton(listState = listState, visible = !selectMode)
+
         // 底部悬浮批量操作栏
         AnimatedVisibility(
             visible = selectMode,
@@ -636,7 +632,7 @@ fun PlaylistDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
                                 Toast.makeText(context, "已将 ${selectedFiles.size} 首歌曲添加到播放队列", Toast.LENGTH_SHORT).show()
@@ -666,7 +662,7 @@ fun PlaylistDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
                                     movePlaylists = allPls
@@ -690,6 +686,49 @@ fun PlaylistDetailPage(
                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                         )
                     }
+
+                    // 3. 从歌单移除（仅官方歌单）
+                    if (playlist.listid > 0L) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(LxRadius.md)
+                                .lxClickable(enabled = hasSelection) {
+                                    val targets = songs.filter { it.filePath in selectedFiles }
+                                    val count = targets.size
+                                    scope.launch(Dispatchers.IO) {
+                                        var okCount = 0
+                                        targets.forEach { if (removeKugouSong(it)) okCount++ }
+                                        withContext(Dispatchers.Main) {
+                                            selectMode = false
+                                            selectedFiles = emptySet()
+                                            if (okCount > 0) {
+                                                loadPage(1, append = false)
+                                                Toast.makeText(context, "已移除 $okCount 首歌曲", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "移除失败，请检查网络/登录", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = LxIcons.Delete,
+                                contentDescription = "从歌单移除",
+                                tint = if (hasSelection) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "从歌单移除",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (hasSelection) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -698,13 +737,30 @@ fun PlaylistDetailPage(
         menuSong?.let { menuSongItem ->
             ModalBottomSheet(
                 onDismissRequest = { menuSong = null },
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
             ) {
                 SongContextMenuActions(
                     song = menuSongItem,
                     onDismiss = { menuSong = null },
-                    onAddToQueueNext = { onAddToQueueNext(menuSongItem) }
+                    onAddToQueueNext = { onAddToQueueNext(menuSongItem) },
+                    onRemoveFromPlaylist = if (playlist.listid > 0L) {
+                        {
+                            val target = menuSongItem
+                            scope.launch(Dispatchers.IO) {
+                                val ok = removeKugouSong(target)
+                                withContext(Dispatchers.Main) {
+                                    if (ok) {
+                                        songs.removeAll { it.filePath == target.filePath }
+                                        totalSongs = songs.size.coerceAtLeast(0)
+                                        Toast.makeText(context, "已从歌单移除", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "移除失败，请检查网络/登录", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        }
+                    } else null
                 )
             }
         }
@@ -713,7 +769,7 @@ fun PlaylistDetailPage(
         if (showMoveSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showMoveSheet = false },
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 Column(
@@ -744,7 +800,7 @@ fun PlaylistDetailPage(
                             verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
-                                Surface(
+                                LxPressSurface(
                                     onClick = {
                                         val count = selectedFiles.size
                                         scope.launch(Dispatchers.IO) {
@@ -833,14 +889,23 @@ fun SearchPlaylistDetailPage(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
+    onPlayAllReady: (() -> Unit) -> Unit = {},
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
+    onBatchManageReady: ((() -> Unit)?) -> Unit = {},
     onAddToQueueNext: (SongInfo) -> Unit = {},
-    onSelectionModeChange: (Boolean) -> Unit = {}
+    onSelectionModeChange: (Boolean) -> Unit = {},
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    liquidGlass: Boolean = false,
+    hasCustomWallpaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val songs = remember { mutableStateListOf<SongInfo>() }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    var preparingAction by remember { mutableStateOf<String?>(null) }
+    val prefs = remember { context.getSharedPreferences("rank_cache", android.content.Context.MODE_PRIVATE) }
+    var showRankNumbers by remember { mutableStateOf(prefs.getBoolean("show_rank_numbers", true)) }
     var totalSongs by remember { mutableIntStateOf(0) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var noMoreData by remember { mutableStateOf(false) }
@@ -854,6 +919,20 @@ fun SearchPlaylistDetailPage(
     // 选中模式状态
     var selectMode by remember { mutableStateOf(false) }
     var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(songs.size, selectMode) {
+        if (songs.isEmpty()) {
+            onBatchManageReady(null)
+        } else {
+            onBatchManageReady {
+                if (selectMode) {
+                    selectMode = false
+                    selectedFiles = emptySet()
+                } else {
+                    selectMode = true
+                }
+            }
+        }
+    }
     var showMoveSheet by remember { mutableStateOf(false) }
     var movePlaylists by remember { mutableStateOf<List<UserPlaylistEntity>>(emptyList()) }
 
@@ -1088,7 +1167,7 @@ fun SearchPlaylistDetailPage(
             it.filePath == targetPath || (targetHash.isNotBlank() && it.filePath.substringBefore("|").uppercase() == targetHash)
         }
         if (targetIndex >= 0) {
-            scope.launch { listState.animateScrollToItem((targetIndex + 2).coerceAtLeast(0)) }
+            scope.launch { listState.animateScrollToItem((targetIndex + 1).coerceAtLeast(0)) }
             Toast.makeText(context, "已定位到第 ${targetIndex + 1} 首歌曲", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(context, "当前播放歌曲不在本列表中", Toast.LENGTH_SHORT).show()
@@ -1097,6 +1176,28 @@ fun SearchPlaylistDetailPage(
     LaunchedEffect(playlistId, songs.size, currentPlayingPath) {
         onLocateReady { locateToCurrentSong() }
     }
+
+    fun playAll(shuffle: Boolean = false) {
+        if (songs.isEmpty() || preparingAction != null) return
+        preparingAction = if (shuffle) "shuffle" else "play"
+        scope.launch {
+            val allSongs = loadAllSongs()
+            preparingAction = null
+            if (allSongs.isNotEmpty()) {
+                onPlaySong(if (shuffle) allSongs.shuffled() else allSongs, 0)
+            }
+        }
+    }
+    LaunchedEffect(playlistId, gid) { onPlayAllReady { playAll() } }
+
+    // 头部随列表滚走；滚出后顶栏接管标题与播放键
+    val headerCollapsed by remember {
+        derivedStateOf {
+            val headerShown = !(isLoading && songs.isEmpty()) && !(loadError && songs.isEmpty())
+            selectMode || (headerShown && listState.firstVisibleItemIndex > 0)
+        }
+    }
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -1144,230 +1245,117 @@ fun SearchPlaylistDetailPage(
             ) {
                 Text("加载失败", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(LxSpacing.m))
-                Button(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
+                LxButton(onClick = { isLoading = true; loadPage(1) }) { Text("重试") }
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (selectMode) 140.dp else 100.dp)
+                contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 24.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val cardSize = 220.dp
-                        if (coverUrl.isNotBlank()) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(coverUrl)
-                                    .memoryCacheKey(coverUrl)
-                                    .crossfade(150)
-                                    .build()
-                            )
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
+                item(key = "header") {
+                    if (selectMode) {
+                        Surface(
+                            shape = LxRadius.xl,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(LxSpacing.l))
-                        Text(
-                            text = playlistName.ifBlank { "歌单详情" },
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(LxSpacing.xs))
-                        AnimatedContent(
-                            targetState = selectMode,
-                            label = "searchPlaylistSubtitleAnim"
-                        ) { isSelecting ->
-                            if (isSelecting) {
-                                Text(
-                                    text = "已选 ${selectedFiles.size} / ${songs.size} 首歌曲",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                val subtitleText = buildString {
-                                    if (authorName.isNotBlank()) {
-                                        append(authorName)
-                                        append(" · ")
-                                    }
-                                    if (totalSongs > 0) {
-                                        append("共 $totalSongs 首")
-                                    } else if (songs.isNotEmpty()) {
-                                        append("已加载 ${songs.size} 首")
-                                    }
-                                }
-                                if (subtitleText.isNotBlank()) {
+                                val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(LxRadius.md)
+                                        .clickable {
+                                            selectedFiles = if (isAllSelected) emptySet()
+                                            else songs.map { it.filePath }.toSet()
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    LxCheckbox(
+                                        checked = isAllSelected,
+                                        onCheckedChange = { checked ->
+                                            selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = subtitleText,
+                                        text = if (isAllSelected) "取消全选" else "全选",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "(${selectedFiles.size}/${songs.size})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                LxTextButton(
+                                    onClick = {
+                                        selectMode = false
+                                        selectedFiles = emptySet()
+                                    }
+                                ) {
+                                    Text(
+                                        text = "完成",
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                         }
-                    }
-                }
-                item {
-                    AnimatedContent(
-                        targetState = selectMode,
-                        label = "searchPlaylistActionBarAnim"
-                    ) { isSelecting ->
-                        if (isSelecting) {
-                            Surface(
-                                shape = LxRadius.xl,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clip(LxRadius.md)
-                                            .clickable {
-                                                selectedFiles = if (isAllSelected) emptySet()
-                                                else songs.map { it.filePath }.toSet()
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                    ) {
-                                        LxCheckbox(
-                                            checked = isAllSelected,
-                                            onCheckedChange = { checked ->
-                                                selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
-                                            },
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = if (isAllSelected) "取消全选" else "全选",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "(${selectedFiles.size}/${songs.size})",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            selectMode = false
-                                            selectedFiles = emptySet()
-                                        }
-                                    ) {
-                                        Text(
-                                            text = "完成",
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                var isLoadingAll by remember { mutableStateOf(false) }
-                                Button(
-                                    onClick = {
-                                        if (songs.isNotEmpty() && !isLoadingAll) {
-                                            scope.launch {
-                                                isLoadingAll = true
-                                                val allSongs = loadAllSongs()
-                                                isLoadingAll = false
-                                                if (allSongs.isNotEmpty()) {
-                                                    onPlaySong(allSongs, 0)
-                                                }
-                                            }
-                                        }
-                                    },
-                                    shape = LxRadius.xxl,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    enabled = !isLoadingAll,
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                                ) {
-                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (isLoadingAll) "加载中..." else "播放全部", fontWeight = FontWeight.SemiBold)
-                                }
-
-                                RecordShelfEntry(
-                                    songs = songs,
-                                    onPlaySong = onPlaySong,
-                                    currentPlayingPath = currentPlayingPath,
-                                    isPlaying = isPlaying,
-                                    collectionKey = playlistName,
-                                    compact = true
+                    } else {
+                        CollectionDetailHeader(
+                            coverUrl = coverUrl,
+                            title = playlistName.ifBlank { "歌单详情" },
+                            subtitle = authorName.ifBlank { null },
+                            meta = buildString {
+                                if (totalSongs > 0) append("共 $totalSongs 首")
+                                else if (songs.isNotEmpty()) append("已加载 ${songs.size} 首")
+                            }.ifBlank { null },
+                            playAllEnabled = songs.isNotEmpty() && preparingAction != "play",
+                            playLoading = preparingAction == "play",
+                            shuffleEnabled = songs.isNotEmpty() && preparingAction != "shuffle",
+                            shuffleLoading = preparingAction == "shuffle",
+                            onPlayAll = { playAll() },
+                            onShufflePlay = { playAll(shuffle = true) },
+                            songs = songs,
+                            onPlaySong = onPlaySong,
+                            currentPlayingPath = currentPlayingPath,
+                            collectionKey = playlistName,
+                            showRankNumbers = showRankNumbers,
+                            onToggleRankNumbers = {
+                                showRankNumbers = !showRankNumbers
+                                prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
+                            },
+                            backdrop = backdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = hasCustomWallpaper,
+                            extraActions = {
+                                CollectionCircleButton(
+                                    icon = if (playlistCollected) LxIcons.Favorite else LxIcons.FavoriteBorder,
+                                    contentDescription = if (playlistCollected) "取消收藏歌单" else "收藏歌单",
+                                    onClick = { toggleCollectPlaylist() },
+                                    enabled = !isCollecting,
+                                    tint = if (playlistCollected) Color(0xFFE57373) else null,
+                                    backdrop = backdrop,
+                                    liquidGlass = liquidGlass,
+                                    hasCustomWallpaper = hasCustomWallpaper,
                                 )
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // 收藏歌单（与播放器同款 ❤）
-                                    IconButton(
-                                        onClick = { toggleCollectPlaylist() },
-                                        enabled = !isCollecting
-                                    ) {
-                                        Icon(
-                                            if (playlistCollected) LxIcons.Favorite else LxIcons.FavoriteBorder,
-                                            contentDescription = if (playlistCollected) "取消收藏歌单" else "收藏歌单",
-                                            tint = if (playlistCollected) Color(0xFFE57373) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    Spacer(Modifier.width(4.dp))
-
-                                    // 批量管理入口（纯图标按键）
-                                    FilledTonalIconButton(
-                                        onClick = { selectMode = true },
-                                        modifier = Modifier.size(42.dp),
-                                        shape = CircleShape
-                                    ) {
-                                        Icon(
-                                            imageVector = LxIcons.Checklist,
-                                            contentDescription = "批量管理",
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
                 itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
@@ -1377,7 +1365,7 @@ fun SearchPlaylistDetailPage(
                     RankSongCard(
                         rank = index + 1,
                         song = song,
-                        showRank = false,
+                        showRank = showRankNumbers,
                         isCurrentSong = song.filePath == currentPlayingPath,
                         isPlaying = isPlaying && song.filePath == currentPlayingPath,
                         selectMode = selectMode,
@@ -1401,7 +1389,7 @@ fun SearchPlaylistDetailPage(
                     if (showSheet) {
                         ModalBottomSheet(
                             onDismissRequest = { showSheet = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                         ) {
                             Row(
@@ -1417,7 +1405,7 @@ fun SearchPlaylistDetailPage(
                                     )
                                     Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted), contentAlignment = Alignment.Center) {
                                         Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -1481,6 +1469,8 @@ fun SearchPlaylistDetailPage(
             }
         }
 
+        CollectionScrollToTopButton(listState = listState, visible = !selectMode)
+
         // 底部悬浮批量操作栏
         AnimatedVisibility(
             visible = selectMode,
@@ -1510,7 +1500,7 @@ fun SearchPlaylistDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
                                 Toast.makeText(context, "已将 ${selectedFiles.size} 首歌曲添加到播放队列", Toast.LENGTH_SHORT).show()
@@ -1540,7 +1530,7 @@ fun SearchPlaylistDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
                                     movePlaylists = allPls
@@ -1572,7 +1562,7 @@ fun SearchPlaylistDetailPage(
         if (showMoveSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showMoveSheet = false },
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 Column(
@@ -1603,7 +1593,7 @@ fun SearchPlaylistDetailPage(
                             verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                         ) {
                             itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
-                                Surface(
+                                LxPressSurface(
                                     onClick = {
                                         val count = selectedFiles.size
                                         scope.launch(Dispatchers.IO) {
@@ -1689,22 +1679,50 @@ fun CollectionDetailPage(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
+    onPlayAllReady: (() -> Unit) -> Unit = {},
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
+    onBatchManageReady: ((() -> Unit)?) -> Unit = {},
     onMenuReady: (() -> Unit) -> Unit = {},
     onAddToQueueNext: (SongInfo) -> Unit = {},
-    onSelectionModeChange: (Boolean) -> Unit = {}
+    onSelectionModeChange: (Boolean) -> Unit = {},
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    liquidGlass: Boolean = false,
+    hasCustomWallpaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val db = remember { MusicDatabase.getDatabase(context) }
     val collectionDao = remember { db.collectionDao() }
+    val prefs = remember { context.getSharedPreferences("rank_cache", android.content.Context.MODE_PRIVATE) }
+    var showRankNumbers by remember { mutableStateOf(prefs.getBoolean("show_rank_numbers", true)) }
+    val favPrefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    val kugouOfficialOn = remember { favPrefs.getBoolean("favorite_to_kugou", true) }
+    val favoriteSyncLocalOn = remember { favPrefs.getBoolean("favorite_sync_local", false) }
+    val kugouLikedHashes by KuGouLibrary.likedHashes.collectAsState()
+    val kugouPendingHashes by KuGouLibrary.pendingHashes.collectAsState()
+    val kugouUid = remember { KuGouApi.userid.toLongOrNull() ?: 0L }
     val songs = remember { mutableStateListOf<SongInfo>() }
     var isLoading by remember { mutableStateOf(true) }
     var totalSongs by remember { mutableIntStateOf(0) }
-    var playlistName by remember { mutableStateOf(if (type == "favorites") "我的收藏" else if (type == "liked") "我喜欢的" else "自建歌单") }
+    var playlistName by remember { mutableStateOf(if (type == "favorites") "本地收藏" else if (type == "liked") "我喜欢的" else "自建歌单") }
 
     // 选中模式状态
     var selectMode by remember { mutableStateOf(false) }
     var selectedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(songs.size, selectMode) {
+        if (songs.isEmpty()) {
+            onBatchManageReady(null)
+        } else {
+            onBatchManageReady {
+                if (selectMode) {
+                    selectMode = false
+                    selectedFiles = emptySet()
+                } else {
+                    selectMode = true
+                }
+            }
+        }
+    }
     var showMoveSheet by remember { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<SongInfo?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1733,13 +1751,17 @@ fun CollectionDetailPage(
 
     suspend fun reloadSongs() {
         if (type == "favorites") {
-            playlistName = "我的收藏"
+            playlistName = "本地收藏"
             val collected = collectionDao.getAllCollectedSongs()
             val mapped = collected.map { entity ->
                 SongInfo(
                     title = entity.title, artist = entity.artist,
-                    // 网易云歌曲直接还原 netease:// 路径（酷狗歌曲为 hash|audioId）
-                    filePath = if (entity.filePath.startsWith("netease://")) entity.filePath else "${entity.hash}|${entity.audioId}",
+                    // 在线平台歌曲/本地文件直接还原路径（酷狗歌曲为 hash|audioId）；兼容旧版 "/path|0"
+                    filePath = when {
+                        entity.filePath.contains("://") || entity.filePath.startsWith("/") -> entity.filePath
+                        entity.hash.startsWith("/") -> entity.hash
+                        else -> "${entity.hash}|${entity.audioId}"
+                    },
                     albumArtUri = entity.albumArtUri, duration = entity.duration,
                     albumId = entity.albumId, mixsongid = entity.mixsongid
                 )
@@ -1755,36 +1777,28 @@ fun CollectionDetailPage(
             val localMapped = likedSongs.map { entity ->
                 SongInfo(
                     title = entity.title, artist = entity.artist,
-                    // 网易云歌曲直接还原 netease:// 路径（酷狗歌曲为 hash|audioId）
-                    filePath = if (entity.filePath.startsWith("netease://")) entity.filePath else "${entity.hash}|${entity.audioId}",
+                    // 在线平台歌曲/本地文件直接还原路径（酷狗歌曲为 hash|audioId）；兼容旧版 "/path|0"
+                    filePath = when {
+                        entity.filePath.contains("://") || entity.filePath.startsWith("/") -> entity.filePath
+                        entity.hash.startsWith("/") -> entity.hash
+                        else -> "${entity.hash}|${entity.audioId}"
+                    },
                     albumArtUri = entity.albumArtUri, duration = entity.duration,
                     albumId = entity.albumId, mixsongid = entity.mixsongid
                 )
             }
-            val favPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-            val officialFavOn = favPrefs.getBoolean("favorite_to_kugou", false)
 
-            // 标题去备注（去掉括号内容）：官方接口的歌名常带「（备注）」，与本地纯净歌名视为同一首
-            fun normTitle(t: String?): String =
-                t?.replace(Regex("[（(].*?[）)]"), "")?.trim()?.lowercase() ?: ""
-            fun sameSong(a: SongInfo, b: SongInfo): Boolean {
-                val hashEq = a.filePath.substringBefore("|").uppercase() ==
-                    b.filePath.substringBefore("|").uppercase()
-                if (hashEq) return true
-                val ta = normTitle(a.title)
-                return ta.isNotBlank() && ta == normTitle(b.title) &&
-                    a.artist.trim().lowercase() == b.artist.trim().lowercase()
-            }
-
-            // 本地优先：官方歌曲若与本地任一重复（hash 或 歌名去备注+歌手），丢弃官方版本；否则补充显示（官方新喜欢）
-            val merged = if (officialFavOn) {
-                val official = KuGouApi.fetchKugouLikeSongs()
-                val list = localMapped.toMutableList()
-                official.forEach { ofSong ->
-                    if (list.none { sameSong(it, ofSong) }) list.add(ofSong)
+            // 官方模式：以酷狗官方「喜欢」歌单为准，并用最近成功写入的临时记录补齐读端延迟
+            val merged = if (kugouOfficialOn) {
+                if (kugouUid > 0L) {
+                    KuGouLibrary.prime(context, kugouUid)
+                    KuGouLibrary.ensureLoaded(context, kugouUid)
                 }
-                list
-            } else localMapped
+                val official = KuGouApi.fetchKugouLikeSongs()
+                KuGouLibrary.applyRecentOps(official)
+            } else {
+                localMapped
+            }
             val firstCover = merged.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
             withContext(Dispatchers.Main) {
                 playlistCoverUrl = firstCover
@@ -1815,6 +1829,29 @@ fun CollectionDetailPage(
         }
     }
 
+    // 官方模式：在「我喜欢的」页里取消/新增喜欢时，列表跟随乐观状态即时移除/追加
+    LaunchedEffect(type, kugouLikedHashes, kugouPendingHashes) {
+        if (type != "liked" || !kugouOfficialOn || isLoading) return@LaunchedEffect
+        if (kugouLikedHashes.isEmpty()) return@LaunchedEffect
+        val filtered = songs.filter { s ->
+            val h = KuGouApi.normalizedHash(s.filePath)
+            h in kugouLikedHashes || h in kugouPendingHashes
+        }
+        if (filtered.size != songs.size) {
+            songs.clear(); songs.addAll(filtered); totalSongs = filtered.size
+        }
+        // 补上刚在播放器/别处喜欢、但官方读端还没同步到的歌
+        val existing = songs.mapTo(HashSet()) { KuGouApi.normalizedHash(it.filePath) }
+        val toAdd = KuGouLibrary.recentLikedSongsSnapshot().filter {
+            val h = KuGouApi.normalizedHash(it.filePath)
+            h in kugouLikedHashes && h !in existing
+        }
+        if (toAdd.isNotEmpty()) {
+            songs.addAll(0, toAdd)
+            totalSongs = songs.size
+        }
+    }
+
     val listState = rememberLazyListState()
 
     // 定位当前播放（支持 exact filePath 与 hash 双重匹配，准确计算 LazyColumn 索引）
@@ -1830,8 +1867,8 @@ fun CollectionDetailPage(
         }
         if (targetIdx >= 0) {
             scope.launch {
-                // index 0 为歌单头部信息，index 1 为控制操作栏，因此单曲 targetIdx 在 LazyColumn 中的对应项为 targetIdx + 2
-                listState.animateScrollToItem((targetIdx + 2).coerceAtLeast(0))
+                // index 0 为歌单头部信息（单曲 targetIdx 对应项为 targetIdx + 1）
+                listState.animateScrollToItem((targetIdx + 1).coerceAtLeast(0))
             }
             Toast.makeText(context, "已定位到第 ${targetIdx + 1} 首歌曲", Toast.LENGTH_SHORT).show()
         } else {
@@ -1841,6 +1878,20 @@ fun CollectionDetailPage(
     LaunchedEffect(songs.size, currentPlayingPath) {
         onLocateReady { locateToCurrentSong() }
     }
+
+    fun playAll(shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        onPlaySong(if (shuffle) songs.toList().shuffled() else songs.toList(), 0)
+    }
+    LaunchedEffect(type, playlistId, songs.size) { onPlayAllReady { playAll() } }
+
+    // 头部随列表滚走；滚出后顶栏接管标题与播放键
+    val headerCollapsed by remember {
+        derivedStateOf {
+            selectMode || (songs.isNotEmpty() && listState.firstVisibleItemIndex > 0)
+        }
+    }
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
 
     LaunchedEffect(type, playlistId, playlistName) {
         if (type == "playlist") {
@@ -1878,204 +1929,107 @@ fun CollectionDetailPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (selectMode) 140.dp else 100.dp)
+                contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                // 歌单头部信息展示
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 48.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                item(key = "header") {
+                    if (selectMode) {
                         Surface(
-                            modifier = Modifier.size(180.dp),
-                            shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            tonalElevation = 4.dp
+                            shape = LxRadius.xl,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            val displayCover = if (type == "playlist") {
-                                playlistCoverUrl ?: songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
-                            } else {
-                                songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
-                            }
-                            if (!displayCover.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = displayCover,
-                                    contentDescription = playlistName,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (type == "liked" || type == "favorites") LxIcons.Favorite else LxIcons.LibraryMusic,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(64.dp),
-                                        tint = if (type == "liked") Color(0xFFE57373) else MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = playlistName,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        AnimatedContent(
-                            targetState = selectMode,
-                            label = "subtitleCountAnim"
-                        ) { isSelecting ->
-                            if (isSelecting) {
-                                Text(
-                                    text = "已选 ${selectedFiles.size} / ${songs.size} 首歌曲",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                Text(
-                                    text = "共 $totalSongs 首歌曲",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 控制操作栏（播放全部 / 批量管理切换）
-                item {
-                    AnimatedContent(
-                        targetState = selectMode,
-                        label = "actionBarAnim"
-                    ) { isSelecting ->
-                        if (isSelecting) {
-                            // 多选模式操作栏
-                            Surface(
-                                shape = LxRadius.xl,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
-                                    // 全选 / 取消全选 Toggle
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clip(LxRadius.md)
-                                            .clickable {
-                                                selectedFiles = if (isAllSelected) emptySet()
-                                                else songs.map { it.filePath }.toSet()
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                    ) {
-                                        LxCheckbox(
-                                            checked = isAllSelected,
-                                            onCheckedChange = { checked ->
-                                                selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
-                                            },
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = if (isAllSelected) "取消全选" else "全选",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "(${selectedFiles.size}/${songs.size})",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-
-                                    // 完成 / 退出多选按钮
-                                    TextButton(
-                                        onClick = {
-                                            selectMode = false
-                                            selectedFiles = emptySet()
-                                        }
-                                    ) {
-                                        Text(
-                                            text = "完成",
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            // 正常模式操作栏
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                // 播放全部主按钮
-                                Button(
-                                    onClick = { if (songs.isNotEmpty()) onPlaySong(songs.toList(), 0) },
-                                    shape = LxRadius.xxl,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                val isAllSelected = songs.isNotEmpty() && selectedFiles.size == songs.size
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(LxRadius.md)
+                                        .clickable {
+                                            selectedFiles = if (isAllSelected) emptySet()
+                                            else songs.map { it.filePath }.toSet()
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
-                                    Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
+                                    LxCheckbox(
+                                        checked = isAllSelected,
+                                        onCheckedChange = { checked ->
+                                            selectedFiles = if (checked) songs.map { it.filePath }.toSet() else emptySet()
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isAllSelected) "取消全选" else "全选",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("播放全部", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = "(${selectedFiles.size}/${songs.size})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-
-                                RecordShelfEntry(
-                                    songs = songs,
-                                    onPlaySong = onPlaySong,
-                                    currentPlayingPath = currentPlayingPath,
-                                    isPlaying = isPlaying,
-                                    collectionKey = playlistName,
-                                    compact = true
-                                )
-
-                                // 批量管理入口（纯图标按键）
-                                FilledTonalIconButton(
-                                    onClick = { selectMode = true },
-                                    modifier = Modifier.size(42.dp),
-                                    shape = CircleShape
+                                LxTextButton(
+                                    onClick = {
+                                        selectMode = false
+                                        selectedFiles = emptySet()
+                                    }
                                 ) {
-                                    Icon(
-                                        imageVector = LxIcons.Checklist,
-                                        contentDescription = "批量管理",
-                                        modifier = Modifier.size(22.dp)
+                                    Text(
+                                        text = "完成",
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                         }
+                    } else {
+                        CollectionDetailHeader(
+                            coverUrl = if (type == "playlist") {
+                                playlistCoverUrl ?: songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri ?: ""
+                            } else {
+                                songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri ?: ""
+                            },
+                            title = playlistName,
+                            subtitle = null,
+                            meta = "共 ${if (totalSongs > 0) totalSongs else songs.size} 首歌曲",
+                            playAllEnabled = songs.isNotEmpty(),
+                            onPlayAll = { playAll() },
+                            onShufflePlay = { playAll(shuffle = true) },
+                            songs = songs,
+                            onPlaySong = onPlaySong,
+                            currentPlayingPath = currentPlayingPath,
+                            collectionKey = playlistName,
+                            showRankNumbers = showRankNumbers,
+                            onToggleRankNumbers = {
+                                showRankNumbers = !showRankNumbers
+                                prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
+                            },
+                            backdrop = backdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = hasCustomWallpaper,
+                            fallbackIcon = if (type == "liked" || type == "favorites") LxIcons.Favorite else LxIcons.LibraryMusic,
+                            fallbackIconTint = if (type == "liked") Color(0xFFE57373) else MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
-
-                // 歌曲列表项
                 itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
                     val isSelected = song.filePath in selectedFiles
                     RankSongCard(
                         rank = index + 1,
                         song = song,
-                        showRank = false,
+                        showRank = showRankNumbers,
                         isCurrentSong = song.filePath == currentPlayingPath,
                         isPlaying = isPlaying && song.filePath == currentPlayingPath,
                         selectMode = selectMode,
@@ -2099,6 +2053,8 @@ fun CollectionDetailPage(
                 }
             }
         }
+
+        CollectionScrollToTopButton(listState = listState, visible = !selectMode)
 
         // 底部悬浮批量操作栏（多选模式下显示）
         AnimatedVisibility(
@@ -2130,7 +2086,7 @@ fun CollectionDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 val selectedSongs = songs.filter { it.filePath in selectedFiles }
                                 selectedSongs.forEach { onAddToQueueNext(it) }
                                 Toast.makeText(context, "已将 ${selectedFiles.size} 首歌曲添加到播放队列", Toast.LENGTH_SHORT).show()
@@ -2160,7 +2116,7 @@ fun CollectionDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) {
+                            .lxClickable(enabled = hasSelection) {
                                 scope.launch(Dispatchers.IO) {
                                     val allPls = collectionDao.getAllUserPlaylists()
                                     movePlaylists = if (type == "playlist") allPls.filter { it.id != playlistId } else allPls
@@ -2190,7 +2146,7 @@ fun CollectionDetailPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(LxRadius.md)
-                            .clickable(enabled = hasSelection) { showDeleteConfirm = true }
+                            .lxClickable(enabled = hasSelection) { showDeleteConfirm = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
@@ -2217,13 +2173,33 @@ fun CollectionDetailPage(
     menuSong?.let { menuSongItem ->
         ModalBottomSheet(
             onDismissRequest = { menuSong = null },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         ) {
             SongContextMenuActions(
                 song = menuSongItem,
                 onDismiss = { menuSong = null },
-                onAddToQueueNext = { onAddToQueueNext(menuSongItem) }
+                onAddToQueueNext = { onAddToQueueNext(menuSongItem) },
+                onRemoveFromPlaylist = {
+                    val target = menuSongItem
+                    scope.launch(Dispatchers.IO) {
+                        when (type) {
+                            "favorites" -> collectionDao.deleteCollectedSong(target.filePath)
+                            "liked" -> {
+                                collectionDao.deleteLikedSong(target.filePath)
+                                if (favoriteSyncLocalOn) collectionDao.deleteCollectedSong(target.filePath)
+                                if (kugouOfficialOn && kugouUid > 0L) {
+                                    runCatching { KuGouLibrary.setLiked(context, kugouUid, target, false) }
+                                }
+                            }
+                            else -> collectionDao.removeSongFromPlaylist(playlistId, target.filePath)
+                        }
+                        reloadSongs()
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "已移除「${target.title}」", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             )
         }
     }
@@ -2240,7 +2216,7 @@ fun CollectionDetailPage(
                 Text("确定要将选中的 ${selectedFiles.size} 首歌曲从「$playlistName」中移除吗？")
             },
             confirmButton = {
-                Button(
+                LxButton(
                     onClick = {
                         val count = selectedFiles.size
                         scope.launch(Dispatchers.IO) {
@@ -2249,9 +2225,10 @@ fun CollectionDetailPage(
                             } else if (type == "liked") {
                                 selectedFiles.forEach { fp ->
                                     collectionDao.deleteLikedSong(fp)
+                                    if (favoriteSyncLocalOn) collectionDao.deleteCollectedSong(fp)
                                     val s = songs.firstOrNull { it.filePath == fp }
-                                    if (s != null && KuGouApi.token.isNotBlank() && KuGouApi.userid.isNotBlank()) {
-                                        runCatching { KuGouApi.removeFromKugouLike(s) }
+                                    if (s != null && kugouOfficialOn && kugouUid > 0L) {
+                                        runCatching { KuGouLibrary.setLiked(context, kugouUid, s, false) }
                                     }
                                 }
                             } else {
@@ -2272,7 +2249,7 @@ fun CollectionDetailPage(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
+                LxTextButton(onClick = { showDeleteConfirm = false }) {
                     Text("取消")
                 }
             }
@@ -2283,7 +2260,7 @@ fun CollectionDetailPage(
     if (showMoveSheet) {
         ModalBottomSheet(
             onDismissRequest = { showMoveSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             Column(
@@ -2314,7 +2291,7 @@ fun CollectionDetailPage(
                         verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
                     ) {
                         itemsIndexed(movePlaylists, key = { _, pl -> pl.id }) { _, pl ->
-                            Surface(
+                            LxPressSurface(
                                 onClick = {
                                     val count = selectedFiles.size
                                     scope.launch(Dispatchers.IO) {
@@ -2413,7 +2390,7 @@ fun CollectionDetailPage(
                 )
             },
             confirmButton = {
-                Button(
+                LxButton(
                     onClick = {
                         val trimmed = renameInput.trim()
                         if (trimmed.isNotBlank()) {
@@ -2433,7 +2410,7 @@ fun CollectionDetailPage(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
+                LxTextButton(onClick = { showRenameDialog = false }) {
                     Text("取消")
                 }
             }
@@ -2444,7 +2421,7 @@ fun CollectionDetailPage(
     if (showPlaylistMenuSheet) {
         ModalBottomSheet(
             onDismissRequest = { showPlaylistMenuSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             Column(
@@ -2462,7 +2439,7 @@ fun CollectionDetailPage(
                     Surface(
                         modifier = Modifier.size(52.dp),
                         shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted
                     ) {
                         val displayCover = playlistCoverUrl ?: songs.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
                         if (!displayCover.isNullOrBlank()) {
@@ -2505,7 +2482,7 @@ fun CollectionDetailPage(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
 
                 // 选项 1：重命名
-                Surface(
+                LxPressSurface(
                     onClick = {
                         showPlaylistMenuSheet = false
                         renameInput = playlistName
@@ -2525,7 +2502,7 @@ fun CollectionDetailPage(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                                .background(com.example.lxmusic.ui.design.LxTheme.colors.accentSoft),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -2558,7 +2535,7 @@ fun CollectionDetailPage(
                 }
 
                 // 选项 2：设置歌单封面图片
-                Surface(
+                LxPressSurface(
                     onClick = {
                         showPlaylistMenuSheet = false
                         showCoverPickerSheet = true
@@ -2624,7 +2601,7 @@ fun CollectionDetailPage(
 
         ModalBottomSheet(
             onDismissRequest = { showCoverPickerSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             Column(
@@ -2648,7 +2625,7 @@ fun CollectionDetailPage(
                 Spacer(Modifier.height(16.dp))
 
                 // 默认/重置选项
-                Surface(
+                LxPressSurface(
                     onClick = {
                         scope.launch(Dispatchers.IO) {
                             collectionDao.updatePlaylistCover(playlistId, null)
@@ -2660,7 +2637,7 @@ fun CollectionDetailPage(
                         }
                     },
                     shape = LxRadius.md,
-                    color = if (playlistCoverUrl == null || playlistCoverUrl == defaultCover) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = if (playlistCoverUrl == null || playlistCoverUrl == defaultCover) com.example.lxmusic.ui.design.LxTheme.colors.accentSoft else com.example.lxmusic.ui.design.LxTheme.colors.surface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -2731,7 +2708,7 @@ fun CollectionDetailPage(
                         items(songsWithCover.size, key = { songsWithCover[it].filePath }) { idx ->
                             val songItem = songsWithCover[idx]
                             val isSelected = playlistCoverUrl == songItem.albumArtUri
-                            Surface(
+                            LxPressSurface(
                                 onClick = {
                                     val newCover = songItem.albumArtUri
                                     scope.launch(Dispatchers.IO) {

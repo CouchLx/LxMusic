@@ -261,6 +261,9 @@ object LxIcons {
     val Opacity: ImageVector
         @Composable get() = pick(Icons.Filled.Opacity, Icons.Outlined.Opacity)
 
+    val BlurOn: ImageVector
+        @Composable get() = pick(Icons.Filled.BlurOn, Icons.Outlined.BlurOn)
+
     val OpenInBrowser: ImageVector
         @Composable get() = pick(Icons.Filled.OpenInBrowser, Icons.Outlined.OpenInBrowser)
 
@@ -302,6 +305,9 @@ object LxIcons {
 
     val Search: ImageVector
         @Composable get() = pick(Icons.Filled.Search, Icons.Outlined.Search)
+
+    val Share: ImageVector
+        @Composable get() = pick(Icons.Filled.Share, Icons.Outlined.Share)
 
     val Settings: ImageVector
         @Composable get() = pick(Icons.Filled.Settings, Icons.Outlined.Settings)

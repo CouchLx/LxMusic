@@ -137,7 +137,10 @@ object ThemePackJson {
         root.put("name", pack.name)
         if (pack.description.isNotBlank()) root.put("description", pack.description)
         root.put("palette", JSONObject().put("seed", "#${pack.seedHex.removePrefix("#")}"))
-        root.put("shapes", JSONObject().put("cornerScale", pack.cornerScale.toDouble()))
+        // 圆角已不在工坊里编辑：默认值 1.0 不写出来，老包 / 导入包里非默认的仍原样保留
+        if (pack.cornerScale != 1f) {
+            root.put("shapes", JSONObject().put("cornerScale", pack.cornerScale.toDouble()))
+        }
         root.put("material", when (pack.material) {
             PackMaterial.Glass -> "glass"
             PackMaterial.Paper -> "paper"
@@ -197,7 +200,6 @@ object ThemePackJson {
           "name": "我的主题",
           "description": "一句话描述这套主题",
           "palette": { "seed": "#B45309" },
-          "shapes": { "cornerScale": 1.0 },
           "material": "paper",
           "chromeMaterial": "glass"
         }

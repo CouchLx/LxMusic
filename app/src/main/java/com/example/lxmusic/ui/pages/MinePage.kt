@@ -1,9 +1,23 @@
 package com.example.lxmusic.ui.pages
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -11,6 +25,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +39,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
@@ -51,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +78,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -72,10 +95,18 @@ import androidx.compose.ui.unit.Dp
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_KUGOU
+import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_NETEASE
+import com.example.lxmusic.ui.components.ACCOUNT_PLATFORM_QQ
+import com.example.lxmusic.ui.components.AccountPlatforms
 import com.example.lxmusic.ui.components.AccountPlatformSwitcher
+import com.example.lxmusic.ui.components.TriggerSize
 import com.example.lxmusic.ui.components.IOLoadingIndicator
+import com.example.lxmusic.ui.components.isDarkTheme
+import com.example.lxmusic.ui.components.platformAccent
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.example.lxmusic.KuGouApi
 import com.example.lxmusic.MusicDatabase
@@ -84,6 +115,11 @@ import com.example.lxmusic.NeteaseAuth
 import com.example.lxmusic.ui.components.PlaylistCard
 import com.example.lxmusic.UserPlaylistEntity
 import com.example.lxmusic.UserPlaylistItem
+import com.example.lxmusic.data.lxmc.LxmcParser
+import com.example.lxmusic.data.lxmc.LxmcPlaylist
+import com.example.lxmusic.data.lxmc.LxmcPlaylistImporter
+import com.example.lxmusic.data.plugin.PluginSourceProvider
+import com.example.lxmusic.data.search.platformDisplayName
 import com.example.lxmusic.ui.components.PlaylistCard
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -91,8 +127,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.lxmusic.ui.theme.LxCardTone
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.design.LxChrome
 
 /** 网易云品牌红（账号卡未登录占位与 VIP 标识；不参与主题配色） */
 private val NeteaseBrand = Color(0xFFE60026)
@@ -102,20 +140,27 @@ private val NeteaseBrand = Color(0xFFE60026)
 fun MinePage(
     loginVersion: Int = 0,
     neteaseVersion: Int = 0,
+    qqVersion: Int = 0,
     // 账号卡当前平台（kugou / netease），状态提升到 MainActivity
     accountTab: String = "kugou",
-    // 平台切换：右滑账号卡上的切换器触发（原来放在顶栏，会跟标题抢层级）
+    // 平台切换：账号卡右上角胶囊触发（只列出已登录的平台）
     onAccountPlatformChange: (String) -> Unit = {},
     onLocalClick: () -> Unit,
+    onListeningRankClick: () -> Unit = {},
     onAvatarClick: () -> Unit,
     onNeteaseLoginClick: () -> Unit = {},
+    onQqLoginClick: () -> Unit = {},
+    onOpenAccountManagement: () -> Unit = {},
     onNeteaseAuthChanged: () -> Unit = {},
+    onQqAuthChanged: () -> Unit = {},
     // 网易云歌单点击：id / 名称 / 封面 / 曲目数 / 创建者
     onNeteasePlaylistClick: (Long, String, String, Int, String) -> Unit = { _, _, _, _, _ -> },
+    // QQ 音乐歌单点击：歌单 id / 名称 / 封面 / 曲目数（id="liked" 表示我喜欢）
+    onQqPlaylistClick: (String, String, String, Int) -> Unit = { _, _, _, _ -> },
     onPlaylistDetailClick: (UserPlaylistItem) -> Unit = {},
     onCollectionDetailClick: (String, Long) -> Unit = { _, _ -> },
     onManagePlaylists: () -> Unit = {},
-    onManageKugouPlaylists: () -> Unit = {},
+    onManagePlatformPlaylists: (String) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     initialScrollOffset: Int = 0,
     // 顶栏悬浮时预留的顶部内容内边距（首屏内容从胶囊下方开始，向上滚动时从顶栏下方穿过）
@@ -132,13 +177,31 @@ fun MinePage(
     android.util.Log.d("LxMusic", "MinePage: isLoggedIn=$isLoggedIn, avatarUrl=$avatarUrl")
 
     val gson = remember { Gson() }
+    val appSettingsRepo = remember { com.example.lxmusic.data.SettingsRepository.get(context) }
+    val mineCompactCard = appSettingsRepo.minePageStyle == "compact"
+
     val minePrefs = remember { context.getSharedPreferences("mine_state", Context.MODE_PRIVATE) }
-    // 账号卡：平台由顶栏切换器控制（状态在 MainActivity），这里只读登录态
+    // 账号卡：平台由切换器决定（状态在 MainActivity），这里只读各平台登录态
     val neteaseAccount = remember(neteaseVersion) { NeteaseAuth.load(context) }
     var showNeteaseAccountDialog by remember { mutableStateOf(false) }
+    // QQ 音乐账号（独立登录态）
+    val qqCredential = remember(qqVersion) { com.example.lxmusic.data.qq.QqAuth.load(context) }
+    val qqProfile = remember(qqVersion) { com.example.lxmusic.data.qq.QqAuth.profile }
+    var showQqAccountDialog by remember { mutableStateOf(false) }
     // 官方收藏模式：歌单区把“喜欢镜像”歌单（本地先写）持久置顶显示
     val mineSettingsPrefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    val kugouFavOn = mineSettingsPrefs.getBoolean("favorite_to_kugou", false)
+    val kugouFavOn = mineSettingsPrefs.getBoolean("favorite_to_kugou", true)
+    // 酷狗官方喜欢镜像（缓存秒亮 + 后台校准），用于歌单数量即时更新
+    val kugouLikedHashes by com.example.lxmusic.data.kugou.KuGouLibrary.likedHashes.collectAsState()
+    // 监听酷狗歌单增删版本，保证数量在本地乐观 +1/-1 后即时重组刷新
+    val kugouPlaylistOpsVersion by KuGouApi.playlistOpsVersion.collectAsState()
+    val kugouAuthUid = remember { authPrefs.getLong("userid", 0L) }
+    LaunchedEffect(kugouFavOn, kugouAuthUid) {
+        if (kugouFavOn && kugouAuthUid > 0L) {
+            com.example.lxmusic.data.kugou.KuGouLibrary.prime(context, kugouAuthUid)
+            com.example.lxmusic.data.kugou.KuGouLibrary.ensureLoaded(context, kugouAuthUid)
+        }
+    }
     // 歌单首屏直接从缓存同步初始化（带账号标识 + 本地顺序），保证首帧就有完整高度，
     // 避免 LazyListState 在“空内容”时恢复偏移被夹回顶部
     fun loadCachedPlaylists(): List<UserPlaylistItem> {
@@ -194,6 +257,10 @@ fun MinePage(
                 )
                 if (resp.code == 200) {
                     val items = resp.playlist.orEmpty()
+                    // 用官方数量初始化歌单计数基线，本地加歌 +1 才正确
+                    items.forEach {
+                        com.example.lxmusic.data.netease.NeteaseLibrary.recordPlaylistRealCount(it.id, it.trackCount)
+                    }
                     val mapped = items.map { pl ->
                         UserPlaylistItem(
                             listid = pl.id,
@@ -203,9 +270,23 @@ fun MinePage(
                         )
                     }
                     neteasePlaylistCreators = items.associate { it.id to (it.creator?.nickname ?: "") }
-                    neteasePlaylists = mapped
+                    // 管理页删除后本地黑名单隐藏（服务端同步前不回弹）；并套用管理页保存的排序
+                    val ntOrderKey = "netease_playlists_order_$uid"
+                    val ntDeletedKey = "deleted_netease_playlists_$uid"
+                    val ntBlacklist = minePrefs.getString(ntDeletedKey, null)
+                        ?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.toSet() ?: emptySet()
+                    if (ntBlacklist.isNotEmpty()) {
+                        val remaining = ntBlacklist.filter { id -> items.none { it.id == id } }.toSet()
+                        if (remaining.size != ntBlacklist.size) {
+                            minePrefs.edit().putString(ntDeletedKey, remaining.joinToString(",")).apply()
+                        }
+                    }
+                    val ntOrderRaw = minePrefs.getString(ntOrderKey, null)
+                    val ntVisible = mapped.filter { it.listid !in ntBlacklist }
+                    val ntOrdered = com.example.lxmusic.KuGouApi.stabilizePlaylistOrder(ntVisible, ntOrderRaw).first
+                    neteasePlaylists = ntOrdered
                     minePrefs.edit()
-                        .putString("netease_playlists_json", gson.toJson(mapped))
+                        .putString("netease_playlists_json", gson.toJson(ntOrdered))
                         .putLong("netease_playlists_json_uid", uid)
                         .apply()
                 } else {
@@ -226,6 +307,77 @@ fun MinePage(
         }
     }
 
+    // ===== QQ 音乐歌单 =====
+    var qqPlaylists by remember(qqVersion) {
+        mutableStateOf<List<com.example.lxmusic.data.qq.QqDirectClient.QqPlaylistItem>>(emptyList())
+    }
+    var qqPlaylistLoading by remember { mutableStateOf(false) }
+    var qqPlaylistError by remember { mutableStateOf<String?>(null) }
+    var qqLikedCount by remember(qqVersion) { mutableStateOf(0) }
+    val qqLikedMids by com.example.lxmusic.data.qq.QqLibrary.likedMids.collectAsState()
+    val qqOpsVersion by com.example.lxmusic.data.qq.QqLibrary.opsVersion.collectAsState()
+    val neteaseLikedIds by com.example.lxmusic.data.netease.NeteaseLibrary.likedIds.collectAsState()
+    val neteaseOpsVersion by com.example.lxmusic.data.netease.NeteaseLibrary.opsVersion.collectAsState()
+
+    fun loadQqPlaylists() {
+        val cred = qqCredential?.takeIf { it.valid } ?: return
+        if (qqPlaylistLoading) return
+        qqPlaylistLoading = true
+        qqPlaylistError = null
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { com.example.lxmusic.data.qq.QqLibrary.ensureLoaded(context) }
+                    val list = com.example.lxmusic.data.qq.QqDirectClient.userPlaylists(cred)
+                    list.forEach {
+                        com.example.lxmusic.data.qq.QqLibrary.recordPlaylistRealCount(it.id, it.songCount)
+                    }
+                    val likedTotal = com.example.lxmusic.data.qq.QqLibrary.likedMids.value.size.takeIf { it > 0 }
+                        ?: runCatching {
+                            com.example.lxmusic.data.qq.QqDirectClient.likedSongs(cred, 0, 1).total
+                        }.getOrNull() ?: 0
+                    list to likedTotal
+                }
+                // 管理页删除后本地黑名单隐藏；并套用管理页保存的排序
+                val qqUid = com.example.lxmusic.data.qq.QqLibrary.currentUid(context)
+                val qqOrderKey = "qq_playlists_order_$qqUid"
+                val qqDeletedKey = "deleted_qq_playlists_$qqUid"
+                fun qqListId(pl: com.example.lxmusic.data.qq.QqDirectClient.QqPlaylistItem): Long =
+                    pl.id.toLongOrNull() ?: ((pl.id.hashCode().toLong() and 0x7FFFFFFFL) or (1L shl 40))
+                val qqRawList = result.first
+                val qqBlacklist = minePrefs.getString(qqDeletedKey, null)
+                    ?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.toSet() ?: emptySet()
+                if (qqBlacklist.isNotEmpty()) {
+                    val remaining = qqBlacklist.filter { id -> qqRawList.none { qqListId(it) == id } }.toSet()
+                    if (remaining.size != qqBlacklist.size) {
+                        minePrefs.edit().putString(qqDeletedKey, remaining.joinToString(",")).apply()
+                    }
+                }
+                val qqVisible = qqRawList.filter { qqListId(it) !in qqBlacklist }
+                val qqOrderIds = minePrefs.getString(qqOrderKey, null)
+                    ?.split(",")?.mapNotNull { it.trim().toLongOrNull() }.orEmpty()
+                val qqOrdered = if (qqOrderIds.isEmpty()) qqVisible else {
+                    val byId = qqVisible.associateBy { qqListId(it) }
+                    val head = qqOrderIds.mapNotNull { byId[it] }
+                    val known = head.map { qqListId(it) }.toSet()
+                    head + qqVisible.filter { qqListId(it) !in known }
+                }
+                qqPlaylists = qqOrdered
+                qqLikedCount = result.second
+            } catch (e: Exception) {
+                qqPlaylistError = e.message ?: "获取歌单失败"
+            } finally {
+                qqPlaylistLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(accountTab, qqCredential?.valid, qqVersion) {
+        if (accountTab == ACCOUNT_PLATFORM_QQ && qqCredential?.valid == true) {
+            loadQqPlaylists()
+        }
+    }
+
     // 收藏功能状态
     var collectionExpanded by remember { mutableStateOf(minePrefs.getBoolean("collection_expanded", false)) }
     var userPlaylists by remember { mutableStateOf<List<UserPlaylistEntity>>(emptyList()) }
@@ -235,6 +387,67 @@ fun MinePage(
     var collectedSongCount by remember { mutableIntStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+
+    // 落雪音乐歌单（.lxmc）导入状态
+    var lxmcPreview by remember { mutableStateOf<List<LxmcPlaylist>?>(null) }
+    var lxmcNameInput by remember { mutableStateOf("") }
+    var lxmcParsing by remember { mutableStateOf(false) }
+    var lxmcImporting by remember { mutableStateOf(false) }
+    var collectionRefreshTick by remember { mutableIntStateOf(0) }
+
+    fun lxmcToast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+    val lxmcLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            lxmcParsing = true
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { LxmcParser.parse(it) }
+                }.getOrNull()
+            }
+            lxmcParsing = false
+            when {
+                parsed == null -> lxmcToast("导入失败：不是有效的落雪歌单文件（.lxmc）")
+                parsed.isEmpty() -> lxmcToast("导入失败：文件里没有可导入的歌曲")
+                else -> {
+                    lxmcPreview = parsed
+                    lxmcNameInput = parsed.first().name.ifBlank { "导入歌单" }
+                }
+            }
+        }
+    }
+
+    fun applyLxmcImport(playlists: List<LxmcPlaylist>, nameInput: String) {
+        lxmcPreview = null
+        scope.launch {
+            lxmcImporting = true
+            val result = runCatching {
+                val dao = withContext(Dispatchers.IO) { MusicDatabase.getDatabase(context).collectionDao() }
+                withContext(Dispatchers.IO) {
+                    playlists.map { pl ->
+                        val name = if (playlists.size == 1) {
+                            nameInput.trim().ifBlank { pl.name.trim().ifBlank { "导入歌单" } }
+                        } else {
+                            pl.name.trim().ifBlank { "导入歌单" }
+                        }
+                        LxmcPlaylistImporter.importIntoLocal(context, dao, pl, name)
+                    }
+                }
+            }
+            lxmcImporting = false
+            result
+                .onSuccess { summaries ->
+                    lxmcToast(summaries.joinToString("；") { it.summary })
+                    collectionExpanded = true
+                    minePrefs.edit().putBoolean("collection_expanded", true).apply()
+                    collectionRefreshTick++
+                }
+                .onFailure { e -> lxmcToast("导入失败：${e.message ?: "未知错误"}") }
+        }
+    }
 
     // 本地自建歌单排序
     fun applyLocalUserPlaylistsOrder(list: List<UserPlaylistEntity>): List<UserPlaylistEntity> {
@@ -263,7 +476,7 @@ fun MinePage(
     LaunchedEffect(Unit) { contentReady = true }
 
     // 加载本地收藏数据
-    LaunchedEffect(collectionExpanded) {
+    LaunchedEffect(collectionExpanded, collectionRefreshTick) {
         if (collectionExpanded) {
             scope.launch(Dispatchers.IO) {
                 collectedSongCount = collectionDao.getCollectedSongCount()
@@ -306,26 +519,24 @@ fun MinePage(
                         val orderRaw = minePrefs.getString("playlists_order_$userid", null)
                         val blacklist = KuGouApi.readDeletedPlaylistIds(minePrefs, userid)
                         val raw = resp.data.list
+                        // 用官方数量初始化歌单计数基线（本地加歌后 +1 才正确）
+                        raw.forEach { KuGouApi.recordPlaylistRealCount(it.listid, it.songcount) }
                         val available = raw.filter { it.listid !in blacklist }
                         // 只有服务器确认不再返回该歌单（官方已真正删除）才释放黑名单；还返回说明官方没删掉 → 黑名单保留、本地一直隐藏
                         blacklist.forEach { id ->
                             if (raw.none { it.listid == id }) KuGouApi.removeDeletedPlaylistId(minePrefs, userid, id)
                         }
-                        val mirror = collectionDao.getAllLikedPlaylists().map {
-                            com.example.lxmusic.UserPlaylistItem(
-                                // 镜像用负 listid：官方歌单 listid 都是正数（1、2…），避免与本地自增 id 撞号导致列表 key 重复崩溃
-                                listid = -it.id,
-                                listname = it.name,
-                                pic = it.coverUrl,
-                                global_collection_id = it.gid,
-                                songcount = it.songcount
-                            )
-                        }
+                        // 官方模式：不再合并本地「喜欢镜像」歌单（旧假数据），只显示官方歌单
+                        val mirror = emptyList<com.example.lxmusic.UserPlaylistItem>()
                         val (stable, newOrder) = KuGouApi.stabilizePlaylistOrder(available, orderRaw)
                         if (newOrder != orderRaw) minePrefs.edit().putString("playlists_order_$userid", newOrder).apply()
                         val (grouped, mirrorIds) = KuGouApi.groupPlaylists(stable, mirror, userid, "我喜欢")
                         likedMirrorIds = mirrorIds
-                        playlists = grouped
+                        // 喜欢的歌单数量用官方喜欢镜像（含刚写入的乐观结果），避免读端缓存滞后
+                        val likedCount = com.example.lxmusic.data.kugou.KuGouLibrary.likedHashes.value.size
+                        playlists = if (likedCount > 0) grouped.map { pl ->
+                            if (pl.listname?.contains("喜欢") == true) pl.copy(songcount = likedCount) else pl
+                        } else grouped
                     } else {
                         playlists = KuGouApi.mergeLocallyAddedPlaylists(applyLocalOrder(resp.data.list))
                     }
@@ -384,11 +595,14 @@ fun MinePage(
     }
     val navBarDp = with(LocalDensity.current) { navBarHeight.toDp() }
 
-    LazyColumn(
-        state = scrollState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = topContentPadding)
-    ) {
+    // 我的页不再铺整页 wash：和首页/发现页一样直接透出同一个壁纸背景，
+    // 避免看起来像蒙了一层半透明膜；卡片内容靠自身文字阴影 / 图标保证可读。
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = scrollState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topContentPadding)
+        ) {
         item {
         Column(
             modifier = Modifier
@@ -396,46 +610,80 @@ fun MinePage(
                 .padding(LxSpacing.l)
                 .padding(bottom = 120.dp + navBarDp)
         ) {
-        // 账号卡：右侧切换器切换平台（酷狗 ⇄ 网易云），卡片内容随之切换
-        if (accountTab == "netease") {
-            AccountCard(
-                icon = LxIcons.Cloud,
-                loggedIn = neteaseAccount.loggedIn,
-                avatarUrl = neteaseAccount.avatarUrl.replace("http://", "https://").ifBlank { null },
-                title = if (neteaseAccount.loggedIn) {
-                    neteaseAccount.nickname.ifBlank { "网易云用户" }
-                } else "点击登录",
-                subtitle = if (neteaseAccount.loggedIn) "已登录 · 网易云音乐" else "登录后同步歌单与每日推荐",
-                containerColor = NeteaseBrand.copy(alpha = 0.16f),
-                iconTint = NeteaseBrand,
-                onClick = {
-                    if (neteaseAccount.loggedIn) showNeteaseAccountDialog = true else onNeteaseLoginClick()
-                },
-                trailing = {
-                    AccountPlatformSwitcher(
-                        platform = accountTab,
-                        onPlatformChange = onAccountPlatformChange
-                    )
-                }
-            )
-        } else {
-            AccountCard(
-                icon = LxIcons.MusicNote,
-                loggedIn = isLoggedIn,
-                avatarUrl = avatarUrl,
-                title = if (isLoggedIn) nickname else "点击登录",
-                subtitle = if (isLoggedIn) "已登录 · 酷狗音乐" else "登录后享受更多功能",
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                onClick = if (isLoggedIn) null else onAvatarClick,
-                trailing = {
-                    AccountPlatformSwitcher(
-                        platform = accountTab,
-                        onPlatformChange = onAccountPlatformChange
-                    )
-                }
-            )
+        // 账号卡：只展示已登录平台；当前平台未登录时自动切到第一个已登录平台
+        val loggedInPlatformIds = buildSet {
+            if (isLoggedIn) add(ACCOUNT_PLATFORM_KUGOU)
+            if (neteaseAccount.loggedIn) add(ACCOUNT_PLATFORM_NETEASE)
+            if (qqCredential?.valid == true) add(ACCOUNT_PLATFORM_QQ)
         }
+        val loggedInPlatforms = AccountPlatforms.all.filter { it.id in loggedInPlatformIds }
+        val effectivePlatformId = when {
+            accountTab in loggedInPlatformIds -> accountTab
+            loggedInPlatforms.isNotEmpty() -> loggedInPlatforms.first().id
+            else -> accountTab
+        }
+        LaunchedEffect(accountTab, loggedInPlatformIds) {
+            if (loggedInPlatformIds.isNotEmpty() && accountTab !in loggedInPlatformIds) {
+                onAccountPlatformChange(loggedInPlatforms.first().id)
+            }
+        }
+        val currentPlatform = AccountPlatforms.byId(effectivePlatformId)
+        val darkThemeNow = isDarkTheme()
+        val brandAccent = platformAccent(currentPlatform, darkThemeNow)
+        val platformLoggedIn = currentPlatform.id in loggedInPlatformIds
+        val platformTitle = when {
+            !platformLoggedIn -> "点击登录"
+            currentPlatform.id == ACCOUNT_PLATFORM_NETEASE -> neteaseAccount.nickname.ifBlank { "网易云用户" }
+            currentPlatform.id == ACCOUNT_PLATFORM_QQ -> qqProfile.nickname.ifBlank { "QQ 音乐用户" }
+            else -> nickname
+        }
+        // 已登录时不再显示「已登录 · XX音乐」：当前平台已由右上角平台图标表达，避免重复占一行
+        val platformSubtitle = when {
+            platformLoggedIn -> ""
+            currentPlatform.id == ACCOUNT_PLATFORM_NETEASE -> "登录后同步歌单与每日推荐"
+            currentPlatform.id == ACCOUNT_PLATFORM_QQ -> "登录后使用私人漫游、歌单与每日推荐"
+            else -> "登录后享受更多功能"
+        }
+        val platformAvatar = when (currentPlatform.id) {
+            ACCOUNT_PLATFORM_NETEASE -> neteaseAccount.avatarUrl.replace("http://", "https://").ifBlank { null }
+            ACCOUNT_PLATFORM_QQ -> qqProfile.avatarUrl.replace("http://", "https://").ifBlank { null }
+            else -> avatarUrl
+        }
+        AccountCard(
+            compact = mineCompactCard,
+            icon = when (currentPlatform.id) {
+                ACCOUNT_PLATFORM_NETEASE -> LxIcons.Cloud
+                else -> LxIcons.MusicNote
+            },
+            loggedIn = platformLoggedIn,
+            avatarUrl = platformAvatar,
+            title = platformTitle,
+            subtitle = platformSubtitle,
+            containerColor = brandAccent.copy(alpha = if (darkThemeNow) 0.22f else 0.14f),
+            iconTint = brandAccent,
+            brandColor = brandAccent,
+            subtitleAccent = !platformLoggedIn,
+            onClick = when {
+                !platformLoggedIn -> when (currentPlatform.id) {
+                    ACCOUNT_PLATFORM_NETEASE -> onNeteaseLoginClick
+                    ACCOUNT_PLATFORM_QQ -> onQqLoginClick
+                    else -> onAvatarClick
+                }
+                currentPlatform.id == ACCOUNT_PLATFORM_NETEASE -> ({ showNeteaseAccountDialog = true })
+                currentPlatform.id == ACCOUNT_PLATFORM_QQ -> ({ showQqAccountDialog = true })
+                else -> null
+            },
+            trailing = {
+                AccountPlatformSwitcher(
+                    platforms = loggedInPlatforms,
+                    currentId = currentPlatform.id,
+                    onPlatformChange = onAccountPlatformChange,
+                    onManageAccounts = onOpenAccountManagement,
+                    expandLeft = mineCompactCard,
+                    dismissSignal = scrollState.isScrollInProgress,
+                )
+            },
+        )
 
         if (showNeteaseAccountDialog) {
             LxAlertDialog(
@@ -466,7 +714,7 @@ fun MinePage(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    LxTextButton(onClick = {
                         showNeteaseAccountDialog = false
                         scope.launch {
                             try {
@@ -491,7 +739,42 @@ fun MinePage(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showNeteaseAccountDialog = false }) { Text("取消") }
+                    LxTextButton(onClick = { showNeteaseAccountDialog = false }) { Text("取消") }
+                }
+            )
+        }
+
+        if (showQqAccountDialog) {
+            LxAlertDialog(
+                onDismissRequest = { showQqAccountDialog = false },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                title = { Text("QQ 音乐") },
+                text = {
+                    Column {
+                        Text(
+                            text = qqProfile.nickname.ifBlank { "QQ 音乐用户" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(LxSpacing.s))
+                        Text(
+                            text = "UIN: ${qqCredential?.uin.orEmpty().ifBlank { "—" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    LxTextButton(onClick = {
+                        showQqAccountDialog = false
+                        com.example.lxmusic.data.qq.QqAuth.clear(context)
+                        onQqAuthChanged()
+                    }) {
+                        Text("退出登录", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    LxTextButton(onClick = { showQqAccountDialog = false }) { Text("取消") }
                 }
             )
         }
@@ -505,16 +788,16 @@ fun MinePage(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
                 FunctionButton(
-                    icon = LxIcons.Favorite,
+                    iconRes = R.drawable.ic_mine_favorite,
                     label = "收藏",
                     onClick = {
                         collectionExpanded = !collectionExpanded
                         minePrefs.edit().putBoolean("collection_expanded", collectionExpanded).apply()
                     },
-                    modifier = Modifier.weight(1f).aspectRatio(1f)
+                    modifier = Modifier.weight(1f)
                 )
                 FunctionButton(
-                    icon = LxIcons.LibraryMusic,
+                    iconRes = R.drawable.ic_mine_playlist,
                     label = "歌单",
                     onClick = {
                         playlistExpanded = !playlistExpanded
@@ -523,19 +806,19 @@ fun MinePage(
                             loadPlaylists()
                         }
                     },
-                    modifier = Modifier.weight(1f).aspectRatio(1f)
+                    modifier = Modifier.weight(1f)
                 )
                 FunctionButton(
-                    icon = LxIcons.MusicNote,
+                    iconRes = R.drawable.ic_mine_local,
                     label = "本地",
                     onClick = onLocalClick,
-                    modifier = Modifier.weight(1f).aspectRatio(1f)
+                    modifier = Modifier.weight(1f)
                 )
                 FunctionButton(
-                    icon = LxIcons.TrendingUp,
+                    iconRes = R.drawable.ic_mine_rank,
                     label = "听歌排行",
-                    onClick = { },
-                    modifier = Modifier.weight(1f).aspectRatio(1f)
+                    onClick = onListeningRankClick,
+                    modifier = Modifier.weight(1f)
                 )
         }
 
@@ -555,21 +838,36 @@ fun MinePage(
                 ) {
                     Text(
                         text = "收藏",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = LxTheme.type.headline,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
+                    // 导入落雪歌单（.lxmc）
+                    LxIconButton(
+                        onClick = {
+                            if (!lxmcParsing && !lxmcImporting) {
+                                lxmcLauncher.launch(arrayOf("*/*"))
+                            }
+                        },
+                        enabled = !lxmcParsing && !lxmcImporting
+                    ) {
+                        Icon(
+                            LxIcons.FileUpload,
+                            if (lxmcParsing) "正在读取落雪歌单…" else "导入落雪歌单 (.lxmc)",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     // 新建歌单按钮
-                    IconButton(onClick = { showCreateDialog = true }) {
+                    LxIconButton(onClick = { showCreateDialog = true }) {
                         Icon(LxIcons.Add, "新建歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // 多选管理按钮
-                    IconButton(onClick = { onManagePlaylists() }) {
+                    LxIconButton(onClick = { onManagePlaylists() }) {
                         Icon(LxIcons.Checklist, "管理歌单", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // 折叠按钮
-                    IconButton(onClick = {
+                    LxIconButton(onClick = {
                         collectionExpanded = false
                         minePrefs.edit().putBoolean("collection_expanded", false).apply()
                     }) {
@@ -620,7 +918,7 @@ fun MinePage(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.title_my_favorites),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = LxTheme.type.headline,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -629,8 +927,9 @@ fun MinePage(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "$collectedSongCount 首歌曲",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = LxTheme.type.meta,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
                             )
                         }
                     }
@@ -641,7 +940,7 @@ fun MinePage(
                 // 用户自建歌单列表
                 if (userPlaylists.isEmpty()) {
                     Text(
-                        "暂无歌单，点击 + 新建",
+                        "暂无歌单，点击 + 新建，或点右上角导入落雪歌单 (.lxmc)",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -732,7 +1031,7 @@ fun MinePage(
                     )
                 },
                 confirmButton = {
-                    TextButton(
+                    LxTextButton(
                         onClick = {
                             if (newPlaylistName.isNotBlank()) {
                                 scope.launch(Dispatchers.IO) {
@@ -754,17 +1053,148 @@ fun MinePage(
                     ) { Text("确定") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showCreateDialog = false; newPlaylistName = "" }) { Text("取消") }
+                    LxTextButton(onClick = { showCreateDialog = false; newPlaylistName = "" }) { Text("取消") }
                 }
             )
         }
 
-        // 歌单列表（可折叠）：内容跟随顶栏平台切换（酷狗 / 网易云）
+        // 落雪歌单导入预览 / 确认
+        lxmcPreview?.let { playlists ->
+            val single = playlists.size == 1
+            val allSongs = playlists.flatMap { it.songs }
+            val platformCounts = allSongs.groupingBy { it.source }.eachCount()
+            val pluginPlatforms = PluginSourceProvider.supportedPlatforms(context)
+            val builtInPlatforms = buildSet {
+                if (com.example.lxmusic.BffApi.onlineAllowed) {
+                    add("wy")
+                    add("kg")
+                }
+                if (qqCredential?.valid == true) add("tx")
+            }
+            val unsupported = platformCounts.keys.filter { it !in pluginPlatforms && it !in builtInPlatforms }
+            val sameNameExisting = single &&
+                userPlaylists.any { it.name.trim() == lxmcNameInput.trim() } &&
+                lxmcNameInput.isNotBlank()
+
+            LxAlertDialog(
+                onDismissRequest = { if (!lxmcImporting) lxmcPreview = null },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                title = { Text("导入落雪歌单") },
+                text = {
+                    Column {
+                        if (single) {
+                            OutlinedTextField(
+                                value = lxmcNameInput,
+                                onValueChange = { lxmcNameInput = it },
+                                label = { Text("歌单名称") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (sameNameExisting) {
+                                Spacer(modifier = Modifier.height(LxSpacing.xs))
+                                Text(
+                                    "已存在同名歌单，导入时会把歌曲合并进去（自动跳过重复）",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Text(
+                                "共 ${playlists.size} 个歌单：",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            playlists.forEach { pl ->
+                                Text(
+                                    "· ${pl.name.ifBlank { "导入歌单" }}（${pl.songs.size} 首）",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(LxSpacing.s))
+                        Text(
+                            "歌曲 ${allSongs.size} 首 · " + platformCounts.entries.joinToString(" · ") {
+                                "${platformDisplayName(it.key)} ${it.value}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(LxSpacing.s))
+                        if (unsupported.isNotEmpty()) {
+                            Text(
+                                "未检测到支持 ${unsupported.joinToString("、") { platformDisplayName(it) }} 的音源插件，" +
+                                        "导入时会尝试按歌名+歌手+时长自动匹配到网易云/酷狗音源；匹配失败时这些歌曲可能无法播放。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(LxSpacing.xs))
+                        } else if (pluginPlatforms.isEmpty() && !com.example.lxmusic.BffApi.onlineAllowed) {
+                            Text(
+                                "提示：当前未启用落雪音源插件，在线歌曲可能无法解析播放地址；可在 设置 → 音源插件 导入落雪音源。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(LxSpacing.xs))
+                        }
+                        Text(
+                            "默认优先使用服务器/内置链路播放（网易云、酷狗、QQ直连）；酷我/咪咕等平台会自动匹配网易云/酷狗音源，" +
+                                    "落雪音源插件仅在服务器链路不可用时兜底。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    LxTextButton(
+                        enabled = !lxmcImporting && (!single || lxmcNameInput.isNotBlank()),
+                        onClick = { applyLxmcImport(playlists, lxmcNameInput) }
+                    ) { Text(if (lxmcImporting) "导入中…" else "导入") }
+                },
+                dismissButton = {
+                    LxTextButton(
+                        enabled = !lxmcImporting,
+                        onClick = { lxmcPreview = null }
+                    ) { Text("取消") }
+                }
+            )
+        }
+
+        if (lxmcImporting) {
+            LxAlertDialog(
+                onDismissRequest = {},
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                title = { Text("正在导入落雪歌单") },
+                text = { Text("正在写入本地歌单，并为酷我/咪咕等歌曲匹配服务器音源，请稍候…") },
+                confirmButton = {}
+            )
+        }
+
+        // 歌单列表（可折叠）：内容跟随顶栏平台切换（酷狗 / 网易云 / QQ）
         val neteaseMode = accountTab == "netease"
+        val qqMode = accountTab == ACCOUNT_PLATFORM_QQ
         val shownPlaylists = if (neteaseMode) neteasePlaylists else playlists
-        val shownLoading = if (neteaseMode) neteasePlaylistLoading else playlistLoading
-        val shownError = if (neteaseMode) neteasePlaylistError else playlistError
-        val retryShown: () -> Unit = { if (neteaseMode) loadNeteasePlaylists() else loadPlaylists() }
+        val shownLoading = when {
+            neteaseMode -> neteasePlaylistLoading
+            qqMode -> qqPlaylistLoading
+            else -> playlistLoading
+        }
+        val shownError = when {
+            neteaseMode -> neteasePlaylistError
+            qqMode -> qqPlaylistError
+            else -> playlistError
+        }
+        val shownListEmpty = when {
+            neteaseMode -> neteasePlaylists.isEmpty()
+            qqMode -> qqPlaylists.isEmpty()
+            else -> playlists.isEmpty()
+        }
+        val retryShown: () -> Unit = {
+            when {
+                neteaseMode -> loadNeteasePlaylists()
+                qqMode -> loadQqPlaylists()
+                else -> loadPlaylists()
+            }
+        }
         AnimatedVisibility(
             visible = playlistExpanded,
             enter = expandVertically(tween(300)) + fadeIn(tween(300)),
@@ -780,20 +1210,15 @@ fun MinePage(
                 ) {
                     Text(
                         text = "我的歌单",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = LxTheme.type.headline,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
-                    // 刷新状态显示在标题行内（不额外占行高，列表不会上下跳动）
-                    when {
-                        shownLoading -> Text(
-                            text = "刷新中…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                        shownError != null -> Text(
+                    // 后台静默刷新：不在标题行显示「刷新中…」，避免切换页面/平台刷新时闪烁；
+                    // 只有失败时才提示可点击重试。
+                    if (shownError != null && !shownLoading) {
+                        Text(
                             text = "刷新失败 · 重试",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
@@ -803,17 +1228,15 @@ fun MinePage(
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
-                    // 歌单管理只有酷狗有对应页面；网易云暂不提供
-                    if (!neteaseMode) {
-                        IconButton(onClick = onManageKugouPlaylists) {
-                            Icon(
-                                LxIcons.Checklist,
-                                contentDescription = "管理歌单",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    // 歌单管理：酷狗 / 网易云 / QQ 都支持（按当前平台打开对应的管理页）
+                    LxIconButton(onClick = { onManagePlatformPlaylists(accountTab) }) {
+                        Icon(
+                            LxIcons.Checklist,
+                            contentDescription = "管理歌单",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    IconButton(onClick = {
+                    LxIconButton(onClick = {
                         playlistExpanded = false
                         minePrefs.edit().putBoolean("playlist_expanded", false).apply()
                     }) {
@@ -843,7 +1266,23 @@ fun MinePage(
                             )
                         }
                     }
-                    shownLoading && shownPlaylists.isEmpty() -> {
+                    qqMode && qqCredential?.valid != true -> {
+                        Column(modifier = Modifier.padding(LxSpacing.l)) {
+                            Text(
+                                text = "登录 QQ 音乐后可同步歌单",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "去登录",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.clickable { onQqLoginClick() }
+                            )
+                        }
+                    }
+                    shownLoading && shownListEmpty -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -853,7 +1292,7 @@ fun MinePage(
                             IOLoadingIndicator(modifier = Modifier.size(24.dp))
                         }
                     }
-                    shownPlaylists.isEmpty() && shownError != null -> {
+                    shownListEmpty && shownError != null -> {
                         Column(modifier = Modifier.padding(LxSpacing.l)) {
                             Text(
                                 text = shownError!!,
@@ -865,11 +1304,11 @@ fun MinePage(
                                 text = "点击重试",
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.clickable(enabled = !shownLoading) { retryShown() }
+                                modifier = Modifier.lxClickable(enabled = !shownLoading) { retryShown() }
                             )
                         }
                     }
-                    shownPlaylists.isEmpty() -> {
+                    shownListEmpty -> {
                         Text(
                             text = "暂无歌单",
                             modifier = Modifier.padding(LxSpacing.l),
@@ -881,16 +1320,55 @@ fun MinePage(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(LxSpacing.xxs)
                         ) {
-                            shownPlaylists.forEach { playlist ->
+                            if (qqMode) {
+                                val qqLikedNow = qqOpsVersion.let {
+                                    qqLikedMids.size.takeIf { size -> size > 0 } ?: qqLikedCount
+                                }
+                                PlaylistCard(
+                                    playlist = UserPlaylistItem(
+                                        listid = 201L,
+                                        listname = "我喜欢",
+                                        pic = null,
+                                        songcount = qqLikedNow
+                                    ),
+                                    onClick = { onQqPlaylistClick("liked", "我喜欢", "", qqLikedNow) }
+                                )
+                                qqPlaylists.forEach { qqPl ->
+                                    val qqCount = qqOpsVersion.let {
+                                        com.example.lxmusic.data.qq.QqLibrary.playlistRealCount(qqPl.id) ?: qqPl.songCount
+                                    }
+                                    PlaylistCard(
+                                        playlist = UserPlaylistItem(
+                                            listid = qqPl.id.toLongOrNull() ?: 0L,
+                                            listname = qqPl.name,
+                                            pic = qqPl.cover,
+                                            songcount = qqCount
+                                        ),
+                                        onClick = { onQqPlaylistClick(qqPl.id, qqPl.name, qqPl.cover, qqCount) }
+                                    )
+                                }
+                            }
+                            if (!qqMode) shownPlaylists.forEach { playlist ->
                                 if (neteaseMode) {
+                                    val ntCount = neteaseOpsVersion.let {
+                                        if (playlist.listname?.contains("喜欢") == true) {
+                                            neteaseLikedIds.size.takeIf { size -> size > 0 }
+                                                ?: com.example.lxmusic.data.netease.NeteaseLibrary.playlistRealCount(playlist.listid)
+                                                ?: playlist.songcount
+                                        } else {
+                                            com.example.lxmusic.data.netease.NeteaseLibrary.playlistRealCount(playlist.listid)
+                                                ?: playlist.songcount
+                                        }
+                                    }
                                     PlaylistCard(
                                         playlist = playlist,
+                                        countOverride = ntCount,
                                         onClick = {
                                             onNeteasePlaylistClick(
                                                 playlist.listid,
                                                 playlist.listname ?: "",
                                                 playlist.pic ?: "",
-                                                playlist.songcount,
+                                                ntCount,
                                                 neteasePlaylistCreators[playlist.listid] ?: ""
                                             )
                                         }
@@ -899,11 +1377,15 @@ fun MinePage(
                                     PlaylistCard(
                                         playlist = playlist,
                                         onClick = { onPlaylistDetailClick(playlist) },
-                                        countOverride = if (kugouFavOn && playlist.listname == "我喜欢") {
-                                            // 「我喜欢的」：用官方∪本地的合并数量（进页面后记录），未记录时用官方缓存数
-                                            KuGouApi.likedCount() ?: playlist.songcount
+                                        countOverride = if (kugouFavOn && playlist.listname?.contains("喜欢") == true) {
+                                            // 「我喜欢的」：优先用官方喜欢镜像的实时数量，其次页面记录数，最后官方缓存数
+                                            kugouLikedHashes.size.takeIf { it > 0 }
+                                                ?: KuGouApi.likedCount()
+                                                ?: playlist.songcount
                                         } else {
-                                            KuGouApi.playlistRealCount(playlist.listid) ?: playlist.songcount
+                                            kugouPlaylistOpsVersion.let {
+                                                KuGouApi.playlistRealCount(playlist.listid) ?: playlist.songcount
+                                            }
                                         },
                                         countLabel = if (playlist.listid in likedMirrorIds && playlist.songcount <= 0) "已收藏" else null
                                     )
@@ -920,33 +1402,13 @@ fun MinePage(
         }
     }
 }
-
-/**
- * 「我的页」卡片外观：**单独一套**，不再跟着主题包材质变（用户要求：我的页可以独立调）。
- *
- * cardStyle（全局设置，只作用于我的页）：
- *   "follow"（默认，旧值 glass/paper/flat/solid 一律按跟随处理）跟随主题包材质
- *   "transparent" 全透明（无底色、无描边，内容直接浮在壁纸上）
- *
- * 画法本身**不在这里另写一份**：直接用 `lxCardLook()` + `LxGlassCard`
- * （设置页用的是同两个）。之前这里自己抄了一份数字（0.97 / 0.30 / 8dp），
- * 改设置页时忘了同步，于是"我的页的玻璃卡片"和"设置页的玻璃卡片"
- * 看起来不是一个东西 —— 用户点名要一致。
- */
-@Composable
-private fun mineCardMaterial(): com.example.lxmusic.ui.design.PackMaterial? {
-    val style = com.example.lxmusic.data.SettingsRepository.get(
-        androidx.compose.ui.platform.LocalContext.current
-    ).cardStyle
-    // 两套皮肤都跟随当前材质；只有「透明」不跟材质走。
-    return if (style == "transparent") {
-        null
-    } else {
-        com.example.lxmusic.ui.effect.LiquidGlassTokens.cardMaterial
-    }
 }
 
-/** 原生皮肤下我的页卡片保持原样（功能块=表面色，账号卡=透明），不参与材质。 */
+/**
+ * 「我的页」卡片固定为透明样式（已取消跟随主题包材质 / 跟随材质选项）：
+ * 卡片本身不着底、无描边，可读性由页面 wash + 内容层图标与文字光晕保证。
+ * 原生皮肤只影响快捷按钮的圆角档位。
+ */
 @Composable
 private fun mineCardIsNative(): Boolean =
     com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
@@ -954,7 +1416,7 @@ private fun mineCardIsNative(): Boolean =
 
 @Composable
 fun FunctionButton(
-    icon: ImageVector,
+    iconRes: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -962,43 +1424,80 @@ fun FunctionButton(
     // 原生皮肤：完全保持原来的样子（着色块、无描边无阴影）
     val native = mineCardIsNative()
     val shape = if (native) LxTheme.shapes.item else LxTheme.shapes.card
+    val scope = rememberCoroutineScope()
+    val iconScale = remember { Animatable(1f) }
+
+    // 只让图标动：普通点击也会完整播放（先压一下 → 弹起过冲 → 落回原位），
+    // 卡片本身不缩放、不加边框/背景色，避免破坏透明 Ghost 外观。
+    fun playIconPulse() {
+        scope.launch {
+            iconScale.animateTo(
+                targetValue = 0.82f,
+                animationSpec = tween(durationMillis = 60, easing = FastOutSlowInEasing)
+            )
+            iconScale.animateTo(
+                targetValue = 1f,
+                animationSpec = keyframes {
+                    durationMillis = 280
+                    1.14f at 100 using FastOutSlowInEasing
+                    0.96f at 200 using FastOutSlowInEasing
+                    1f at 280
+                }
+            )
+        }
+    }
+
     com.example.lxmusic.ui.theme.LxGlassCard(
         shape = shape,
-        modifier = modifier.fillMaxHeight(),
-        material = mineCardMaterial(),
-        onClick = onClick,
+        modifier = modifier
+            .aspectRatio(1f)
+            .fillMaxHeight()
+            .lxClickable(
+                pressedScale = 1f,
+                onClick = {
+                    playIconPulse()
+                    onClick()
+                },
+            ),
+        material = null,
+        tone = LxCardTone.Ghost,
+        onClick = null,
     ) {
-        FunctionButtonContent(icon = icon, label = label)
-    }
-}
-
-@Composable
-private fun FunctionButtonContent(icon: ImageVector, label: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(LxSpacing.s),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(LxSpacing.xs))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = label,
+                modifier = Modifier
+                    .size(27.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale.value
+                        scaleY = iconScale.value
+                    },
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = label,
+                style = LxTheme.type.meta,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 /**
- * 账号卡：点「头像」去登录 / 看账号信息（整卡不再可点，也没有右侧箭头——
- * 箭头容易和右侧平台切换器抢注意力，点头像更符合「点头像 = 看这个账号」的直觉）。
+ * 账号卡（居中头像版身份卡）：参考网易云「我的」页的居中头部 ——
+ * 头像居中 + 昵称 + 平台/登录态副标题，平台切换胶囊固定在右上角。
+ * 卡片高度由内容自然撑开（不写死高度，字体放大也不会裁切）。
  */
 @Composable
 private fun AccountCard(
@@ -1009,117 +1508,203 @@ private fun AccountCard(
     subtitle: String,
     containerColor: Color,
     iconTint: Color,
+    brandColor: Color,
+    subtitleAccent: Boolean = false,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    // 卡片右侧的附加控件（目前放平台切换：账号身份的一部分，比顶栏更自然）
-    trailing: @Composable (() -> Unit)? = null
-) {
-    // 账号卡：跟「我的页」那套独立外观（跟功能块同一档，跟设置页玻璃档观感一致）
-    // 圆角用 container 档（20dp）—— 和设置页分组卡一模一样，
-    // 这样账号卡和设置卡摆在一起是同一种东西（原来用 card 档 16dp，肉眼能看出不是一张卡）。
-    val accountCardShape = LxTheme.shapes.container
-    val avatarShape = LxTheme.shapes.item
-    val cardModifier = modifier
-        .fillMaxWidth()
-        .height(96.dp)
-    com.example.lxmusic.ui.theme.LxGlassCard(
-        shape = accountCardShape,
-        modifier = cardModifier,
-        material = mineCardMaterial(),
-    ) {
-        AccountCardContent(
-            icon = icon,
-            loggedIn = loggedIn,
-            avatarUrl = avatarUrl,
-            title = title,
-            subtitle = subtitle,
-            containerColor = containerColor,
-            iconTint = iconTint,
-            onClick = onClick,
-            avatarShape = avatarShape,
-            trailing = trailing,
-        )
-    }
-}
-
-@Composable
-private fun AccountCardContent(
-    icon: ImageVector,
-    loggedIn: Boolean,
-    avatarUrl: String?,
-    title: String,
-    subtitle: String,
-    containerColor: Color,
-    iconTint: Color,
-    onClick: (() -> Unit)?,
-    avatarShape: androidx.compose.ui.graphics.Shape,
     trailing: @Composable (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(LxSpacing.l),
-        verticalAlignment = Alignment.CenterVertically
+    val colors = MaterialTheme.colorScheme
+    // 平台切换圆钮与顶栏右侧设置键圆心对齐：
+    // 顶栏设置键圆心距屏幕右边 = 16dp(顶栏边距) + capsuleHeight/2；
+    // 切换圆钮圆心距屏幕右边 = LxSpacing.l(页面边距) + 卡片内右边距 + TriggerSize/2。
+    // 横向卡片与居中卡片共用同一个右边距，保证两种样式都落在同一条竖线上。
+    val trailingEndPadding = (
+        16.dp + LxChrome.capsuleHeight / 2f - LxSpacing.l - TriggerSize / 2f
+    ).coerceAtLeast(0.dp)
+    com.example.lxmusic.ui.theme.LxGlassCard(
+        shape = LxTheme.shapes.container,
+        modifier = modifier.fillMaxWidth(),
+        material = null,
+        tone = LxCardTone.Ghost,
     ) {
-            Surface(
+        if (compact) {
+            // 横向长方形卡片：正方形大圆角头像在左上，名字等信息在右，平台切换在右上（胶囊向左展开）
+            Box(Modifier.fillMaxWidth().heightIn(min = 88.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = if (subtitle.isBlank()) Alignment.CenterVertically else Alignment.Top,
+                ) {
+                    val avatarShape = LxTheme.shapes.rounded(18.dp)
+                    Surface(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(avatarShape)
+                            .border(1.dp, colors.onSurface.copy(alpha = 0.08f), avatarShape)
+                            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+                        shape = avatarShape,
+                        color = containerColor,
+                    ) {
+                        if (loggedIn && !avatarUrl.isNullOrBlank()) {
+                            val painter = rememberAsyncImagePainter(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(avatarUrl)
+                                    .memoryCacheKey(avatarUrl)
+                                    .crossfade(150)
+                                    .build()
+                            )
+                            Image(
+                                painter = painter,
+                                contentDescription = "头像",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = "头像",
+                                    modifier = Modifier.size(28.dp),
+                                    tint = iconTint
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = if (subtitle.isBlank()) 0.dp else 3.dp, end = 46.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = LxTheme.type.headline,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (loggedIn) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(iconTint)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                }
+                                Text(
+                                    text = subtitle,
+                                    style = LxTheme.type.meta,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (subtitleAccent) colors.primary else colors.onSurface.copy(alpha = 0.84f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (trailing != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 10.dp, end = trailingEndPadding),
+                    ) {
+                        trailing()
+                    }
+                }
+            }
+            return@LxGlassCard
+        }
+        Box(Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(avatarShape)
-                    .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-                shape = avatarShape,
-                color = containerColor
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (loggedIn && !avatarUrl.isNullOrBlank()) {
-                    val painter = rememberAsyncImagePainter(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(avatarUrl)
-                            .memoryCacheKey(avatarUrl)
-                            .crossfade(150)
-                            .build()
-                    )
-                    Image(
-                        painter = painter,
-                        contentDescription = "头像",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
+                Surface(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, colors.onSurface.copy(alpha = 0.08f), CircleShape)
+                        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+                    shape = CircleShape,
+                    color = containerColor
+                ) {
+                    if (loggedIn && !avatarUrl.isNullOrBlank()) {
+                        val painter = rememberAsyncImagePainter(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(avatarUrl)
+                                .memoryCacheKey(avatarUrl)
+                                .crossfade(150)
+                                .build()
+                        )
+                        Image(
+                            painter = painter,
                             contentDescription = "头像",
-                            modifier = Modifier.size(38.dp),
-                            tint = iconTint
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = "头像",
+                                modifier = Modifier.size(36.dp),
+                                tint = iconTint
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = title,
+                    style = LxTheme.type.headline,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (loggedIn) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(iconTint)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = subtitle,
+                            style = LxTheme.type.meta,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (subtitleAccent) colors.primary else colors.onSurface.copy(alpha = 0.84f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(LxSpacing.l))
-            Column(modifier = Modifier.weight(1f)) {
-                // 第一行：昵称 + 贴右的平台切换（和名字同一行，不再浮在卡片中间）
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (trailing != null) {
-                        Spacer(modifier = Modifier.width(LxSpacing.s))
-                        trailing()
-                    }
+            if (trailing != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = trailingEndPadding),
+                ) {
+                    trailing()
                 }
-                Spacer(modifier = Modifier.height(LxSpacing.s))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
+        }
     }
 }

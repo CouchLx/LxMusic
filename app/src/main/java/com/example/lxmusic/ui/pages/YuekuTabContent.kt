@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -154,7 +156,7 @@ fun YuekuTabContent(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clickable(
+                        .lxClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { if (item.key != genreKey) genreKey = item.key }
@@ -234,7 +236,7 @@ fun YuekuTabContent(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Surface(
+                    LxPressSurface(
                         onClick = {
                             if (shownSongs.isNotEmpty()) onPlaySong?.invoke(shownSongs, 0)
                         },
@@ -292,7 +294,7 @@ fun YuekuTabContent(
                     ) {
                         itemsIndexed(KugouYuekuProvider.ELECTRONIC_SUB_GENRES) { _, sub ->
                             val selected = sub == subGenre
-                            Surface(
+                            LxPressSurface(
                                 onClick = { if (sub != subGenre) subGenre = sub },
                                 shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
                                 color = if (selected) MaterialTheme.colorScheme.primary

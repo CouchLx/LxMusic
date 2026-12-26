@@ -1,4 +1,5 @@
-package com.example.lxmusic.ui.components
+package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -612,7 +613,7 @@ fun MinimalistFullControls(
             Box(
                 modifier = Modifier
                     .size(24.dp)
-                    .clickable(onClick = onPlaylistClick),
+                    .lxClickable(pressedScale = 0.90f, onClick = onPlaylistClick),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

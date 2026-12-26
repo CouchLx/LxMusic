@@ -7,6 +7,9 @@
 @file:Suppress("DEPRECATION")
 
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxPressSurface
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -145,6 +148,7 @@ import com.example.lxmusic.R
 import com.example.lxmusic.SleepTimerUiState
 import com.example.lxmusic.model.SongInfo
 import com.example.lxmusic.ui.components.SleepTimerContent
+import com.example.lxmusic.ui.components.PlayerAddToPlaylistSheet
 import com.example.lxmusic.ui.components.formatSleepRemain
 import com.example.lxmusic.ui.components.WaveformSlider
 import com.example.lxmusic.ui.components.MinimalistProgressSection
@@ -250,7 +254,6 @@ fun PlayerStage(
     playerLyricsSeekPreview: Boolean = true,
     // 播放器 UI 显示设置（设置-播放器设置，默认全开启）
     playerTapCoverToLyrics: Boolean = true,
-    playerCompactControls: Boolean = true,
     playerMinimalistControls: Boolean = true,
     playerShowTopFavorite: Boolean = true,
     // 歌词页「隐藏歌词界面控制面板」（播放器菜单-歌词设置，实时生效并持久化）
@@ -284,7 +287,7 @@ fun PlayerStage(
     // 顶栏文字落点（歌名 / 歌手）：展开时文字从播放条飞到这里
     onTitleTarget: ((PlayerTextFlightTarget?) -> Unit)? = null,
     onArtistTarget: ((PlayerTextFlightTarget?) -> Unit)? = null,
-    // 私人漫游（仅网易云平台传入）：作为封面页左侧那一页，封面右划一格就到
+    // 私人漫游（按当前平台传入）：作为封面页右滑拉出的侧页
     roamingController: com.example.lxmusic.data.roaming.PersonalRoamingController? = null,
     roamingLoggedIn: Boolean = false,
     onRoamingLogin: () -> Unit = {},
@@ -330,6 +333,8 @@ fun PlayerStage(
     val pendingPreviewState = remember { mutableStateOf<Long?>(null) }
     var pendingSeekPreviewPositionMs by pendingPreviewState
     var showPlayerMenu by remember { mutableStateOf(false) }
+    // 播放器菜单 →「添加到歌单」半屏页（当前平台官方自建歌单多选）
+    var showAddToPlaylistSheet by remember { mutableStateOf(false) }
     // 菜单直达子页：null = 主菜单；点击顶栏定时图标可直接进睡眠定时页
     var playerMenuSubPage by remember { mutableStateOf<String?>(null) }
 
@@ -760,7 +765,7 @@ fun PlayerStage(
                                 Box(
                                     modifier = Modifier
                                         .size(24.dp)
-                                        .clickable(onClick = onFavoriteClick),
+                                        .lxClickable(onClick = onFavoriteClick),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -873,7 +878,7 @@ fun PlayerStage(
         openingDirection = {
             // 与参考一致：位置不在停稳态（正在横滑）→ 不允许开侧页；
             // （「封面页滑到歌词页末尾不继续滑出侧页」由 PlayerSidePageLayout 的 gestureStartDirection 处理）
-            // 封面页向右（+1，私人漫游，没登录数据源时 0）；歌词页向左（-1，歌曲详情）
+            // 封面页向右（+1，私人漫游，当前平台没有漫游控制器时 0）；歌词页向左（-1，歌曲详情）
             when {
                 kotlin.math.abs(pagerState.currentPageOffsetFraction) > 0.001f -> 0f
                 pagerState.currentPage == coverPageIndex -> if (roamingController != null) 1f else 0f
@@ -1031,7 +1036,7 @@ fun PlayerStage(
                 contentAlignment = Alignment.Center
             ) {
                 if (pagerState.currentPage == coverPageIndex) {
-                    IconButton(
+                    LxIconButton(
                         onClick = onFavoriteClick,
                         modifier = Modifier.size(40.dp)
                     ) {
@@ -1050,7 +1055,7 @@ fun PlayerStage(
                         enter = fadeIn(tween(200)),
                         exit = fadeOut(tween(150))
                     ) {
-                        IconButton(
+                        LxIconButton(
                             onClick = onFavoriteClick,
                             modifier = Modifier.size(40.dp)
                         ) {
@@ -1098,7 +1103,7 @@ fun PlayerStage(
                 }
             }
             // 菜单按钮（主页/歌词页分别弹各自的菜单；歌词设置两套独立）
-            IconButton(
+            LxIconButton(
                 onClick = {
                     playerMenuSubPage = null
                     showPlayerMenu = true
@@ -1284,6 +1289,10 @@ fun PlayerStage(
             onStopSleepTimer = onStopSleepTimer,
             onOpenSoundSettings = onOpenSoundSettings,
             onOpenEqualizer = onOpenEqualizer,
+            onAddToPlaylistClick = {
+                showPlayerMenu = false
+                showAddToPlaylistSheet = true
+            },
             targetLabel = if (onCoverPage) "封面卡歌词" else "歌词页歌词",
             lyricFontSize = if (onCoverPage) coverLyricFontSize else lyricFontSize,
             onLyricFontSizeChange = if (onCoverPage) onCoverLyricFontSizeChange else onLyricFontSizeChange,
@@ -1297,6 +1306,14 @@ fun PlayerStage(
             showHideControlsOption = !onCoverPage,
             lyricsHideControls = playerLyricsHideControls,
             onLyricsHideControlsChange = onPlayerLyricsHideControlsChange,
+        )
+    }
+
+    // 播放器菜单 →「添加到歌单」半屏页（独立于菜单，关闭菜单后再打开）
+    if (showAddToPlaylistSheet) {
+        PlayerAddToPlaylistSheet(
+            song = song,
+            onDismiss = { showAddToPlaylistSheet = false }
         )
     }
 }
@@ -1615,7 +1632,7 @@ private fun PlayerFullControls(
                 exit = fadeOut(tween(150)),
                 modifier = Modifier.align(Alignment.BottomStart)
             ) {
-                IconButton(
+                LxIconButton(
                     onClick = {
                         val newMode = (playMode + 1) % 3
                         onPlayModeChange(newMode)
@@ -1639,7 +1656,7 @@ private fun PlayerFullControls(
             }
 
             // 上一首 - 左中（歌词卡平滑下沉贴底）
-            IconButton(
+            LxIconButton(
                 onClick = onPrevious,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -1655,7 +1672,7 @@ private fun PlayerFullControls(
             }
 
             // 下一首 - 右中（歌词卡平滑下沉贴底）
-            IconButton(
+            LxIconButton(
                 onClick = onNext,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -1677,7 +1694,7 @@ private fun PlayerFullControls(
                 exit = fadeOut(tween(150)),
                 modifier = Modifier.align(Alignment.BottomEnd)
             ) {
-                IconButton(
+                LxIconButton(
                     onClick = onPlaylistClick
                 ) {
                     Icon(
@@ -1742,7 +1759,7 @@ private fun LyricsPageHeader(
                 }
                 .clip(if (isRoundAlbum) CircleShape else LxRadius.sm)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(
+                .lxClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { onCoverClick() },
@@ -1855,7 +1872,7 @@ private fun PlayerCoverCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clickable(
+                .lxClickable(
                     enabled = tapCoverToLyrics,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -2080,7 +2097,7 @@ private fun PlayerCoverCard(
                     .fillMaxWidth()
                     .requiredWidth(maxWidth + overflowDp * 2)
                     .fillMaxHeight()
-                    .clickable(
+                    .lxClickable(
                         enabled = displayLyricEntries.isNotEmpty(),
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -2349,7 +2366,7 @@ private fun PlayerMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .lxClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2357,27 +2374,28 @@ private fun PlayerMenuRow(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = com.example.lxmusic.ui.design.LxTheme.colors.accent
         )
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                color = com.example.lxmusic.ui.design.LxTheme.colors.textPrimary
             )
             Spacer(modifier = Modifier.height(LxSpacing.xxs))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = com.example.lxmusic.ui.design.LxTheme.colors.textSecondary
             )
         }
         Spacer(modifier = Modifier.width(LxSpacing.s))
         Icon(
             imageVector = LxIcons.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = com.example.lxmusic.ui.design.LxTheme.colors.iconMuted
         )
     }
 }
@@ -2386,7 +2404,7 @@ private fun PlayerMenuRow(
 private fun PlayerMenuDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        color = com.example.lxmusic.ui.design.LxTheme.colors.hairline
     )
 }
 
@@ -2403,6 +2421,8 @@ private fun PlayerMenuSheet(
     // 独立页面入口（声音设置 / 均衡器）
     onOpenSoundSettings: () -> Unit = {},
     onOpenEqualizer: () -> Unit = {},
+    // 「添加到歌单」半屏页入口
+    onAddToPlaylistClick: () -> Unit = {},
     // 当前菜单对应的歌词对象（封面卡歌词 / 歌词页歌词），两套设置独立
     targetLabel: String,
     lyricFontSize: Float,
@@ -2426,10 +2446,11 @@ private fun PlayerMenuSheet(
     var latestFontSize by remember { mutableFloatStateOf(lyricFontSize) }
     var latestFontWeight by remember { mutableFloatStateOf(lyricFontWeight) }
 
+    val menuColors = com.example.lxmusic.ui.design.LxTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = menuColors.canvas,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {}
     ) {
@@ -2448,11 +2469,54 @@ private fun PlayerMenuSheet(
                 )
                 HorizontalDivider(modifier = Modifier.padding(bottom = 8.dp))
 
+                // 顶部快捷入口：5 列等宽方形槽位，最左「添加到歌单」，右侧 4 格留白
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).aspectRatio(1f)) {
+                        LxPressSurface(
+                            onClick = onAddToPlaylistClick,
+                            shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(16.dp),
+                            color = menuColors.surface,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = LxIcons.PlaylistPlay,
+                                    contentDescription = "添加到歌单",
+                                    modifier = Modifier.size(24.dp),
+                                    tint = menuColors.accent
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "添加到歌单",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    repeat(4) {
+                        Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                    }
+                }
+
                 // 四个入口收进同一张圆角卡，用分隔线隔开：
                 // 原来每项各自一张卡片且首尾紧贴，观感拥挤（用户反馈"太紧凑"）
                 Surface(
                     shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = menuColors.surface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -2513,7 +2577,7 @@ private fun PlayerMenuSheet(
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
+                    LxIconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = LxIcons.ArrowBack,
                             contentDescription = "退出",
@@ -2533,7 +2597,7 @@ private fun PlayerMenuSheet(
                 // 原来是「4dp 间距 + 滑杆后 48dp 值」的紧凑堆叠，观感拥挤。
                 Surface(
                     shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = menuColors.surface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -2549,7 +2613,7 @@ private fun PlayerMenuSheet(
                                 Text(
                                     text = "${lyricFontSize.roundToInt()} sp",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = menuColors.accent
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -2576,7 +2640,7 @@ private fun PlayerMenuSheet(
                                 Text(
                                     text = "${lyricFontWeight.roundToInt()}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = menuColors.accent
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -2607,9 +2671,9 @@ private fun PlayerMenuSheet(
                                         Surface(
                                             shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(10.dp),
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                                menuColors.accentSoft
                                             } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                                menuColors.surfaceMuted
                                             },
                                             modifier = Modifier
                                                 .weight(1f)
@@ -2624,9 +2688,9 @@ private fun PlayerMenuSheet(
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                                     color = if (selected) {
-                                                        MaterialTheme.colorScheme.primary
+                                                        menuColors.accent
                                                     } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                        menuColors.textSecondary
                                                     }
                                                 )
                                             }

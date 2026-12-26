@@ -2,6 +2,7 @@
 
 package com.example.lxmusic
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,7 +14,6 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.database.ContentObserver
 import android.hardware.usb.UsbManager
 import android.net.Uri
@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -64,6 +65,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.example.lxmusic.data.listening.ListeningDelta
+import com.example.lxmusic.data.listening.ListeningRules
+import com.example.lxmusic.data.listening.ListeningTracker
+import com.example.lxmusic.data.listening.toNowPlayingMeta
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlin.system.exitProcess
 
 /** 睡眠定时状态：UI 直接 collect（companion 静态流，不随页面关闭/ViewModel 销毁丢失） */
 data class SleepTimerUiState(
@@ -84,21 +91,21 @@ class PlayerService : MediaSessionService() {
     private var noisyReceiver: BroadcastReceiver? = null
     private var usbAttachReceiver: BroadcastReceiver? = null
     private var screenOffReceiver: BroadcastReceiver? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
+    // 「抢占音频焦点」在关闭自动暂停时单独使用的手动焦点请求
+    private var preemptFocusRequest: AudioFocusRequest? = null
+    // ExoPlayer 内置音频焦点管理当前是否开启（变化时才重新 setAudioAttributes）
+    private var audioFocusHandledByPlayer: Boolean? = null
+    // 通知栏退出按钮当前状态（变化时才刷新 MediaButtonPreferences）
+    private var notificationExitEnabled: Boolean? = null
+    // 退出应用流程防重入
+    private var isExitingApp = false
     private var volumeFadeJob: Job? = null
-    // 内部暂停（焦点丢失等）不淡出
-    private var suppressPauseFade = false
+    // 淡入淡出代数：取消/重启淡入淡出时递增，避免旧协程 finally 误清新状态
+    private var fadeGeneration = 0L
+    // 当前是否处于淡入阶段（用于避免新曲出声回调重复触发淡入）
+    private var fadeInActive = false
     // 交叉淡化后等待下一次真正出声时淡入
     private var pendingCrossfadeIn = false
-    // 暂时性焦点丢失：保留焦点租约并在恢复时续播
-    private var keepFocusOnPause = false
-    private var resumeAfterTransientFocusLoss = false
-    // 其它应用播放监测（焦点兜底）：系统播放配置回调
-    private var audioPlaybackCallback: AudioManager.AudioPlaybackCallback? = null
-    private var lastPlaybackConfigs: List<AudioPlaybackConfiguration> = emptyList()
-    private var otherAppBaseline = -1
-    private var otherAppCheckPending = false
-    private var otherAppCalibratedAtMs = 0L
     private var noisyConfirmAttempts = 0
     private var noisyPausePending = false
     private var lastUsbExclusiveSetting = false
@@ -107,12 +114,29 @@ class PlayerService : MediaSessionService() {
     private var lastUsbRouteRebuildAtMs = 0L
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var routingRefreshJob: Job? = null
+    // 听歌统计：服务内单写者（Activity 切后台/销毁后仍照常统计）
+    private var listeningTracker: ListeningTracker? = null
+    // 写库串行化：单一 IO 线程，保证 flush 顺序；不挂在 serviceScope 上，
+    // 避免 onDestroy 的 serviceScope.cancel() 把最后一次 flush 取消掉
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val listeningWriteScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     companion object {
         const val CHANNEL_ID = "lxmusic_playback_channel"
         const val CHANNEL_NAME = "音乐播放"
         const val CHANNEL_DESCRIPTION = "音乐播放控制通知"
         const val NOTIFICATION_ID = 1001
+        /** 通知栏「退出」按钮触发的会话自定义命令 */
+        const val ACTION_EXIT_APP = "com.example.lxmusic.action.EXIT_APP"
+
+        /**
+         * 服务侧正在做淡入淡出时，UI 不要用中间音量覆盖用户音量状态，
+         * 否则切歌淡入/暂停淡出时音量条会掉到 0 再弹回来。
+         */
+        @Volatile
+        var isFadingVolume: Boolean = false
+            private set
 
         /**
          * 睡眠定时静态入口：UI 经 ViewModel 调用，直取存活的 PlayerService 实例。
@@ -256,6 +280,8 @@ class PlayerService : MediaSessionService() {
                 updateUsbExclusiveVolumeRouting()
                 // 焦点策略 / 淡入淡出开关切换后立即生效
                 refreshAudioFocusPolicy()
+                // 通知栏退出按钮显示状态随设置实时刷新
+                refreshNotificationExitButton()
                 // 同步 USB 插入自动响应 alias 状态
                 applyComponentStateForAttachHandling(prefs)
             }
@@ -403,10 +429,8 @@ class PlayerService : MediaSessionService() {
         // 同步 USB 插入自动响应组件状态
         applyComponentStateForAttachHandling(prefs)
 
-        // 音频焦点（播放时按设置持有；自动暂停开关默认开启）
-        setupAudioFocus()
-        // 其它应用播放监测：MIUI 等 ROM 忽略焦点请求时的兜底
-        setupOtherAppPlaybackWatch()
+        // 「抢占音频焦点」手动请求（仅在关闭自动暂停时兜底使用；自动暂停交给 ExoPlayer）
+        setupPreemptFocusRequest()
 
         // 高解析度输出（重启生效）
         val highResolution = prefs.getBoolean("playback_high_res", false)
@@ -467,6 +491,43 @@ class PlayerService : MediaSessionService() {
             .setMediaSourceFactory(mediaSourceFactory)
             .build()
 
+        // ===== 听歌排行：真实收听追踪（唯一写者，挂在服务内） =====
+        val listeningDao = MusicDatabase.getDatabase(applicationContext).listeningDao()
+        listeningTracker = ListeningTracker(
+            sink = object : ListeningTracker.Sink {
+                override fun submit(deltas: List<ListeningDelta>) {
+                    if (deltas.isEmpty()) return
+                    listeningWriteScope.launch {
+                        runCatching { deltas.forEach { listeningDao.applyDelta(it) } }
+                    }
+                }
+
+                override fun lookupLastCounted(filePath: String) {
+                    listeningWriteScope.launch {
+                        val v = runCatching { listeningDao.getLastCountedAt(filePath) }.getOrNull() ?: 0L
+                        idleHandler?.post { listeningTracker?.onLastCountedLoaded(filePath, v) }
+                    }
+                }
+            }
+        )
+        // 500ms 轮询：与 UI 无关，只要服务活着就统计
+        serviceScope.launch {
+            while (true) {
+                delay(ListeningRules.POLL_INTERVAL_MS)
+                val tracker = listeningTracker ?: continue
+                val p = mediaSession?.player ?: continue
+                val dur = p.duration.takeIf { it > 0 } ?: 0L
+                tracker.tick(
+                    mediaId = p.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() },
+                    meta = p.currentMediaItem.toNowPlayingMeta(dur),
+                    isPlaying = p.isPlaying,
+                    positionMs = p.currentPosition.coerceAtLeast(0L),
+                    durationMs = dur,
+                    speed = p.playbackParameters.speed
+                )
+            }
+        }
+
         // ===== 声音设置恢复：音量 / 变速变调 / 跳过静音 =====
         // 与 PlayerViewModel 共用 "playback" prefs，重启服务后设置不丢
         val soundPrefs = getSharedPreferences("playback", Context.MODE_PRIVATE)
@@ -506,39 +567,75 @@ class PlayerService : MediaSessionService() {
         //    都走同一条链路（之前只在 UI 的 ViewModel 里做，通知栏切歌听不到效果）。
         val sessionPlayer = object : ForwardingPlayer(player) {
             private fun pauseNow() = super.pause()
-            private fun nextNow() = super.seekToNext()
-            private fun nextItemNow() = super.seekToNextMediaItem()
+            // 切下一首/上一首统一用 *MediaItem 版本，避免单曲循环下 seekToNext() 重播当前曲；
+            // 队列到头/到首时回到第 0 首，与 UI 端行为一致。
+            private fun nextNow() =
+                if (hasNextMediaItem()) super.seekToNextMediaItem() else super.seekTo(0, 0)
+            private fun nextItemNow() =
+                if (hasNextMediaItem()) super.seekToNextMediaItem() else super.seekTo(0, 0)
             private fun previousNow() =
                 if (hasPreviousMediaItem()) super.seekToPreviousMediaItem() else super.seekTo(0, 0)
-            private fun previousItemNow() = super.seekToPreviousMediaItem()
+            private fun previousItemNow() =
+                if (hasPreviousMediaItem()) super.seekToPreviousMediaItem() else super.seekTo(0, 0)
 
             override fun pause() {
-                // 焦点丢失 / 服务重建等内部暂停不做淡出
-                if (suppressPauseFade || !isPlaying) {
+                pendingCrossfadeIn = false
+                // 未在播放 / 服务重建等内部暂停不做淡出
+                if (!isPlaying) {
                     super.pause()
                     return
                 }
                 val duration = fadeDurationMs()
                 if (!playbackFadeEnabled() || duration <= 0) {
+                    // 暂停时中断进行中的淡入，避免暂停后音量还在自己往上涨
+                    cancelVolumeFade()
                     super.pause()
                     return
                 }
                 fadeOutThen(duration) { pauseNow() }
             }
 
+            private fun noteSeek() {
+                listeningTracker?.onSeekRequested()
+            }
+
+            override fun seekTo(positionMs: Long) {
+                noteSeek()
+                super.seekTo(positionMs)
+            }
+
+            override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
+                noteSeek()
+                super.seekTo(mediaItemIndex, positionMs)
+            }
+
+            override fun seekToDefaultPosition() {
+                noteSeek()
+                super.seekToDefaultPosition()
+            }
+
+            override fun seekToDefaultPosition(mediaItemIndex: Int) {
+                noteSeek()
+                super.seekToDefaultPosition(mediaItemIndex)
+            }
+
             override fun seekToNext() {
+                noteSeek()
                 switchWithCrossfade { nextNow() }
             }
 
             override fun seekToNextMediaItem() {
+                noteSeek()
                 switchWithCrossfade { nextItemNow() }
             }
 
             override fun seekToPrevious() {
+                noteSeek()
                 switchWithCrossfade { previousNow() }
             }
 
             override fun seekToPreviousMediaItem() {
+                noteSeek()
                 switchWithCrossfade { previousItemNow() }
             }
         }
@@ -550,23 +647,19 @@ class PlayerService : MediaSessionService() {
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo
                 ): MediaSession.ConnectionResult {
-                    // 通知栏/车机控制器保持默认连接结果（默认自定义布局由父类处理）
-                    if (session.isMediaNotificationController(controller) ||
-                        session.isAutomotiveController(controller) ||
-                        session.isAutoCompanionController(controller)
-                    ) {
-                        return super.onConnect(session, controller)
-                    }
+                    // 所有控制器（包括媒体通知控制器）都需要声明自定义命令，
+                    // 否则通知栏自定义按钮会被判为不可用并隐藏。
                     val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
                         .buildUpon()
                         .add(SessionCommand(ACTION_SET_SKIP_SILENCE, android.os.Bundle.EMPTY))
+                        .add(SessionCommand(ACTION_EXIT_APP, android.os.Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
                         .build()
                 }
 
-                // 「跳过静音」不在 Player/MediaController 公开接口里，通过会话自定义命令下发
+                // 「跳过静音」/「退出应用」通过会话自定义命令下发（通知栏按钮统一走这里）
                 override fun onCustomCommand(
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -581,15 +674,35 @@ class PlayerService : MediaSessionService() {
                             SessionResult(SessionResult.RESULT_SUCCESS)
                         )
                     }
+                    if (customCommand.customAction == ACTION_EXIT_APP) {
+                        exitPlaybackAndApp()
+                        return com.google.common.util.concurrent.Futures.immediateFuture(
+                            SessionResult(SessionResult.RESULT_SUCCESS)
+                        )
+                    }
                     return super.onCustomCommand(session, controller, customCommand, args)
                 }
             })
             .build()
 
+        // 应用音频焦点策略（ExoPlayer 内置管理；与 lx-music-mobile 一致）
+        refreshAudioFocusPolicy()
+        // 按设置恢复通知栏退出按钮（默认关闭）
+        refreshNotificationExitButton()
+
         // 添加播放器监听器，确保播放时启动前台服务 + 暂停时调度空闲退出
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 lastAudioFormat = null
+                val lp = mediaSession?.player
+                val ldur = lp?.duration?.takeIf { it > 0 } ?: 0L
+                listeningTracker?.onTransition(
+                    mediaId = mediaItem?.mediaId?.takeIf { it.isNotBlank() },
+                    meta = mediaItem.toNowPlayingMeta(ldur),
+                    positionMs = lp?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+                    durationMs = ldur,
+                    reason = reason
+                )
                 // 每首歌重新统计响度，避免上一首的积分 RMS 拖慢下一首的增益收敛
                 PlaybackVolumeNormalizationState.resetForNewTrack()
                 // 睡眠定时延长态：自然播完（含单曲循环点）→ 暂停兑现；
@@ -624,6 +737,7 @@ class PlayerService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                listeningTracker?.onPlayingChanged(isPlaying)
                 if (isPlaying) {
                     cancelIdleShutdown()
                     // 播放时刷新系统路由：USB 音频设备可能晚注册（内核驱动
@@ -631,11 +745,10 @@ class PlayerService : MediaSessionService() {
                     usbRoutingSink?.refreshUsbDevice()
                     // 独占激活时系统路由钉内置扬声器（避免与 libusb 双写 USB DAC 等时端点）
                     refreshUsbRouteForExclusiveState()
-                    // 需要接收"其他应用开始播放"的通知，必须先持有音频焦点：
-                    // 自动暂停（默认开）/ 抢占焦点 / USB 独占任一开启都要持有
-                    if (shouldHoldAudioFocus() || usbExclusiveActive()) {
-                        acquireAudioFocus()
-                    }
+                    // 音频焦点：自动暂停交给 ExoPlayer 内置管理（对齐 lx-music-mobile），
+                    // 这里处理 USB 独占抑制解除与「抢占焦点」兜底
+                    usbExclusiveSink?.setFocusInhibited(false)
+                    refreshAudioFocusPolicy()
                     // 播放期间每 3s 轮询刷新路由：覆盖设备晚注册/重新注册场景，
                     // 避免独占回退后系统路径落回扬声器
                     routingRefreshJob?.cancel()
@@ -668,8 +781,6 @@ class PlayerService : MediaSessionService() {
                     }
                     // 淡入：交叉淡化后的新曲用交叉淡化时长，普通起播/恢复用淡入时长
                     startFadeInIfNeeded()
-                    // 重新校准"其它应用播放"基线（播放开始后 1.5s，等自身 AudioTrack 稳定）
-                    scheduleOtherAppBaseline()
                 } else {
                     // 睡眠定时延长态下的手动暂停（含耳机拔出暂停）→ 取消定时并告知。
                     // 定时器自身触发的暂停在 fulfillSleepTimer 里先清状态，不会走到这里。
@@ -679,22 +790,36 @@ class PlayerService : MediaSessionService() {
                     }
                     routingRefreshJob?.cancel()
                     routingRefreshJob = null
-                    if (keepFocusOnPause) {
-                        // 暂时性丢失：保留焦点租约，焦点恢复后由 GAIN 回调续播
-                        keepFocusOnPause = false
-                    } else {
-                        resumeAfterTransientFocusLoss = false
-                        abandonAudioFocus()
-                    }
+                    refreshAudioFocusPolicy()
                     scheduleIdleShutdownIfNeeded()
-                    resetOtherAppBaseline()
                 }
                 updateBackgroundAnchor()
                 updateUsbExclusiveVolumeRouting()
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    // 其它应用抢占音频焦点：释放 USB 独占会话，避免与系统侧双写
+                    usbExclusiveSink?.setFocusInhibited(true)
+                }
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                when (playbackSuppressionReason) {
+                    Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS ->
+                        usbExclusiveSink?.setFocusInhibited(true)
+                    Player.PLAYBACK_SUPPRESSION_REASON_NONE -> {
+                        val p = mediaSession?.player
+                        if (p != null && p.playWhenReady && p.isPlaying) {
+                            usbExclusiveSink?.setFocusInhibited(false)
+                        }
+                    }
+                }
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 updateUsbExclusiveVolumeRouting()
+                if (playbackState == Player.STATE_ENDED) listeningTracker?.onEnded()
                 // 睡眠定时延长态：队列末尾播完不再产生 transition，用 ENDED 兑现
                 if (playbackState == Player.STATE_ENDED && sleepTimerFlow.value.extending) {
                     fulfillSleepTimer()
@@ -820,9 +945,6 @@ class PlayerService : MediaSessionService() {
     private fun crossfadeEnabled(): Boolean =
         settingsPrefsForPlayback().getBoolean("playback_crossfade_next", false)
 
-    private fun crossfadeOutMs(): Int =
-        settingsPrefsForPlayback().getInt("playback_crossfade_out_ms", 500).coerceIn(0, 3000)
-
     private fun crossfadeInMs(): Int =
         settingsPrefsForPlayback().getInt("playback_crossfade_in_ms", 500).coerceIn(0, 3000)
 
@@ -832,50 +954,84 @@ class PlayerService : MediaSessionService() {
             .getFloat(KEY_SOUND_VOLUME, 1f)
             .coerceIn(0f, 1f)
 
-    /** 淡出到静音后执行 action（暂停/切歌）。action 在主线程执行 */
-    private fun fadeOutThen(durationMs: Int, action: () -> Unit) {
-        val player = mediaSession?.player
-        if (player == null) return
+    /** 取消当前淡入淡出任务（保留当前音量；不会触发淡出后的 action） */
+    private fun cancelVolumeFade() {
+        fadeGeneration++
         volumeFadeJob?.cancel()
+        volumeFadeJob = null
+        fadeInActive = false
+        isFadingVolume = false
+    }
+
+    /** 淡出到静音后执行 action（仅暂停用）。action 在主线程执行 */
+    private fun fadeOutThen(durationMs: Int, action: () -> Unit) {
+        val player = mediaSession?.player ?: return
         val start = player.volume.coerceIn(0f, 1f)
         if (durationMs <= 0 || start <= 0f) {
+            cancelVolumeFade()
             action()
             return
         }
+        cancelVolumeFade()
+        val gen = fadeGeneration
+        isFadingVolume = true
         volumeFadeJob = serviceScope.launch {
-            val steps = (durationMs / 40).coerceIn(4, 50)
-            val stepDelay = (durationMs / steps).coerceAtLeast(1)
-            repeat(steps) { step ->
-                delay(stepDelay.toLong())
-                if (mediaSession?.player !== player) return@launch
-                player.volume = (start * (1f - (step + 1f) / steps)).coerceAtLeast(0f)
+            try {
+                val steps = (durationMs / 40).coerceIn(4, 50)
+                val stepDelay = (durationMs / steps).coerceAtLeast(1)
+                repeat(steps) { step ->
+                    delay(stepDelay.toLong())
+                    if (mediaSession?.player !== player || gen != fadeGeneration) return@launch
+                    player.volume = (start * (1f - (step + 1f) / steps)).coerceAtLeast(0f)
+                }
+                if (mediaSession?.player !== player || gen != fadeGeneration) return@launch
+                player.volume = 0f
+                action()
+            } finally {
+                if (gen == fadeGeneration) {
+                    fadeInActive = false
+                    isFadingVolume = false
+                }
             }
-            if (mediaSession?.player !== player) return@launch
-            player.volume = 0f
-            action()
         }
     }
 
-    /** 从当前音量平滑升到用户音量 */
+    /** 从当前音量平滑升到用户音量；已在淡入中时不重复启动 */
     private fun startFadeIn(durationMs: Int) {
         val player = mediaSession?.player ?: return
-        volumeFadeJob?.cancel()
         val target = userVolume()
-        if (durationMs <= 0) {
+        if (durationMs <= 0 || player.volume >= target - 0.001f) {
+            cancelVolumeFade()
             player.volume = target
             return
         }
+        if (fadeInActive && volumeFadeJob?.isActive == true) return
+        cancelVolumeFade()
+        val gen = fadeGeneration
+        fadeInActive = true
+        isFadingVolume = true
         volumeFadeJob = serviceScope.launch {
-            val start = player.volume.coerceIn(0f, 1f)
-            val steps = (durationMs / 40).coerceIn(4, 50)
-            val stepDelay = (durationMs / steps).coerceAtLeast(1)
-            repeat(steps) { step ->
-                delay(stepDelay.toLong())
-                if (mediaSession?.player !== player) return@launch
-                player.volume = start + (target - start) * ((step + 1f) / steps)
+            try {
+                val start = player.volume.coerceIn(0f, 1f)
+                val steps = (durationMs / 40).coerceIn(4, 50)
+                val stepDelay = (durationMs / steps).coerceAtLeast(1)
+                repeat(steps) { step ->
+                    delay(stepDelay.toLong())
+                    if (mediaSession?.player !== player || gen != fadeGeneration) return@launch
+                    // 每步重新读用户音量：淡入期间拖动音量条也能立即跟随
+                    val currentTarget = userVolume()
+                    val progress = (step + 1f) / steps
+                    player.volume = (start + (currentTarget - start) * progress).coerceIn(0f, 1f)
+                }
+                if (mediaSession?.player === player && gen == fadeGeneration) {
+                    player.volume = userVolume()
+                }
+            } finally {
+                if (gen == fadeGeneration) {
+                    fadeInActive = false
+                    isFadingVolume = false
+                }
             }
-            if (mediaSession?.player !== player) return@launch
-            player.volume = target
         }
     }
 
@@ -890,44 +1046,57 @@ class PlayerService : MediaSessionService() {
         if (playbackFadeEnabled()) {
             val duration = fadeDurationMs()
             if (duration > 0) {
-                startFadeIn(duration)
+                // 已经淡入中/音量已是目标值时不要重复重启，避免新曲出声回调把淡入打断
+                if (!fadeInActive) {
+                    if (player.volume < userVolume() - 0.001f) startFadeIn(duration)
+                    else if (player.volume != userVolume()) player.volume = userVolume()
+                }
                 return
             }
         }
-        // 交叉淡化开启时，切歌后的新曲同样按交叉淡化时长淡入
-        // （否则 buffering 结束后的 isPlaying(true) 会把淡入中的音量直接顶满）
-        val target = userVolume()
-        if (crossfadeEnabled() && player.volume < target - 0.01f) {
+        // 交叉淡化开启时，切歌后若还处在低音量（例如缓冲结束触发一次 isPlaying），
+        // 用交叉淡化时长补完淡入；已经在淡入中则保持现状，避免音量跳变/卡顿。
+        if (crossfadeEnabled() && !fadeInActive && player.volume < userVolume() - 0.01f) {
             startFadeIn(crossfadeInMs())
             return
         }
-        // 上一次淡出可能把音量留在了 0，这里恢复用户音量
-        if (player.volume != target) player.volume = target
+        if (!fadeInActive && player.volume != userVolume()) player.volume = userVolume()
     }
 
     /**
-     * 交叉淡化切歌：当前曲淡出 → 执行切歌 → 下一首真正出声时淡入。
-     * 未开启交叉淡化或当前没在播放时直接切歌（不额外引入延迟）。
+     * 切歌：开启交叉淡化且正在播放时，立即切换并把新曲从 0 淡入。
+     * 不再先阻塞等待旧曲淡出（单播放器无法重叠两首，旧曲直接切换），避免切歌延迟；
+     * 未开启交叉淡化或暂停状态直接切歌，并确保音量回到用户音量。
      */
     private fun switchWithCrossfade(action: () -> Unit) {
         val player = mediaSession?.player
         if (player == null) return
         if (!crossfadeEnabled() || !player.isPlaying) {
+            pendingCrossfadeIn = false
+            cancelVolumeFade()
+            val target = userVolume()
+            if (player.volume != target) player.volume = target
             action()
             return
         }
+        // 立即切歌，新曲从静音淡入
+        cancelVolumeFade()
         pendingCrossfadeIn = true
-        fadeOutThen(crossfadeOutMs()) {
+        player.volume = 0f
+        try {
             action()
-            val p = mediaSession?.player
-            if (p != null) {
-                p.volume = 0f
-                // 本地无缝/快速切歌时 isPlaying 可能不翻转，直接在这里兑现淡入
-                if (p.isPlaying && pendingCrossfadeIn) {
-                    pendingCrossfadeIn = false
-                    startFadeIn(crossfadeInMs())
-                }
-            }
+        } catch (t: Throwable) {
+            pendingCrossfadeIn = false
+            cancelVolumeFade()
+            player.volume = userVolume()
+            throw t
+        }
+        val p = mediaSession?.player
+        // 本地无缝/快速切歌时 isPlaying 可能不翻转，直接在这里兑现淡入；
+        // 若切歌进入缓冲，则等 onIsPlayingChanged(true) 时由 startFadeInIfNeeded 兑现。
+        if (p != null && p.isPlaying && pendingCrossfadeIn) {
+            pendingCrossfadeIn = false
+            startFadeIn(crossfadeInMs())
         }
     }
 
@@ -980,246 +1149,153 @@ class PlayerService : MediaSessionService() {
     private fun preemptFocus(): Boolean =
         settingsPrefsForPlayback().getBoolean("playback_preempt_focus", false)
 
-    /**
-     * 是否需要持有音频焦点。要收到"其它应用开始播放"的焦点丢失回调，前提是自己持有焦点，
-     * 所以自动暂停和抢占焦点两种策略都需要在播放开始时请求 AUDIOFOCUS_GAIN。
-     */
-    private fun shouldHoldAudioFocus(): Boolean = pauseOnOtherApps() || preemptFocus()
+    private fun mediaAudioAttributes(): androidx.media3.common.AudioAttributes =
+        androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
 
-    private fun setupAudioFocus() {
+    /**
+     * 对齐 lx-music-mobile：其它应用播放声音时自动暂停完全交给 ExoPlayer 内置的
+     * AudioFocusManager（setAudioAttributes(..., handleAudioFocus = true)）：
+     * - 播放时申请 AUDIOFOCUS_GAIN，暂停/停止自动释放；
+     * - 其它应用抢占焦点（LOSS / LOSS_TRANSIENT）时自动暂停，暂时性丢失在焦点回来后自动续播；
+     * - 导航/通知等允许 duck 的声音只降低音量（20%）不暂停。
+     * 不再自己注册 AudioFocusRequest / 轮询 AudioPlaybackConfiguration，避免延迟和误判。
+     */
+    private fun refreshAudioFocusPolicy() {
+        val player = mediaSession?.player ?: return
+        if (pauseOnOtherApps()) {
+            // 自动暂停开启：ExoPlayer 全权管理焦点
+            abandonPreemptFocus()
+            if (audioFocusHandledByPlayer != true) {
+                audioFocusHandledByPlayer = true
+                runCatching { player.setAudioAttributes(mediaAudioAttributes(), true) }
+            }
+        } else {
+            if (audioFocusHandledByPlayer != false) {
+                audioFocusHandledByPlayer = false
+                runCatching { player.setAudioAttributes(mediaAudioAttributes(), false) }
+            }
+            // 关闭自动暂停后，「抢占焦点」/ USB 独占仍希望播放时占住焦点
+            if ((preemptFocus() || usbExclusiveActive()) && player.playWhenReady) {
+                acquirePreemptFocus()
+            } else {
+                abandonPreemptFocus()
+            }
+        }
+        // 关闭淡入/交叉淡化后，避免上一次淡出把音量留在 0
+        if (!playbackFadeEnabled() && !crossfadeEnabled()) {
+            cancelVolumeFade()
+            val target = userVolume()
+            if (player.volume != target) player.volume = target
+        }
+    }
+
+    // 「抢占音频焦点」手动请求：仅在关闭自动暂停时使用，不因其它应用播放而自动暂停
+    private val preemptFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                usbExclusiveSink?.setFocusInhibited(true)
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                usbExclusiveSink?.setFocusInhibited(false)
+            }
+        }
+    }
+
+    private fun setupPreemptFocusRequest() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        preemptFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            // 被系统要求压低音量时直接暂停，而不是继续以低音量播放
-            .setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener(
-                { change -> handleAudioFocusChange(change) },
-                Handler(Looper.getMainLooper())
-            )
+            .setOnAudioFocusChangeListener(preemptFocusListener, Handler(Looper.getMainLooper()))
             .build()
-        audioFocusRequest = focusRequest
     }
 
-    /**
-     * 焦点变化：
-     * - LOSS / LOSS_TRANSIENT：其它应用要出声。自动暂停开启时暂停（默认行为）；
-     *   暂时性丢失保留焦点租约，焦点回来时续播；永久性丢失放弃焦点，等待用户手动播放。
-     * - GAIN：解除 USB 独占抑制，暂时性丢失期间暂停的播放自动续播。
-     */
-    private fun handleAudioFocusChange(change: Int) {
-        val player = mediaSession?.player ?: return
-        android.util.Log.i(
-            "LxMusic",
-            "音频焦点变化: $change, playWhenReady=${player.playWhenReady}, " +
-                "pauseOnOtherApp=${pauseOnOtherApps()}, preempt=${preemptFocus()}"
+    private fun acquirePreemptFocus() {
+        val audioManager = getSystemService(AudioManager::class.java) ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                preemptFocusRequest?.let { audioManager.requestAudioFocus(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.requestAudioFocus(
+                    preemptFocusListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                )
+            }
+        }
+    }
+
+    private fun abandonPreemptFocus() {
+        val audioManager = getSystemService(AudioManager::class.java) ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                preemptFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(preemptFocusListener)
+            }
+        }
+    }
+
+    // ==================== 通知栏「退出」按钮 ====================
+
+    /** 按设置刷新通知栏退出按钮（自定义按钮追加在上一首/播放/下一首之后，即最右侧） */
+    private fun refreshNotificationExitButton() {
+        val session = mediaSession ?: return
+        val enabled = settingsPrefsForPlayback().getBoolean(
+            com.example.lxmusic.data.SettingsRepository.Keys.NOTIFICATION_EXIT_BUTTON,
+            false
         )
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                // 其他 app 接管音频：释放独占会话并抑制重开，
-                // 避免 libusb 与系统侧双写 USB DAC 等时端点（包错误/沙沙声）
-                usbExclusiveSink?.setFocusInhibited(true)
-                if (!pauseOnOtherApps() || !player.playWhenReady) return
-                val transient = change != AudioManager.AUDIOFOCUS_LOSS
-                keepFocusOnPause = transient
-                resumeAfterTransientFocusLoss = transient
-                suppressPauseFade = true
-                runCatching { player.pause() }
-                suppressPauseFade = false
-            }
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                usbExclusiveSink?.setFocusInhibited(false)
-                if (resumeAfterTransientFocusLoss) {
-                    resumeAfterTransientFocusLoss = false
-                    if (!player.playWhenReady) player.play()
-                }
-            }
-        }
-    }
-
-    /** 设置页切换焦点策略后立即生效（播放中也能改） */
-    private fun refreshAudioFocusPolicy() {
-        val player = mediaSession?.player ?: return
-        if (shouldHoldAudioFocus() || usbExclusiveActive()) {
-            if (player.playWhenReady) acquireAudioFocus()
-        } else if (!usbExclusiveActive()) {
-            abandonAudioFocus()
-        }
-        // 关闭淡入/交叉淡化后，避免上一次淡出把音量留在 0
-        if (!playbackFadeEnabled() && !crossfadeEnabled()) {
-            val target = userVolume()
-            if (player.volume != target) player.volume = target
-        }
-        // 自动暂停开关变化：重新校准兜底基线
-        if (pauseOnOtherApps()) {
-            if (player.isPlaying) scheduleOtherAppBaseline() else resetOtherAppBaseline()
-        } else {
-            resetOtherAppBaseline()
-        }
-    }
-
-    fun acquireAudioFocus() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val req = audioFocusRequest ?: return
-        runCatching {
-            getSystemService(AudioManager::class.java).requestAudioFocus(req)
-        }
-    }
-
-    fun abandonAudioFocus() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val req = audioFocusRequest ?: return
-        runCatching {
-            getSystemService(AudioManager::class.java).abandonAudioFocusRequest(req)
-        }
-    }
-
-    // ==================== 其它应用播放监测（音频焦点兜底） ====================
-
-    private val otherAppCalibrationRunnable = Runnable {
-        calibrateOtherAppBaseline()
-    }
-
-    private val otherAppConfirmRunnable = Runnable {
-        if (!otherAppCheckPending) return@Runnable
-        otherAppCheckPending = false
-        confirmOtherAppPlayback()
-    }
-
-    /**
-     * 部分 ROM（如 MIUI/HyperOS 声音助手「忽略音乐焦点请求」开启时）不会向持有焦点的
-     * 应用下发 AUDIOFOCUS_LOSS，只靠焦点监听会完全失效。
-     * 这里用系统播放配置回调兜底：播放开始后记录"当前活跃媒体播放器数"作为基线，
-     * 之后数量增加并持续 1.2s，就判定有其它应用开始播放媒体并暂停。
-     *
-     * 公开 SDK 的 AudioPlaybackConfiguration 只暴露 getAudioAttributes()，
-     * isActive()/getPlayerState() 是 @SystemApi，需要反射读取；UID 会被匿名化成 -1，
-     * 无法区分归属，所以用"基线差值"而不是 UID 判断。
-     */
-    private fun setupOtherAppPlaybackWatch() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val audioManager = getSystemService(AudioManager::class.java)
-        val callback = object : AudioManager.AudioPlaybackCallback() {
-            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
-                lastPlaybackConfigs = configs.toList()
-                evaluateOtherAppPlayback()
-            }
-        }
-        audioPlaybackCallback = callback
-        runCatching {
-            audioManager.registerAudioPlaybackCallback(
-                callback,
-                Handler(Looper.getMainLooper())
+        if (notificationExitEnabled == enabled) return
+        notificationExitEnabled = enabled
+        val buttons = if (enabled) {
+            listOf(
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                    .setIconResId(R.drawable.ic_notification_exit)
+                    .setSessionCommand(SessionCommand(ACTION_EXIT_APP, android.os.Bundle.EMPTY))
+                    .setDisplayName("退出播放")
+                    .build()
             )
+        } else {
+            emptyList()
         }
-        refreshPlaybackConfigs()
+        runCatching { session.setMediaButtonPreferences(buttons) }
     }
 
-    @Suppress("DEPRECATION")
-    private fun refreshPlaybackConfigs() {
+    /** 通知栏退出按钮：停止播放/服务、清掉通知、结束任务并从最近任务移除，彻底退出 */
+    private fun exitPlaybackAndApp() {
+        if (isExitingApp) return
+        isExitingApp = true
+        runCatching { cancelSleepTimer() }
+        runCatching { cancelIdleShutdown() }
+        runCatching { cancelVolumeFade() }
+        runCatching { listeningTracker?.flush() }
+        runCatching { mediaSession?.player?.stop() }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         runCatching {
-            lastPlaybackConfigs =
-                getSystemService(AudioManager::class.java).activePlaybackConfigurations
+            getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         }
-    }
-
-    /** 是否为"正在出声的媒体/游戏"播放器（通知音、铃声、导航音不算） */
-    private fun isActiveMediaConfig(config: AudioPlaybackConfiguration): Boolean {
-        val usage = config.audioAttributes?.usage ?: return false
-        if (usage != AudioAttributes.USAGE_MEDIA && usage != AudioAttributes.USAGE_GAME) {
-            return false
+        runCatching { stopSelf() }
+        runCatching {
+            getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task ->
+                task.finishAndRemoveTask()
+            }
         }
-        // getActivePlaybackConfigurations() 本身只返回活跃配置；isActive 是 @SystemApi，
-        // 反射失败时按"活跃"处理，避免少数机型上兜底完全失效
-        return runCatching {
-            AudioPlaybackConfiguration::class.java
-                .getMethod("isActive")
-                .invoke(config) as? Boolean
-        }.getOrNull() ?: true
-    }
-
-    /**
-     * 当前活跃媒体播放器数量。USB 独占后台锚点是自己发的无声载波，不能算作其它应用。
-     * 若系统把本应用播放器也列进来，基线校准会把这一路抵消掉。
-     */
-    private fun activeMediaConfigCount(): Int {
-        var count = lastPlaybackConfigs.count { isActiveMediaConfig(it) }
-        if (UsbExclusiveBackgroundAudioAnchor.isActive()) count--
-        return count.coerceAtLeast(0)
-    }
-
-    /** 播放开始后重新校准基线：已经存在的其它播放（用户手动覆盖播放）不会被立刻判为抢占 */
-    private fun scheduleOtherAppBaseline() {
-        // AudioPlaybackConfiguration 是 API 26+；低版本保持纯焦点方案
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        otherAppBaseline = -1
-        otherAppCheckPending = false
-        idleHandler?.removeCallbacks(otherAppCalibrationRunnable)
-        idleHandler?.removeCallbacks(otherAppConfirmRunnable)
-        idleHandler?.postDelayed(otherAppCalibrationRunnable, OTHER_APP_CALIBRATE_MS)
-    }
-
-    private fun resetOtherAppBaseline() {
-        otherAppBaseline = -1
-        otherAppCheckPending = false
-        idleHandler?.removeCallbacks(otherAppCalibrationRunnable)
-        idleHandler?.removeCallbacks(otherAppConfirmRunnable)
-    }
-
-    private fun calibrateOtherAppBaseline() {
-        val player = mediaSession?.player ?: return
-        if (!pauseOnOtherApps() || !player.isPlaying) {
-            otherAppBaseline = -1
-            return
-        }
-        refreshPlaybackConfigs()
-        otherAppBaseline = activeMediaConfigCount()
-        otherAppCalibratedAtMs = SystemClock.elapsedRealtime()
-        android.util.Log.i("LxMusic", "其它应用播放基线=$otherAppBaseline")
-    }
-
-    private fun evaluateOtherAppPlayback() {
-        val player = mediaSession?.player ?: return
-        if (!pauseOnOtherApps() || !player.isPlaying || otherAppBaseline < 0) {
-            idleHandler?.removeCallbacks(otherAppConfirmRunnable)
-            otherAppCheckPending = false
-            return
-        }
-        if (SystemClock.elapsedRealtime() - otherAppCalibratedAtMs < OTHER_APP_CALIBRATE_MS) {
-            return
-        }
-        val others = activeMediaConfigCount() - otherAppBaseline
-        if (others <= 0) {
-            idleHandler?.removeCallbacks(otherAppConfirmRunnable)
-            otherAppCheckPending = false
-            return
-        }
-        if (otherAppCheckPending) return
-        otherAppCheckPending = true
-        idleHandler?.postDelayed(otherAppConfirmRunnable, OTHER_APP_CONFIRM_MS)
-    }
-
-    private fun confirmOtherAppPlayback() {
-        val player = mediaSession?.player ?: return
-        if (!pauseOnOtherApps() || !player.isPlaying || otherAppBaseline < 0) return
-        val count = activeMediaConfigCount()
-        val others = count - otherAppBaseline
-        if (others <= 0) return
-        android.util.Log.i(
-            "LxMusic",
-            "检测到其它应用正在播放媒体（活跃 $count，基线 $otherAppBaseline），自动暂停"
-        )
-        // 把基线抬到当前数量，避免同一次播放重复触发
-        otherAppBaseline = count
-        suppressPauseFade = true
-        runCatching { player.pause() }
-        suppressPauseFade = false
+        // 留一点时间让数据库 flush / 服务销毁完成，再结束进程，确保后台完全退出
+        val handler = idleHandler ?: Handler(Looper.getMainLooper())
+        handler.postDelayed({
+            exitProcess(0)
+        }, 300L)
     }
 
     // ==================== 暂停后退出播放服务 ====================
@@ -1363,15 +1439,16 @@ class PlayerService : MediaSessionService() {
         cancelIdleShutdown()
         idleHandler?.removeCallbacksAndMessages(null)
         idleHandler = null
-        volumeFadeJob?.cancel()
-        volumeFadeJob = null
+        cancelVolumeFade()
         // 播放期间启动的 3s 路由轮询 Job 与整个 serviceScope：
         // 销毁后最多再跑一轮，对已销毁服务继续调 prefs/USB 路由/锚点
         routingRefreshJob?.cancel()
         routingRefreshJob = null
+        listeningTracker?.flush()
+        listeningTracker = null
         serviceScope.cancel()
-        abandonAudioFocus()
-        audioFocusRequest = null
+        abandonPreemptFocus()
+        preemptFocusRequest = null
         runCatching {
             settingsChangeReceiver?.let { unregisterReceiver(it) }
         }
@@ -1396,13 +1473,6 @@ class PlayerService : MediaSessionService() {
             volumeChangeReceiver?.let { unregisterReceiver(it) }
         }
         volumeChangeReceiver = null
-        runCatching {
-            audioPlaybackCallback?.let {
-                getSystemService(AudioManager::class.java)
-                    .unregisterAudioPlaybackCallback(it)
-            }
-        }
-        audioPlaybackCallback = null
         UsbExclusiveVolumeRoutingSession.refresh(this, active = false)
         EqualizerController.release()
         mediaSession?.run {
@@ -1414,7 +1484,3 @@ class PlayerService : MediaSessionService() {
     }
 }
 
-/** 播放开始后等待自身 AudioTrack 稳定再取"其它应用播放"基线 */
-private const val OTHER_APP_CALIBRATE_MS = 1_500L
-/** 其它应用持续出声多久才判定为抢占 */
-private const val OTHER_APP_CONFIRM_MS = 1_200L

@@ -1,4 +1,4 @@
-package com.example.lxmusic.ui.design
+﻿package com.example.lxmusic.ui.design
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
@@ -225,13 +225,13 @@ object LxPalette {
         }
 
         val softContainer = Oklch.toColor(
-            if (dark) 0.30f else 0.945f,
-            chroma * (if (dark) 0.45f else 0.25f),
+            if (dark) 0.28f else 0.955f,
+            chroma * (if (dark) 0.22f else 0.10f),
             h,
         )
         val onSoftContainer = Oklch.toColor(
             if (dark) 0.90f else 0.36f,
-            chroma * (if (dark) 0.30f else 0.80f),
+            chroma * (if (dark) 0.24f else 0.75f),
             h,
         )
 
@@ -256,7 +256,7 @@ object LxPalette {
                 onSurface = LightOnSurface,
                 surfaceVariant = LightSurfaceVariant,
                 onSurfaceVariant = LightOnSurfaceVariant,
-                surfaceTint = primaryColor,
+                surfaceTint = Color.Transparent,
                 inverseSurface = Color(0xFF2A2B2E),
                 inverseOnSurface = Color(0xFFF4F4F5),
                 error = Color(0xFFD93A3A),
@@ -308,7 +308,7 @@ object LxPalette {
                 onSurface = DarkOnSurface,
                 surfaceVariant = DarkSurfaceVariant,
                 onSurfaceVariant = DarkOnSurfaceVariant,
-                surfaceTint = primaryColor,
+                surfaceTint = Color.Transparent,
                 inverseSurface = Color(0xFFF2F2F3),
                 inverseOnSurface = Color(0xFF1A1B1D),
                 error = Color(0xFFFF6B6B),

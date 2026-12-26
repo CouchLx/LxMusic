@@ -288,24 +288,41 @@ data class DailyAudioInfo(
 
 data class PersonalFmResponse(
     val status: Int = 0,
+    @com.google.gson.annotations.SerializedName("error_code", alternate = ["errcode"])
+    val errorCode: Int = 0,
+    val errmsg: String? = null,
     val data: PersonalFmData? = null
 )
 
 data class PersonalFmData(
     @com.google.gson.annotations.SerializedName("song_list")
-    val list: List<PersonalFmSong>? = null
+    val list: List<PersonalFmSong>? = null,
+    @com.google.gson.annotations.SerializedName("mark_list")
+    val markList: String? = null
+)
+
+data class PersonalFmTransParam(
+    val union_cover: String? = null,
+    val sizable_cover: String? = null
 )
 
 data class PersonalFmSong(
     val songname: String? = null,
     val singerinfo: List<PlaylistTrackSingerInfo>? = null,
     val hash: String? = null,
+    @com.google.gson.annotations.SerializedName("hash_320")
+    val hash320: String? = null,
     val album_img: String? = null,
     val sizable_cover: String? = null,
     val union_cover: String? = null,
     val album_audio_id: Long = 0,
+    val mixsongid: Long = 0,
     val album_id: Long = 0,
-    val timelen: Int = 0
+    val timelen: Int = 0,
+    @com.google.gson.annotations.SerializedName("time_length")
+    val timeLength: Int = 0,
+    @com.google.gson.annotations.SerializedName("trans_param")
+    val transParam: PersonalFmTransParam? = null
 ) {
     val title: String get() {
         val sn = songname ?: "未知歌曲"
@@ -314,10 +331,28 @@ data class PersonalFmSong(
     val artist: String get() = singerinfo?.firstOrNull()?.name ?: "未知艺术家"
     val coverUrl: String
         get() {
-            val raw = sizable_cover ?: union_cover ?: album_img ?: ""
+            val raw = sizable_cover ?: union_cover ?: album_img
+                ?: transParam?.union_cover ?: transParam?.sizable_cover ?: ""
             if (raw.isBlank()) return ""
             return raw.replace("{size}", "240").replace("http://", "https://")
         }
+    fun toSongInfo(): SongInfo? {
+        val rawHash = hash?.takeIf { it.isNotBlank() } ?: hash320
+        val h = rawHash?.trim()?.uppercase()
+            ?.takeIf { it.length == 32 && it.all { c -> c in '0'..'9' || c in 'A'..'F' } }
+            ?: return null
+        val soundId = album_audio_id.takeIf { it > 0 } ?: mixsongid
+        val seconds = timelen.takeIf { it > 0 } ?: timeLength
+        return SongInfo(
+            title = title,
+            artist = artist,
+            filePath = "$h|$soundId",
+            albumArtUri = coverUrl.ifBlank { null },
+            duration = if (seconds > 1000) seconds.toLong() else seconds.toLong() * 1000L,
+            albumId = album_id,
+            mixsongid = soundId
+        )
+    }
 }
 
 // ==================== 歌曲推荐 ====================
@@ -1516,7 +1551,13 @@ interface KuGouService {
     @GET("personal/fm")
     suspend fun getPersonalFm(
         @Query("hash") hash: String? = null,
-        @Query("remain_songcnt") remainSongCnt: Int = 0
+        @Query("remain_songcnt") remainSongCnt: Int = 0,
+        @Query("song_pool_id") songPoolId: Int = 0,
+        @Query("action") action: String? = null,
+        @Query("mark_list") markList: String? = null,
+        @Query("hash_like_list") hashLikeList: String? = null,
+        @Query("playlist_ver") playlistVer: Int = 2,
+        @Query("platform") platform: String = "android"
     ): PersonalFmResponse
 
     // 历史推荐列表（获取可用的历史日期）
@@ -2124,34 +2165,51 @@ object KuGouApi {
         val playlist = resolveKugouLikePlaylist() ?: return emptyList()
         val gid = playlist.global_collection_id
         val result = mutableListOf<SongInfo>()
+        // 优先走 playlist/track/all/new：与 kugouLikeHashes 用同一来源的 hash。
+        // 旧实现优先走 gid（playlist/track/all），同一首歌两个接口可能返回不同 hash 变体，
+        // 导致喜欢列表里部分歌曲红心不亮（实测 57 首里有 8 首 hash 不一致）。
         try {
             var page = 1
             while (page <= 50) {
-                val list: List<SongInfo>
-                if (!gid.isNullOrBlank()) {
-                    val (s, _) = fetchSpecialPlaylistSongs(0L, gid, page, 100)
-                    list = s
-                } else {
-                    list = service.getPlaylistTracksNew(playlist.listid, page, 100).data?.info?.mapNotNull { t ->
-                        val h = t.hash ?: return@mapNotNull null
-                        SongInfo(
-                            title = t.title,
-                            artist = t.artist,
-                            filePath = "$h|${t.mixsongid}",
-                            albumArtUri = t.coverUrl,
-                            duration = t.durationMs,
-                            albumId = t.album_id,
-                            mixsongid = t.mixsongid
-                        )
-                    }.orEmpty()
-                }
+                val list = service.getPlaylistTracksNew(playlist.listid, page, 100).data?.info?.mapNotNull { t ->
+                    val h = t.hash ?: return@mapNotNull null
+                    SongInfo(
+                        title = t.title,
+                        artist = t.artist,
+                        filePath = "$h|${t.mixsongid}",
+                        albumArtUri = t.coverUrl,
+                        duration = t.durationMs,
+                        albumId = t.album_id,
+                        mixsongid = t.mixsongid
+                    )
+                }.orEmpty()
                 if (list.isEmpty()) break
                 result.addAll(list)
                 if (list.size < 100) break
                 page++
             }
         } catch (e: Exception) {
-            android.util.Log.w("LxMusic_KugouLike", "拉取官方喜欢歌曲失败: ${e.message}")
+            android.util.Log.w("LxMusic_KugouLike", "拉取官方喜欢歌曲(new)失败: ${e.message}")
+        }
+        if (result.isNotEmpty()) {
+            // new 接口按 sort 降序返回（旧→新），界面习惯新喜欢的在前，反转成倒序
+            result.reverse()
+            return result
+        }
+        // 兜底：gid 接口（仅在 new 接口无结果时使用）
+        if (!gid.isNullOrBlank()) {
+            try {
+                var page = 1
+                while (page <= 50) {
+                    val (s, _) = fetchSpecialPlaylistSongs(0L, gid, page, 100)
+                    if (s.isEmpty()) break
+                    result.addAll(s)
+                    if (s.size < 100) break
+                    page++
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("LxMusic_KugouLike", "拉取官方喜欢歌曲(gid)失败: ${e.message}")
+            }
         }
         return result
     }
@@ -2159,9 +2217,9 @@ object KuGouApi {
     private val kugouListVerCache = HashMap<Long, Long>()
 
     /** 获取酷狗歌单当前的 list_ver（增删歌曲需要同步版本号，版本不符酷狗会拒绝），内存缓存 */
-    suspend fun fetchKugouListVer(listid: Long): Long {
+    suspend fun fetchKugouListVer(listid: Long, force: Boolean = false): Long {
         if (listid <= 0) return 0L
-        kugouListVerCache[listid]?.let { return it }
+        if (!force) kugouListVerCache[listid]?.let { return it }
         return try {
             val ver = service.getPlaylistTracksNew(listid, 1, 1).data?.list_ver ?: 0L
             if (ver > 0) kugouListVerCache[listid] = ver
@@ -2188,7 +2246,10 @@ object KuGouApi {
                 "LxMusic_KugouLike",
                 "加歌到歌单 $listid: ok=$ok, status=${resp.status}, errcode=${resp.errcode}, errmsg=${resp.errmsg}, 耗时=${elapsed}ms"
             )
-            if (ok) recordLocallyAdded(listid, hash, song)
+            if (ok) {
+                recordLocallyAdded(listid, hash, song)
+                kugouListVerCache.remove(listid)
+            }
             ok
         } catch (e: Exception) {
             android.util.Log.w("LxMusic_KugouLike", "加歌到歌单 $listid 异常: ${e.message}")
@@ -2196,12 +2257,11 @@ object KuGouApi {
         }
     }
 
-    /** 从指定酷狗歌单移除歌曲（按 hash） */
+    /** 从指定酷狗歌单移除歌曲（按 hash）；删除前强制刷新 list_ver，避免连续删除因版本过期失败 */
     suspend fun removeFromKugouPlaylist(listid: Long, song: SongInfo, listVer: Long = 0): Boolean {
         val hash = song.filePath.substringBefore("|")
         if (hash.isBlank() || listid <= 0) return false
-        var ver = listVer
-        if (ver <= 0) ver = fetchKugouListVer(listid)
+        val ver = fetchKugouListVer(listid, force = true).takeIf { it > 0 } ?: listVer
         return try {
             val t0 = System.currentTimeMillis()
             val resp = service.removeFromPlaylist(listid, hash, ver)
@@ -2211,6 +2271,7 @@ object KuGouApi {
                 "LxMusic_KugouLike",
                 "从歌单 $listid 删歌(hash): ok=$ok, status=${resp.status}, errcode=${resp.errcode}, errmsg=${resp.errmsg}, 耗时=${elapsed}ms"
             )
+            if (ok) kugouListVerCache.remove(listid)
             ok
         } catch (e: Exception) {
             android.util.Log.w("LxMusic_KugouLike", "从歌单 $listid 删歌(hash)异常: ${e.message}")
@@ -2218,11 +2279,10 @@ object KuGouApi {
         }
     }
 
-    /** 从指定酷狗歌单移除歌曲（按 fileid，更稳） */
+    /** 从指定酷狗歌单移除歌曲（按 fileid，更稳）；删除前强制刷新 list_ver */
     suspend fun removeFromKugouPlaylistByFileid(listid: Long, fileid: Long, listVer: Long = 0): Boolean {
         if (fileid <= 0 || listid <= 0) return false
-        var ver = listVer
-        if (ver <= 0) ver = fetchKugouListVer(listid)
+        val ver = fetchKugouListVer(listid, force = true).takeIf { it > 0 } ?: listVer
         return try {
             val t0 = System.currentTimeMillis()
             val resp = service.removeFromPlaylist(listid, fileid.toString(), ver)
@@ -2232,6 +2292,7 @@ object KuGouApi {
                 "LxMusic_KugouLike",
                 "从歌单 $listid 删歌(fileid=$fileid): ok=$ok, status=${resp.status}, errcode=${resp.errcode}, errmsg=${resp.errmsg}, 耗时=${elapsed}ms"
             )
+            if (ok) kugouListVerCache.remove(listid)
             ok
         } catch (e: Exception) {
             android.util.Log.w("LxMusic_KugouLike", "从歌单 $listid 删歌(fileid=$fileid)异常: ${e.message}")
@@ -2296,11 +2357,20 @@ object KuGouApi {
         locallyAddedPlaylists.clear()
         collectedPlaylistListids.clear()
         _likedCount = null
+        com.example.lxmusic.data.kugou.KuGouLibrary.reset()
     }
 
     // ---- 云端歌单「真实歌曲数」/「本地乐观新增」缓存（酷狗读端同步慢，用于即时显示） ----
 
     private val playlistRealCounts = HashMap<Long, Int>()
+
+    /** 歌单增删成功后的版本号：详情页监听它即时重载（官方读端有延迟，本地乐观数据兜底） */
+    private val _playlistOpsVersion = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val playlistOpsVersion: kotlinx.coroutines.flow.StateFlow<Long> = _playlistOpsVersion
+
+    private fun bumpPlaylistOpsVersion() {
+        _playlistOpsVersion.value = _playlistOpsVersion.value + 1L
+    }
 
     fun recordPlaylistRealCount(listid: Long, count: Int) {
         if (listid <= 0 || count < 0) return
@@ -2331,7 +2401,10 @@ object KuGouApi {
         val norm = normalizedHash(hash)
         if (listid <= 0 || norm.isBlank()) return
         locallyAddedSongs.getOrPut(listid) { HashMap() }[norm] = song
-        recordPlaylistRealCount(listid, (playlistRealCounts[listid] ?: 0) + 1)
+        // 只有已经用官方数量初始化过计数才 +1；否则等官方数量到来后由 recordPlaylistRealCount 覆盖
+        val cur = playlistRealCounts[listid]
+        if (cur != null) playlistRealCounts[listid] = cur + 1
+        bumpPlaylistOpsVersion()
     }
 
     /** 记录一次成功删除（计数-1、移除本地乐观显示、标记已删除以便从列表过滤） */
@@ -2342,6 +2415,7 @@ object KuGouApi {
         locallyAddedSongs[listid]?.remove(norm)
         val cur = playlistRealCounts[listid]
         if (cur != null && cur > 0) playlistRealCounts[listid] = cur - 1
+        bumpPlaylistOpsVersion()
     }
 
     // 已删除的歌曲 hash（从列表显示中过滤，配合酷狗读端同步慢时的即时删除）

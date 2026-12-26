@@ -1,4 +1,7 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxButton
+import com.example.lxmusic.ui.design.LxPressSurface
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -289,7 +292,7 @@ fun PlaylistTabContent(
                         )
                     }
                 }
-                IconButton(
+                LxIconButton(
                     onClick = { showAllCategories = true },
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
@@ -316,7 +319,7 @@ fun PlaylistTabContent(
                 ) {
                     Text("加载失败，请检查网络", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(LxSpacing.m))
-                    androidx.compose.material3.Button(onClick = { load(1, append = false) }) {
+                    LxButton(onClick = { load(1, append = false) }) {
                         Text("重试")
                     }
                 }
@@ -355,7 +358,7 @@ fun PlaylistTabContent(
         ModalBottomSheet(
             onDismissRequest = { showAllCategories = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -464,7 +467,7 @@ private fun CategoryChip(
     fill: Boolean = false,
     onClick: () -> Unit
 ) {
-    Surface(
+    LxPressSurface(
         onClick = onClick,
         shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp),
         color = if (selected) MaterialTheme.colorScheme.primary
@@ -496,7 +499,7 @@ private fun PlaylistCard(
             .clickable { onClick() },
         shape = LxRadius.md,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas
         )
     ) {
         Column {

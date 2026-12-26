@@ -34,7 +34,7 @@ object LyricRepository {
         if (song.filePath.startsWith("lxsrc://")) {
             return "lx_" + song.filePath.removePrefix("lxsrc://")
         }
-        if (song.filePath.startsWith("tx://") || song.filePath.startsWith("kw://")) {
+        if (song.filePath.startsWith("tx://") || song.filePath.startsWith("kw://") || song.filePath.startsWith("mg://")) {
             return CACHE_VERSION + "third_" + song.filePath
         }
         val isNetease = NeteaseApi.isNeteasePath(song.filePath)
@@ -226,10 +226,11 @@ object LyricRepository {
             }
             return@withContext null
         }
-        // QQ/酷我：内置链路的歌词接口已不可达（服务器内网化），只有插件能提供
+        // QQ/酷我/咪咕：内置链路的歌词接口已不可达（服务器内网化），只有插件能提供
         val thirdParty = when {
             song.filePath.startsWith("tx://") -> "tx"
             song.filePath.startsWith("kw://") -> "kw"
+            song.filePath.startsWith("mg://") -> "mg"
             else -> null
         }
         if (thirdParty != null) {
@@ -249,14 +250,23 @@ object LyricRepository {
                     direct?.first?.takeIf { it.isNotBlank() }?.let { return@withContext it }
                 }
             }
-            // QQ 直连失败 / 酷我：走插件
+            // QQ 直连失败 / 酷我 / 咪咕：走插件
             val ctx = com.example.lxmusic.data.plugin.PluginContext.get()
             if (ctx != null) {
                 val rawId = song.filePath.substringAfter("://").substringBefore('?')
                 val albumMid = runCatching {
                     android.net.Uri.parse(song.filePath).getQueryParameter("albummid")
                 }.getOrNull()
-                val musicInfo = org.json.JSONObject().apply {
+                val metaKey = when (thirdParty) {
+                    "tx" -> "txmeta|$rawId"
+                    "kw" -> "kwmeta|$rawId"
+                    "mg" -> "mgmeta|$rawId"
+                    else -> null
+                }
+                val stored = metaKey?.let {
+                    com.example.lxmusic.data.plugin.PluginSongStore.get(ctx, it)?.toString()
+                }
+                val musicInfo = stored ?: org.json.JSONObject().apply {
                     put("id", rawId)
                     put("songmid", rawId)
                     if (thirdParty == "kw") put("hash", rawId)
@@ -275,44 +285,24 @@ object LyricRepository {
             }
             return@withContext null
         }
-        // 插件（落雪源）：先问插件，但**只有插件返回的是逐字歌词时**才立即采用。
-        // 插件只给整行 LRC 时绝不能截断内置链路——否则网易云官方 yrc / 酷狗 KRC
-        // 永远不会被请求，表现出来就是「大量网易云歌没有逐字、只剩整行 LRC」。
+        // 插件（落雪源）：默认服务器/内置歌词优先，插件只做兜底；
+        // 开启「优先用插件」时才先问插件（且只有逐字歌词才立即采用，整行 LRC 不能截断内置链路）。
         var pluginFallback: String? = null
         val pluginCtx = com.example.lxmusic.data.plugin.PluginContext.get()
-        if (pluginCtx != null) {
-            val platform = when {
-                NeteaseApi.isNeteasePath(song.filePath) -> "wy"
-                !song.filePath.startsWith("/") -> "kg"
-                else -> null
-            }
-            if (platform != null) {
-                val musicInfo = org.json.JSONObject().apply {
-                    if (platform == "wy") {
-                        val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: 0L
-                        put("id", id)
-                        put("songmid", id.toString())
-                    } else {
-                        val hash = song.filePath.substringBefore('|')
-                        put("hash", hash)
-                        put("songmid", hash)
-                        put("albumAudioId", song.filePath.substringAfter('|', "0"))
-                    }
-                    put("name", song.title)
-                    put("singer", song.artist)
-                    put("interval", (song.duration / 1000).toInt())
-                }.toString()
-                val fromPlugin = runCatching {
-                    com.example.lxmusic.data.plugin.PluginSourceProvider.resolveLyric(
-                        pluginCtx, platform, musicInfo
-                    )
-                }.getOrNull()
-                fromPlugin?.second?.takeIf { it.isNotBlank() }?.let { putTranslationMemory(song, it) }
-                val pluginLyric = fromPlugin?.first?.takeIf { it.isNotBlank() }
-                if (pluginLyric != null) {
-                    if (isVerbatimLyric(pluginLyric)) return@withContext pluginLyric
-                    pluginFallback = pluginLyric
-                }
+        val resolveFirst = pluginCtx != null &&
+                com.example.lxmusic.data.plugin.PluginSourceProvider.isResolveFirst(pluginCtx)
+        val pluginPlatform = when {
+            NeteaseApi.isNeteasePath(song.filePath) -> "wy"
+            !song.filePath.startsWith("/") -> "kg"
+            else -> null
+        }
+        var pluginTried = false
+        if (resolveFirst && pluginCtx != null && pluginPlatform != null) {
+            pluginTried = true
+            val pluginLyric = fetchLyricViaPlugin(song, pluginPlatform)
+            if (pluginLyric != null) {
+                if (isVerbatimLyric(pluginLyric)) return@withContext pluginLyric
+                pluginFallback = pluginLyric
             }
         }
         try {
@@ -382,7 +372,40 @@ object LyricRepository {
         } catch (e: Exception) {
             Log.w(TAG, "fetchNativeLyric failed: ${e.message}")
         }
-        pluginFallback
+        if (pluginFallback != null) return@withContext pluginFallback
+        // 内置链路没有拿到歌词时，再用插件兜底
+        if (!resolveFirst && !pluginTried && pluginCtx != null && pluginPlatform != null) {
+            val fallback = runCatching { fetchLyricViaPlugin(song, pluginPlatform) }.getOrNull()
+            if (!fallback.isNullOrBlank()) return@withContext fallback
+        }
+        null
+    }
+
+    /** 通过落雪音源插件获取歌词（wy / kg 的 musicInfo 按平台约定补字段） */
+    private suspend fun fetchLyricViaPlugin(song: SongInfo, platform: String): String? {
+        val pluginCtx = com.example.lxmusic.data.plugin.PluginContext.get() ?: return null
+        val musicInfo = org.json.JSONObject().apply {
+            if (platform == "wy") {
+                val id = NeteaseApi.neteaseSongIdOf(song.filePath) ?: 0L
+                put("id", id)
+                put("songmid", id.toString())
+            } else {
+                val hash = song.filePath.substringBefore('|')
+                put("hash", hash)
+                put("songmid", hash)
+                put("albumAudioId", song.filePath.substringAfter('|', "0"))
+            }
+            put("name", song.title)
+            put("singer", song.artist)
+            put("interval", (song.duration / 1000).toInt())
+        }.toString()
+        val fromPlugin = runCatching {
+            com.example.lxmusic.data.plugin.PluginSourceProvider.resolveLyric(
+                pluginCtx, platform, musicInfo
+            )
+        }.getOrNull()
+        fromPlugin?.second?.takeIf { it.isNotBlank() }?.let { putTranslationMemory(song, it) }
+        return fromPlugin?.first?.takeIf { it.isNotBlank() }
     }
 
     /**

@@ -49,6 +49,13 @@ data class PlatformSong(
             albumArtUri = coverUrl,
             duration = durationMs
         )
+        "mg" -> SongInfo(
+            title = title,
+            artist = artist.ifBlank { "未知艺术家" },
+            filePath = "mg://$id",
+            albumArtUri = coverUrl,
+            duration = durationMs
+        )
         else -> SongInfo(
             title = title,
             artist = artist.ifBlank { "未知艺术家" },
@@ -101,6 +108,14 @@ data class PlatformSong(
                 put("id", id)
                 put("songmid", id)
                 put("hash", id)
+                put("name", title)
+                put("singer", artist)
+                put("albumName", album)
+                put("interval", intervalSec.toString(), false)
+            }
+            "mg" -> {
+                put("id", id)
+                put("songmid", id)
                 put("name", title)
                 put("singer", artist)
                 put("albumName", album)

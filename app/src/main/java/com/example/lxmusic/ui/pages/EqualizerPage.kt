@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxTextButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -94,7 +96,7 @@ fun EqualizerPage(
         title = "均衡器",
         onBack = onBack,
         actions = {
-            IconButton(onClick = { EqualizerController.resetAll() }) {
+            LxIconButton(onClick = { EqualizerController.resetAll() }) {
                 Icon(
                     imageVector = LxIcons.RestartAlt,
                     contentDescription = "全部重置",
@@ -152,7 +154,7 @@ fun EqualizerPage(
                     title = "预设与频段",
                     icon = LxIcons.GraphicEq,
                     trailing = {
-                        TextButton(
+                        LxTextButton(
                             onClick = { showPresetSheet = true },
                             enabled = state.supported
                         ) {
@@ -522,7 +524,7 @@ private fun PresetSelectorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = com.example.lxmusic.ui.design.LxTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

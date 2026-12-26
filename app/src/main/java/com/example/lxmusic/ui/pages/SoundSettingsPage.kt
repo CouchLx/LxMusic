@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -148,7 +149,7 @@ fun SoundSettingsPage(
                     title = "音量",
                     icon = LxIcons.VolumeUp,
                     trailing = {
-                        IconButton(onClick = {
+                        LxIconButton(onClick = {
                             playerViewModel.setVolume(1f)
                             onBalanceChange(0f)
                         }) {
@@ -239,7 +240,7 @@ fun SoundSettingsPage(
                             onClick = { playerViewModel.setFixedPitch(!sound.fixedPitch) }
                         )
                         Spacer(modifier = Modifier.width(LxSpacing.xs))
-                        IconButton(onClick = { playerViewModel.resetSpeedAndPitch() }) {
+                        LxIconButton(onClick = { playerViewModel.resetSpeedAndPitch() }) {
                             Icon(
                                 imageVector = LxIcons.RestartAlt,
                                 contentDescription = "重置速度与音调",

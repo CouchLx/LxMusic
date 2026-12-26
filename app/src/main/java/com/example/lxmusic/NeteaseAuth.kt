@@ -85,6 +85,7 @@ object NeteaseAuth {
     fun clear(context: Context) {
         prefs(context).edit().clear().apply()
         NeteaseApi.authCookie = ""
+        com.example.lxmusic.data.netease.NeteaseLibrary.reset()
     }
 
     /**

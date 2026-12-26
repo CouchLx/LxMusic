@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +79,8 @@ fun PlayerBackdrop(
     playerCoverBlurDarken: Float,
     playerBgOpacity: Float,
     playerBlur: Boolean,
+    /** 应用壁纸模糊度（0..1 → 0..24dp），与播放器背景开关叠加 */
+    wallpaperBlur: Float = 0f,
     // 延迟读取提供器（{ animatable.value }）：绘制阶段才取角度，旋转不触发重组
     rotationAngle: () -> Float,
     playing: Boolean,
@@ -230,14 +233,24 @@ fun PlayerBackdrop(
         if (!playerMeshBg && !playerHyperBg && !playerCoverBlurBg && !playerFluidAmbientBg && !dynamicBackground &&
             backgroundEnhance
         ) {
-            // 使用应用设置中的背景图片
+            // 使用应用设置中的背景图片（支持全局壁纸模糊度）
+            val effectiveBlurDp = if (playerBlur) 40f else wallpaperBlur.coerceIn(0f, 1f) * 24f
             Image(
                 painter = bgPainter,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(playerBgOpacity * wallpaperBgAlpha)
-                    .then(if (playerBlur) Modifier.blur(40.dp) else Modifier),
+                    .then(
+                        if (effectiveBlurDp > 0.1f) {
+                            Modifier
+                                .graphicsLayer {
+                                    scaleX = 1.06f
+                                    scaleY = 1.06f
+                                }
+                                .blur(effectiveBlurDp.dp)
+                        } else Modifier
+                    )
+                    .alpha(playerBgOpacity * wallpaperBgAlpha),
                 contentScale = ContentScale.Crop
             )
             // 遮罩层保证内容可读

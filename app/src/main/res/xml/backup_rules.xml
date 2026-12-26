@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+   自动备份规则：把体积较大的壁纸媒体排除在云备份之外（图片 / 动图 / 视频都在应用私有目录）。
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="wallpapers" />
+    <exclude domain="file" path="wallpaper_applied" />
+    <exclude domain="file" path="bg_image.jpg" />
+    <exclude domain="file" path="bg_media.mp4" />
+    <exclude domain="file" path="bg_media.webm" />
+    <exclude domain="file" path="bg_media.mkv" />
+    <exclude domain="file" path="bg_media.m4v" />
+    <exclude domain="file" path="bg_media.gif" />
+    <exclude domain="file" path="bg_media.jpg" />
+    <exclude domain="file" path="bg_media.jpeg" />
+    <exclude domain="file" path="bg_media.png" />
+    <exclude domain="file" path="bg_media.webp" />
 </full-backup-content>

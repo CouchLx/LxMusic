@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxButton
 
 /*
  * 睡眠定时弹窗内容（挂在播放器菜单 PlayerMenuSheet 的 "sleep" 子页）：
@@ -43,6 +44,7 @@ import com.example.lxmusic.SleepTimerUiState
 import kotlin.math.roundToInt
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.design.LxTheme
 
 /** 睡眠定时剩余时间格式化：≥1h → H:MM:SS（01:59:55），否则 M:SS（59:55）；延长态前缀 "+" */
 internal fun formatSleepRemain(ms: Long, plus: Boolean = false): String {
@@ -72,8 +74,9 @@ fun SleepTimerContent(
         mutableIntStateOf(prefs.getInt("sleep_timer_minutes", 30).coerceIn(5, 120))
     }
     var extend by remember { mutableStateOf(prefs.getBoolean("sleep_timer_extend", true)) }
-    val cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = LxTheme.colors
+    val cardColor = colors.surface
+    val hintColor = colors.textSecondary
 
     Column(
         modifier = Modifier
@@ -125,7 +128,7 @@ fun SleepTimerContent(
             }
             Spacer(modifier = Modifier.height(LxSpacing.m))
 
-            Button(
+            LxButton(
                 onClick = {
                     prefs.edit()
                         .putInt("sleep_timer_minutes", minutes)
@@ -135,8 +138,8 @@ fun SleepTimerContent(
                 },
                 shape = LxRadius.xxl,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -214,14 +217,14 @@ fun SleepTimerContent(
             }
             Spacer(modifier = Modifier.height(LxSpacing.m))
 
-            Button(
+            LxButton(
                 onClick = {
                     onStop()
                 },
                 shape = LxRadius.xxl,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

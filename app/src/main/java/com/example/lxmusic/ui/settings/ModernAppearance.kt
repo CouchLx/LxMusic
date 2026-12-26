@@ -1,5 +1,11 @@
 package com.example.lxmusic.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,31 +28,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SettingsBrightness
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import com.example.lxmusic.ui.design.LxSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.data.SettingsRepository
 import com.example.lxmusic.ui.design.LxTheme
@@ -57,21 +60,19 @@ import com.example.lxmusic.ui.effect.LiquidGlassTokens
 import com.example.lxmusic.ui.icons.LxIcons
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import kotlin.math.abs
 
 /**
- * 「外观」页 —— 简化后的单一入口。
+ * 「外观」页 —— 重新整理后的单一入口。
  *
- * 改造前这里同时存在：11 个 OKLCH 预设 + 16 个种子色预设 + 9 种 MaterialKolor 算法 +
- * 色相/亮度/强度三根滑杆 + 跟随封面 + 颜色动画 + 5 个内置主题包 + 工坊 + JSON 编辑 + 导入，
- * 用户根本不知道哪个在生效。
- *
- * 现在主界面只有四块：
- *   1. 主题风格（原生 / 现代化）
- *   2. 明暗
- *   3. 主题色（8 个克制的主色 + 跟随封面 + 自定义）
- *   4. 高级（折叠：颜色动画、原生取色算法、主题包 / 工坊 / 导入）
- *
- * 配色引擎在现代化皮肤下走「三原色」：固定中性白灰背景 + 唯一强调色 + 中性图标文字。
+ * 顺序按「用户最常改 → 最不常改」：
+ *   1. 明暗（紧凑三选一，不再占三张预览图）
+ *   2. 主题色（8 个克制主色 + 跟随封面 + 自定义）
+ *   3. 背景壁纸（由外层通过 [wallpaperSection] 插槽传入）
+ *   4. 桌面图标（4 套预设按系统遮罩预览 + 图片快捷方式）
+ *   5. 界面风格（原生 / 现代化，紧凑两选一）
+ *   6. 材质与底栏（折叠：卡片/底栏材质、底栏与播放页、颜色动画）
+ *   7. 主题包与工坊
  */
 @Composable
 internal fun ModernAppearanceSections(
@@ -89,8 +90,9 @@ internal fun ModernAppearanceSections(
     onPaletteStyleClick: () -> Unit = {},
     skin: String = "modern",
     onSkinChange: (String) -> Unit = {},
+    wallpaperSection: @Composable () -> Unit = {},
 ) {
-    LxTheme(colorScheme = MaterialTheme.colorScheme) {
+    LxTheme(colorScheme = androidx.compose.material3.MaterialTheme.colorScheme) {
         ModernAppearanceBody(
             darkMode = darkMode,
             onDarkModeChange = onDarkModeChange,
@@ -106,6 +108,7 @@ internal fun ModernAppearanceSections(
             onPaletteStyleClick = onPaletteStyleClick,
             skin = skin,
             onSkinChange = onSkinChange,
+            wallpaperSection = wallpaperSection,
         )
     }
 }
@@ -126,6 +129,7 @@ private fun ModernAppearanceBody(
     onPaletteStyleClick: () -> Unit = {},
     skin: String = "modern",
     onSkinChange: (String) -> Unit = {},
+    wallpaperSection: @Composable () -> Unit = {},
 ) {
     val colors = LxTheme.colors
     val isModern = skin == "modern"
@@ -141,129 +145,62 @@ private fun ModernAppearanceBody(
     val packChromeKey = (activePack?.chromeMaterial ?: activePack?.material)?.key ?: PackMaterial.Glass.key
     val effectiveCardKey = if (cardOverride.isNotBlank()) cardOverride else packCardKey
     val effectiveChromeKey = if (chromeOverride.isNotBlank()) chromeOverride else packChromeKey
+    val isBuiltInPack = remember(activePack) {
+        activePack != null && com.example.lxmusic.ui.design.LxThemePacks.all().any { it.id == activePack.id }
+    }
     var studioRequest by remember { mutableStateOf(0) }
+    var showShortcutSheet by remember { mutableStateOf(false) }
+    var showLayoutSheet by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // ---------------- 1. 主题风格 ----------------
-        ModernSectionLabel("主题风格")
-        ModernCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SkinOption(
-                    modern = false,
-                    title = "原生主题",
-                    subtitle = "M3 主题色 · 实心图标 · 贴底底栏",
-                    selected = !isModern,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSkinChange("dynamic") },
-                )
-                SkinOption(
-                    modern = true,
-                    title = "现代化主题",
-                    subtitle = "纯白卡片 · 线性图标 · 胶囊",
-                    selected = isModern,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSkinChange("modern") },
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = if (isModern) {
-                    "白灰中性背景 + 单一强调色 + 线性图标 + 大圆角；材质、组件与封面标签可在主题工坊自由搭配。"
-                } else {
-                    "Material3 主题色 + 实心图标 + 贴底底栏；同样支持材质、组件与封面标签搭配。"
-                },
-                style = LxTheme.type.meta,
-                color = colors.textTertiary,
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // ---------------- 2. 明暗 ----------------
+        // ---------------- 1. 明暗 ----------------
         ModernSectionLabel("明暗")
         ModernCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                DarkModeOption("light", "浅色", darkMode, onDarkModeChange, Modifier.weight(1f))
-                DarkModeOption("dark", "深色", darkMode, onDarkModeChange, Modifier.weight(1f))
-                DarkModeOption("auto", "跟随系统", darkMode, onDarkModeChange, Modifier.weight(1f))
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // ---------------- 3. 外观搭配（详细材质/组件都收进工坊） ----------------
-        ModernSectionLabel("外观搭配")
-        ModernCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(LxRadius.md)
-                    .clickable { studioRequest++ }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "卡片：${PackMaterial.fromKey(effectiveCardKey).label} · 底栏/播放条：${PackMaterial.fromKey(effectiveChromeKey).label}",
-                        style = LxTheme.type.body,
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = if (cardOverride.isBlank() && chromeOverride.isBlank()) {
-                            "跟随主题包" + (activePackName?.let { "「$it」" } ?: "") + " · 材质 / 组件 / 封面标签都在主题工坊里调"
-                        } else {
-                            "已手动搭配 · 点击进入工坊调整或恢复跟随"
-                        },
-                        style = LxTheme.type.meta,
-                        color = colors.textTertiary,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = LxIcons.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = colors.iconMuted,
-                    modifier = Modifier.size(20.dp),
+            SegmentedOptions(
+                options = listOf(
+                    Triple("light", "浅色", { LxIcons.LightMode }),
+                    Triple("dark", "深色", { LxIcons.DarkMode }),
+                    Triple("auto", "跟随系统", { Icons.Filled.SettingsBrightness }),
+                ),
+                selected = darkMode,
+                onSelect = onDarkModeChange,
+            )
+            if (darkMode == "auto") {
+                Spacer(Modifier.height(8.dp))
+                val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+                Text(
+                    text = "当前跟随系统 · 系统为${if (systemDark) "深色" else "浅色"}",
+                    style = LxTheme.type.meta,
+                    color = colors.textTertiary,
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            SectionDivider()
-            SwitchRow(
-                title = "颜色过渡动画",
-                subtitle = "切换主题 / 主色时平滑过渡",
-                checked = animateColors,
-                onCheckedChange = onAnimateColorsChange,
-                dotColor = colors.textTertiary.copy(alpha = 0.5f),
-            )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
-        // ---------------- 4. 主题色（唯一配色入口） ----------------
-        ModernSectionLabel("主题色")
+        // ---------------- 2. 主题颜色 ----------------
+        ModernSectionLabel("主题颜色")
         ModernCard {
             if (activePackName != null) {
+                val packHint = if (isBuiltInPack) {
+                    "当前主题包「$activePackName」· 修改颜色会另存为你的副本"
+                } else {
+                    "当前主题包「$activePackName」· 修改颜色会同步保存到该主题包"
+                }
                 Text(
-                    text = "当前主色来自主题包「${activePackName}」",
+                    text = packHint + if (followCover) " · 主色跟随封面" else "",
                     style = LxTheme.type.meta,
                     color = colors.textTertiary,
                 )
                 Spacer(Modifier.height(10.dp))
             }
             AccentPresetRow(seedHex = seedHex, onSeedChange = onSeedChange)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             SectionDivider()
 
             SwitchRow(
                 title = "跟随封面取色",
-                subtitle = "用当前歌曲封面的主色替换主题色",
+                subtitle = "用当前歌曲封面作为主色",
                 checked = followCover,
                 onCheckedChange = onFollowCoverChange,
                 dotColor = colors.accent,
@@ -274,25 +211,167 @@ private fun ModernAppearanceBody(
                 value = "#" + seedHex.trimStart('#').uppercase(),
                 onClick = onCustomClick,
             )
-            if (!isModern && paletteStyleLabel.isNotBlank()) {
-                ModernValueRow(
-                    title = "原生取色算法",
-                    value = paletteStyleLabel,
-                    onClick = onPaletteStyleClick,
+
+            SwitchRow(
+                title = "颜色过渡动画",
+                subtitle = "切换配色时平滑渐变",
+                checked = animateColors,
+                onCheckedChange = onAnimateColorsChange,
+                dotColor = colors.textTertiary.copy(alpha = 0.5f),
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ---------------- 3. 背景与壁纸（外层插槽） ----------------
+        ModernSectionLabel("背景与壁纸")
+        wallpaperSection()
+
+        Spacer(Modifier.height(20.dp))
+
+        // ---------------- 4. 桌面图标 ----------------
+        ModernSectionLabel("桌面图标")
+        ModernCard {
+            AppIconPicker(contentPadding = 2.dp)
+            Spacer(Modifier.height(8.dp))
+            SectionDivider()
+            IconShortcutRow(onClick = { showShortcutSheet = true })
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ---------------- 5. 页面布局（低频设备级设置收进底部面板） ----------------
+        ModernSectionLabel("页面布局")
+        ModernCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(LxRadius.md)
+                    .clickable { showLayoutSheet = true }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "底栏与页面",
+                        style = LxTheme.type.body,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "底栏形态、透明度、我的页样式",
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                    )
+                }
+                Text(
+                    text = (if (repo.floatingBottomBar) "悬浮胶囊" else "贴底导航") +
+                        " · " + (if (repo.minePageStyle == "compact") "我的页横向" else "我的页居中"),
+                    style = LxTheme.type.meta,
+                    color = colors.textTertiary,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = LxIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.iconMuted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
-        // ---------------- 5. 主题包（列表 / 快速切换 / 进入工坊） ----------------
-        ModernSectionLabel("主题包")
+        // ---------------- 6. 主题包与工坊 ----------------
+        ModernSectionLabel("主题包与工坊")
         ModernCard {
+            // ① 界面风格
+            Text(
+                text = "界面风格",
+                style = LxTheme.type.body,
+                color = colors.textPrimary,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(8.dp))
+            SegmentedOptions(
+                options = listOf(
+                    Triple("dynamic", "原生", { LxIcons.Palette }),
+                    Triple("modern", "现代化", { LxIcons.Window }),
+                ),
+                selected = if (isModern) "modern" else "dynamic",
+                onSelect = onSkinChange,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "原生：M3 主题色块 + 贴底底栏；现代化：白卡 + 悬浮胶囊",
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+            )
+            Text(
+                text = "切换会同步套用该风格的底栏形态与毛玻璃默认值",
+                style = LxTheme.type.meta,
+                color = colors.textTertiary,
+            )
+
+            Spacer(Modifier.height(10.dp))
+            SectionDivider()
+
+            // ② 材质搭配（进入工坊材质组）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(LxRadius.md)
+                    .clickable { studioRequest++ }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "材质搭配",
+                        style = LxTheme.type.body,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = if (activePackName != null) {
+                            "跟随主题包「$activePackName」· 修改会另存为你的主题包"
+                        } else {
+                            "未使用主题包 · 修改会创建主题包"
+                        },
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                    )
+                    Text(
+                        text = "卡片 ${PackMaterial.fromKey(effectiveCardKey).label} · 底栏 ${PackMaterial.fromKey(effectiveChromeKey).label}",
+                        style = LxTheme.type.meta,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = LxIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.iconMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            SectionDivider()
+
+            // ③ 主题包列表 + 打开工坊 / 导入
             ThemePackSection(
                 openStudioRequest = studioRequest,
                 openStudioGroupIndex = 1,
             )
         }
+    }
+
+    if (showShortcutSheet) {
+        IconShortcutSheet(onDismiss = { showShortcutSheet = false })
+    }
+    if (showLayoutSheet) {
+        AppearanceLayoutSheet(onDismiss = { showLayoutSheet = false })
     }
 }
 
@@ -346,7 +425,7 @@ private fun SwitchRow(
                 )
             }
         }
-        LxSwitch(
+        com.example.lxmusic.ui.design.LxSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
         )
@@ -399,156 +478,64 @@ private fun ModernValueRow(
     }
 }
 
+/**
+ * 紧凑的分段选择（图标 + 文字，一排等宽）：
+ * 取代原先占一大块的三张预览图，一屏内能看到更多设置区块。
+ */
+@Composable
+private fun SegmentedOptions(
+    options: List<Triple<String, String, @Composable () -> ImageVector>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    val colors = LxTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (id, label, icon) ->
+            val isSelected = selected == id
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(
+                        if (isSelected) colors.accent.copy(alpha = 0.14f)
+                        else colors.surfaceMuted
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) colors.accent else colors.hairline.copy(alpha = 0.6f),
+                        shape = shape,
+                    )
+                    .clickable { onSelect(id) }
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icon(),
+                    contentDescription = null,
+                    tint = if (isSelected) colors.accent else colors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = LxTheme.type.label,
+                    color = if (isSelected) colors.accent else colors.textSecondary,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 外壳
 // ---------------------------------------------------------------------------
-
-@Composable
-private fun MaterialChoiceBlock(
-    title: String,
-    subtitle: String,
-    effectiveKey: String,
-    overrideKey: String,
-    packName: String?,
-    onPick: (String?) -> Unit,
-) {
-    val colors = LxTheme.colors
-    val isFollowing = overrideKey.isBlank()
-    val effectiveLabel = PackMaterial.fromKey(effectiveKey).label
-    Column {
-        Text(
-            text = title,
-            style = LxTheme.type.body,
-            color = colors.textPrimary,
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            text = subtitle,
-            style = LxTheme.type.meta,
-            color = colors.textTertiary,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            listOf(PackMaterial.Glass, PackMaterial.Paper, PackMaterial.Flat).forEach { mat ->
-                val selected = overrideKey == mat.key || (isFollowing && effectiveKey == mat.key)
-                MaterialOption(
-                    material = mat,
-                    selected = selected,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onPick(mat.key) },
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(LxRadius.sm)
-                .clickable { onPick(null) }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (isFollowing) {
-                    "已跟随主题包" + (packName?.let { "「$it」" } ?: "") + " · $effectiveLabel"
-                } else {
-                    "跟随主题包（恢复与工坊同步）"
-                },
-                style = LxTheme.type.meta,
-                color = if (isFollowing) colors.accent else colors.textTertiary,
-                modifier = Modifier.weight(1f),
-            )
-            if (!isFollowing) {
-                Text(
-                    text = "点击跟随",
-                    style = LxTheme.type.label,
-                    color = colors.accent,
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = PackMaterial.fromKey(effectiveKey).desc,
-            style = LxTheme.type.meta,
-            color = colors.textTertiary,
-        )
-    }
-}
-
-@Composable
-private fun MaterialOption(
-    material: PackMaterial,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LxTheme.colors
-    val scheme = MaterialTheme.colorScheme
-    val shape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(12.dp)
-    val barShape = com.example.lxmusic.ui.design.LxTheme.shapes.rounded(8.dp)
-    val dark = colors.isDark
-    Column(
-        modifier = modifier
-            .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // 演示图：中性色微微渐变当“桌面”，底部只放一条小胶囊展示材质；
-        // 不再在中间放整块白色方块（之前那样很丑）。
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.accent.copy(alpha = 0.18f),
-                            scheme.surfaceVariant,
-                            scheme.surface,
-                        )
-                    )
-                )
-                .then(if (selected) Modifier.border(2.dp, colors.accent, shape) else Modifier),
-        ) {
-            val barModifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 7.dp)
-                .padding(bottom = 7.dp)
-                .fillMaxWidth()
-                .height(15.dp)
-                .then(
-                    when (material) {
-                        PackMaterial.Glass -> Modifier
-                            .shadow(3.dp, barShape, clip = false)
-                            .clip(barShape)
-                            .background((if (dark) Color(0xFF2A2B2E) else Color.White).copy(alpha = 0.42f))
-                            .border(1.dp, Color.White.copy(alpha = 0.62f), barShape)
-                        PackMaterial.Paper -> Modifier
-                            .shadow(1.dp, barShape, clip = false)
-                            .clip(barShape)
-                            .background(if (dark) Color(0xFF1A1917) else Color(0xFFFCFBF8))
-                            .border(1.dp, scheme.outline.copy(alpha = 0.85f), barShape)
-                        PackMaterial.Flat -> Modifier
-                            .clip(barShape)
-                            .background(if (dark) scheme.surfaceContainerHigh else Color.White)
-                    }
-                )
-            Box(barModifier)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = material.label,
-            style = LxTheme.type.meta,
-            color = if (selected) colors.accent else colors.textSecondary,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
 
 @Composable
 private fun ModernSectionLabel(text: String) {
@@ -563,7 +550,6 @@ private fun ModernSectionLabel(text: String) {
 @Composable
 private fun ModernCard(content: @Composable () -> Unit) {
     val tokens = com.example.lxmusic.ui.theme.lxChromeTokens()
-    // 两套皮肤都走统一材质卡片（玻璃 / 纸面 / 纯平）
     com.example.lxmusic.ui.theme.LxGlassCard(
         shape = tokens.groupShape,
         modifier = Modifier.fillMaxWidth(),
@@ -571,315 +557,6 @@ private fun ModernCard(content: @Composable () -> Unit) {
     ) {
         Column(Modifier.padding(LxSpacing.l)) {
             content()
-        }
-    }
-}
-
-@Composable
-private fun DarkModeOption(
-    value: String,
-    label: String,
-    current: String,
-    onChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val accent = LxTheme.colors.accent
-    val selected = current == value
-
-    Column(
-        modifier = modifier
-            .clip(LxTheme.shapes.rounded(18.dp))
-            .clickable { onChange(value) }
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .border(
-                    width = if (selected) 2.dp else 0.dp,
-                    color = if (selected) accent else Color.Transparent,
-                    shape = LxRadius.lg,
-                )
-                .padding(3.dp),
-        ) {
-            MiniScreen(mode = value)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = label,
-            style = LxTheme.type.meta,
-            color = if (selected) accent else LxTheme.colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun SkinOption(
-    modern: Boolean,
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LxTheme.colors
-    val accent = colors.accent
-
-    Column(
-        modifier = modifier
-            .clip(LxTheme.shapes.rounded(18.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) accent else colors.hairline,
-                    shape = LxTheme.shapes.rounded(18.dp),
-                )
-                .padding(4.dp),
-        ) {
-            SkinMiniScreen(modern = modern, accent = accent, selected = selected)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                style = LxTheme.type.meta,
-                color = if (selected) accent else colors.textSecondary,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            )
-            if (selected) {
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = "当前",
-                    style = LxTheme.type.label,
-                    color = accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accent.copy(alpha = 0.14f))
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = subtitle,
-            style = LxTheme.type.label,
-            color = colors.textTertiary,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun SkinMiniScreen(modern: Boolean, accent: Color, selected: Boolean) {
-    val colors = LxTheme.colors
-    val bg = if (colors.isDark) Color(0xFF0E0F10) else Color(0xFFF6F6F7)
-    val block = if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
-    val blockStrong = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f)
-    val card = if (colors.isDark) Color(0xFF17181A) else Color.White
-
-    Box(
-        modifier = Modifier
-            .width(92.dp)
-            .height(104.dp)
-            .clip(LxTheme.shapes.rounded(14.dp))
-            .background(bg),
-    ) {
-        if (modern) {
-            // 现代化：磨砂顶栏胶囊 + 纯白卡片 + 线框/胶囊底栏
-            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .height(9.dp)
-                            .width(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(card)
-                            .border(1.dp, accent.copy(alpha = 0.18f), RoundedCornerShape(50)),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
-                    )
-                }
-                Spacer(Modifier.height(7.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(card)
-                        .border(1.dp, accent.copy(alpha = 0.10f), RoundedCornerShape(14.dp)),
-                ) {
-                    Column(Modifier.padding(7.dp)) {
-                        Box(
-                            Modifier
-                                .height(4.dp)
-                                .fillMaxWidth(0.7f)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(blockStrong),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            Modifier
-                                .height(4.dp)
-                                .fillMaxWidth(0.45f)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(block),
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(card)
-                        .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(50)),
-                )
-            }
-        } else {
-            // 原生：贴底不透明底栏 + M3 实心色块
-            Column(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .background(blockStrong.copy(alpha = 0.55f)),
-                )
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(20.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(accent.copy(alpha = 0.14f)),
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(20.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(block),
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        .background(blockStrong.copy(alpha = 0.75f)),
-                )
-            }
-        }
-        if (selected) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(accent),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MiniScreen(mode: String) {
-    val lightBg = Color(0xFFF6F6F7)
-    val darkBg = Color(0xFF0E0F10)
-    val isDark = mode == "dark"
-
-    Box(
-        modifier = Modifier
-            .width(88.dp)
-            .height(118.dp)
-            .clip(LxTheme.shapes.rounded(14.dp))
-            .background(if (isDark) darkBg else lightBg),
-    ) {
-        if (mode == "auto") {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.55f)
-                    .align(Alignment.CenterEnd)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, darkBg, darkBg),
-                        ),
-                    ),
-            )
-        }
-        MiniScreenContent(isDark = isDark, followSystem = mode == "auto")
-    }
-}
-
-@Composable
-private fun MiniScreenContent(isDark: Boolean, followSystem: Boolean) {
-    val line = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f)
-    val lineSoft = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-    val accent = LxTheme.colors.accent
-
-    Column(modifier = Modifier.padding(10.dp)) {
-        Box(
-            Modifier
-                .height(5.dp)
-                .width(26.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(lineSoft),
-        )
-        Spacer(Modifier.height(9.dp))
-        Box(
-            Modifier
-                .height(6.dp)
-                .fillMaxWidth(0.62f)
-                .clip(RoundedCornerShape(3.dp))
-                .background(line),
-        )
-        Spacer(Modifier.height(6.dp))
-        Box(
-            Modifier
-                .height(6.dp)
-                .fillMaxWidth(0.48f)
-                .clip(RoundedCornerShape(3.dp))
-                .background(lineSoft),
-        )
-        Spacer(Modifier.height(6.dp))
-        Box(
-            Modifier
-                .height(6.dp)
-                .fillMaxWidth(0.55f)
-                .clip(RoundedCornerShape(3.dp))
-                .background(lineSoft),
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(18.dp)
-                .clip(LxTheme.shapes.rounded(9.dp))
-                .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = if (followSystem) 0.9f else 1f)),
-            )
         }
     }
 }
@@ -930,8 +607,8 @@ private fun AccentPresetRow(
     ) {
         lxColorPresets.forEach { preset ->
             val matched = current != null &&
-                kotlin.math.abs(current.third - preset.hue) < 6f &&
-                kotlin.math.abs(current.second - preset.chroma) < 0.014f
+                abs(current.third - preset.hue) < 6f &&
+                abs(current.second - preset.chroma) < 0.014f
             val color = Oklch.toColor(preset.lightness, preset.chroma, preset.hue)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -943,12 +620,11 @@ private fun AccentPresetRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
+                        .size(38.dp)
                         .then(
                             if (matched) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier
                         )
-                        .padding(if (matched) 4.dp else 1.dp)
+                        .padding(if (matched) 5.dp else 4.dp)
                         .clip(CircleShape)
                         .background(color),
                 )
@@ -965,7 +641,7 @@ private fun AccentPresetRow(
 }
 
 // ---------------------------------------------------------------------------
-// 色相滑杆（主题工坊复用；主外观页已不再直接展示滑杆）
+// 色相滑杆（主题工坊复用）
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -985,7 +661,6 @@ internal fun HueSlider(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            // 方向锁定：纵向滑动放行给设置页滚动，水平明显占优才调整色相；点击仍可直接定位
             .pointerInput(thumbSize) {
                 val thumbPx = with(density) { thumbSize.toPx() }
                 fun update(x: Float) {
@@ -1027,7 +702,6 @@ internal fun HueSlider(
                             }
                         }
                     } finally {
-                        // 点击/拖动结束均无需额外提交，onHueChange 已实时生效
                     }
                 }
             },
@@ -1041,7 +715,7 @@ internal fun HueSlider(
                 .fillMaxWidth()
                 .height(12.dp)
                 .align(Alignment.CenterStart)
-                .clip(LxTheme.shapes.rounded(6.dp))
+                .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
                 .background(Brush.horizontalGradient(spectrum)),
         )
 
@@ -1059,7 +733,6 @@ internal fun HueSlider(
                 .align(Alignment.CenterStart)
                 .offset(x = usable * fraction)
                 .size(thumbSize)
-                .shadow(2.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color.White),
             contentAlignment = Alignment.Center,

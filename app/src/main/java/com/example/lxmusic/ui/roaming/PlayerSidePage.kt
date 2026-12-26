@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.roaming
+import com.example.lxmusic.ui.design.lxClickable
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -307,7 +308,7 @@ fun PlayerSidePageLayout(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .clickable(enabled = enabled, role = Role.Button, onClick = state::close)
+                        .lxClickable(enabled = enabled, role = Role.Button, onClick = state::close)
                         .semantics { contentDescription = "返回播放页" }
                 )
             }

@@ -1,4 +1,5 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.lxClickable
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.example.lxmusic.R
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.example.lxmusic.ui.design.LxTheme
 
 /**
  * 本地音乐左侧分类面板（图五风格）。
@@ -55,10 +57,11 @@ fun LocalMusicSidePanel(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LxTheme.colors
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+            .background(colors.surface.copy(alpha = 0.94f))
             .navigationBarsPadding()
             .padding(horizontal = 12.dp)
             .padding(top = 96.dp, bottom = 16.dp),
@@ -69,7 +72,7 @@ fun LocalMusicSidePanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(LxRadius.lg)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .background(colors.surfaceMuted)
                 .padding(vertical = 4.dp)
         ) {
             val navItems = listOf(
@@ -93,7 +96,7 @@ fun LocalMusicSidePanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(LxRadius.lg)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .background(colors.surfaceMuted)
                 .padding(vertical = 4.dp)
         ) {
             PanelRow(
@@ -125,18 +128,16 @@ private fun PanelRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = LxTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .clip(LxRadius.md)
             .background(
-                if (selected)
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                else
-                    Color.Transparent
+                if (selected) colors.accentSoft else Color.Transparent
             )
-            .clickable(
+            .lxClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onClick() }
@@ -147,20 +148,14 @@ private fun PanelRow(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
-            tint = if (selected)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant
+            tint = if (selected) colors.accent else colors.iconMuted
         )
         Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurface
+            color = if (selected) colors.accent else colors.textPrimary
         )
     }
 }

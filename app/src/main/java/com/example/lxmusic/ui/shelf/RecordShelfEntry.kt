@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.shelf
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxOutlinedButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -47,7 +49,7 @@ fun RecordShelfEntry(
     var showShelf by rememberSaveable { mutableStateOf(false) }
 
     if (compact) {
-        IconButton(
+        LxIconButton(
             onClick = { if (songs.isNotEmpty()) showShelf = true },
             modifier = modifier.size(40.dp),
             colors = IconButtonDefaults.filledTonalIconButtonColors()
@@ -55,7 +57,7 @@ fun RecordShelfEntry(
             Icon(LxIcons.Album, contentDescription = "CD 唱片架", Modifier.size(20.dp))
         }
     } else {
-        OutlinedButton(
+        LxOutlinedButton(
             onClick = { if (songs.isNotEmpty()) showShelf = true },
             shape = LxRadius.xxl,
             modifier = modifier

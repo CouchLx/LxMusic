@@ -1,4 +1,6 @@
 package com.example.lxmusic.ui.components
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxPressSurface
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -49,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +65,7 @@ import com.example.lxmusic.util.formatDuration
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.example.lxmusic.ui.theme.LxRadius
+import com.example.lxmusic.ui.design.LxTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +80,7 @@ fun PlaylistSheet(
     onOpenShelf: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val colors = LxTheme.colors
     val playingPath = songs.getOrNull(currentIndex)?.filePath
     val context = LocalContext.current
     android.util.Log.d("LxMusic", "PlaylistSheet: songs.size=${songs.size}, currentIndex=$currentIndex, playingPath=$playingPath")
@@ -131,7 +137,7 @@ fun PlaylistSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = colors.canvas,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {}
     ) {
@@ -152,7 +158,7 @@ fun PlaylistSheet(
                         .width(36.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .35f))
+                        .background(colors.hairline)
                 )
             }
 
@@ -162,12 +168,17 @@ fun PlaylistSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("播放列表", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "播放列表",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${list.size} 首",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.textSecondary
                     )
                     Spacer(Modifier.width(8.dp))
                     // 固定宽度容器，避免切换时布局跳动
@@ -175,15 +186,15 @@ fun PlaylistSheet(
                         if (deleteMode) {
                             Text(
                                 "完成",
-                                color = MaterialTheme.colorScheme.primary,
+                                color = colors.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 modifier = Modifier.clickable { deleteMode = false }
                             )
                         } else {
-                            IconButton(onClick = { deleteMode = true }, modifier = Modifier.size(28.dp)) {
+                            LxIconButton(onClick = { deleteMode = true }, modifier = Modifier.size(28.dp)) {
                                 Icon(LxIcons.Delete, "删除", Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    tint = colors.iconMuted)
                             }
                         }
                     }
@@ -192,11 +203,11 @@ fun PlaylistSheet(
 
             // CD 唱片墙入口：图标 + 标题 + 一句说明 + 箭头，避免只放一个图标看不出用途
             if (onOpenShelf != null) {
-                Surface(
+                LxPressSurface(
                     onClick = onOpenShelf,
                     enabled = songs.isNotEmpty() && !deleteMode,
                     shape = LxRadius.lg,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f),
+                    color = colors.surface,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -209,14 +220,14 @@ fun PlaylistSheet(
                             Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = .16f)),
+                                .background(colors.accentSoft),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 LxIcons.Album,
                                 contentDescription = null,
                                 modifier = Modifier.size(21.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = colors.accent
                             )
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -224,12 +235,12 @@ fun PlaylistSheet(
                                 "CD 唱片墙",
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.textPrimary
                             )
                             Text(
                                 "把整条队列摆成唱片架，滑动试听",
                                 fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -238,7 +249,7 @@ fun PlaylistSheet(
                             LxIcons.KeyboardArrowRight,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = colors.iconMuted
                         )
                     }
                 }
@@ -278,27 +289,14 @@ fun PlaylistSheet(
                             )
                         )
                     ) { isDragging ->
-                        val scale by animateFloatAsState(
-                            targetValue = if (isDragging) 1.02f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "scaleAnimation"
-                        )
-                        val itemElevation by animateDpAsState(
-                            targetValue = if (isDragging) 6.dp else 1.dp,
-                            label = "elevationAnimation"
-                        )
+                        val rowShape = LxRadius.lg
+                        // 选中底必须是不透明混色：半透明底 + 阴影会在行内透出一块灰方块
+                        val rowColor = if (isPlaying) colors.accentSoft.compositeOver(colors.surface) else colors.surface
 
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 3.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
                                 .then(
                                     if (deleteMode) Modifier.clickable {
                                         onRemoveSong(song.filePath)
@@ -319,10 +317,11 @@ fun PlaylistSheet(
                                         if (orig >= 0) onSongClick(orig)
                                     } else Modifier
                                 ),
-                            shape = LxRadius.md,
-                            color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer
-                                   else MaterialTheme.colorScheme.surfaceContainerLowest,
-                            tonalElevation = itemElevation
+                            shape = rowShape,
+                            color = rowColor,
+                            // 纯平卡片：不用 elevation 投影（半透明/拖拽态下投影会在行中间透出灰白块）
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp
                         ) {
                             Row(
                                 Modifier
@@ -341,22 +340,21 @@ fun PlaylistSheet(
                                 Text(song.title, style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    color = if (isPlaying) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface)
+                                    color = if (isPlaying) colors.accent else colors.textPrimary)
                                 Text(song.artist, style = MaterialTheme.typography.bodySmall,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    color = colors.textSecondary)
                             }
                             // 时长 / 删除模式显示 ❌
                             if (deleteMode) {
                                 Icon(
                                     LxIcons.Clear, "删除",
                                     Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = colors.error
                                 )
                             } else {
                                 Text(formatDuration(song.duration), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    color = colors.textTertiary)
                             }
                         }
                         }

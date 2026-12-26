@@ -1,7 +1,7 @@
 package com.example.lxmusic.ui.pages
 
-import com.example.lxmusic.ui.icons.LxIcons
-
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,11 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,13 +44,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import com.example.lxmusic.ui.components.SongContextMenuActions
-import com.example.lxmusic.ui.shelf.RecordShelfEntry
 import com.example.lxmusic.model.SongInfo
-import kotlinx.coroutines.launch
+import com.example.lxmusic.ui.components.SongContextMenuActions
+import com.example.lxmusic.ui.design.LxTheme
+import com.example.lxmusic.ui.icons.LxIcons
 import com.example.lxmusic.ui.theme.LxRadius
 import com.example.lxmusic.ui.theme.LxSpacing
+import com.kyant.backdrop.Backdrop
+import kotlinx.coroutines.launch
 
+/**
+ * 首页各类推荐卡片（每日推荐 / VIP / 历史 / 风格 / 百万收藏 / 热歌 / 定制）进入的歌曲列表页。
+ * 头部、操作按钮、顶栏与榜单/歌单详情完全统一。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongListPage(
@@ -66,42 +67,60 @@ fun SongListPage(
     currentPlayingPath: String? = null,
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
+    onPlayAllReady: (() -> Unit) -> Unit = {},
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
+    onBatchManageReady: ((() -> Unit)?) -> Unit = {},
     onAddToQueueNext: (SongInfo) -> Unit = {},
     onToggleLike: ((SongInfo) -> Unit)? = null,
-    isLiked: (SongInfo) -> Boolean = { false }
+    isLiked: (SongInfo) -> Boolean = { false },
+    backdrop: Backdrop? = null,
+    liquidGlass: Boolean = false,
+    hasCustomWallpaper: Boolean = false,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
     val listState = rememberLazyListState()
+    val prefs = remember { context.getSharedPreferences("rank_cache", android.content.Context.MODE_PRIVATE) }
+    var showRankNumbers by remember { mutableStateOf(prefs.getBoolean("show_rank_numbers", true)) }
 
-    // 定位到当前播放歌曲
     fun locateToCurrentSong() {
         val targetIndex = songs.indexOfFirst { it.filePath == currentPlayingPath }
         if (targetIndex >= 0) {
-            scope.launch { listState.animateScrollToItem(targetIndex) }
+            scope.launch { listState.animateScrollToItem(targetIndex + 1) }
         }
     }
+    fun playAll(shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        onPlaySong(if (shuffle) songs.shuffled() else songs, 0)
+    }
     LaunchedEffect(Unit) { onLocateReady(::locateToCurrentSong) }
+    LaunchedEffect(songs) { onPlayAllReady { playAll() } }
+
+    val headerCollapsed by remember {
+        derivedStateOf { songs.isNotEmpty() && listState.firstVisibleItemIndex > 0 }
+    }
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
 
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { contentVisible = true }
-    val contentAlpha by androidx.compose.animation.core.animateFloatAsState(
+    val contentAlpha by animateFloatAsState(
         targetValue = if (contentVisible) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 400),
+        animationSpec = tween(durationMillis = 400),
         label = "contentAlpha"
     )
-    val contentOffsetY by androidx.compose.animation.core.animateFloatAsState(
+    val contentOffsetY by animateFloatAsState(
         targetValue = if (contentVisible) 0f else with(LocalDensity.current) { 30.dp.toPx() },
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 400),
+        animationSpec = tween(durationMillis = 400),
         label = "contentOffsetY"
     )
 
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .graphicsLayer {
-            alpha = contentAlpha
-            translationY = contentOffsetY
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                alpha = contentAlpha
+                translationY = contentOffsetY
+            }
     ) {
         if (songs.isEmpty()) {
             Text(
@@ -113,82 +132,30 @@ fun SongListPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 100.dp)
+                contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 64.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val coverUrl = songs.firstOrNull()?.albumArtUri ?: ""
-                        val cardSize = 220.dp
-                        if (coverUrl.isNotBlank()) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(coverUrl)
-                                    .memoryCacheKey(coverUrl)
-                                    .crossfade(150)
-                                    .build()
-                            )
-                            Image(
-                                painter = painter,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(cardSize)
-                                    .clip(LxRadius.xxl)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(LxIcons.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(LxSpacing.l))
-                        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(modifier = Modifier.height(LxSpacing.xs))
-                        Text(
-                            text = "共 ${songs.size} 首",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { if (songs.isNotEmpty()) onPlaySong(songs, 0) },
-                            shape = LxRadius.xxl,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(LxIcons.PlayArrow, null, Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("播放全部")
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        // CD 唱片架：全屏 3D 唱片架，浏览时可试听，确认后进主播放队列
-                        RecordShelfEntry(
-                            songs = songs,
-                            onPlaySong = onPlaySong,
-                            currentPlayingPath = currentPlayingPath,
-                            isPlaying = isPlaying,
-                            onToggleLike = onToggleLike,
-                            isLiked = isLiked,
-                            collectionKey = title
-                        )
-                    }
+                item(key = "header") {
+                    CollectionDetailHeader(
+                        coverUrl = songs.firstOrNull()?.albumArtUri ?: "",
+                        title = title,
+                        subtitle = null,
+                        meta = "共 ${songs.size} 首",
+                        playAllEnabled = songs.isNotEmpty(),
+                        onPlayAll = { playAll() },
+                        onShufflePlay = { playAll(shuffle = true) },
+                        songs = songs,
+                        onPlaySong = onPlaySong,
+                        currentPlayingPath = currentPlayingPath,
+                        collectionKey = title,
+                        showRankNumbers = showRankNumbers,
+                        onToggleRankNumbers = {
+                            showRankNumbers = !showRankNumbers
+                            prefs.edit().putBoolean("show_rank_numbers", showRankNumbers).apply()
+                        },
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = hasCustomWallpaper,
+                    )
                 }
                 itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
                     var showSheet by remember { mutableStateOf(false) }
@@ -196,7 +163,7 @@ fun SongListPage(
                     RankSongCard(
                         rank = index + 1,
                         song = song,
-                        showRank = false,
+                        showRank = showRankNumbers,
                         isCurrentSong = song.filePath == currentPlayingPath,
                         isPlaying = isPlaying && song.filePath == currentPlayingPath,
                         onClick = { onPlaySong(songs, index) },
@@ -206,7 +173,7 @@ fun SongListPage(
                     if (showSheet) {
                         ModalBottomSheet(
                             onDismissRequest = { showSheet = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = LxTheme.colors.canvas,
                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                         ) {
                             Row(
@@ -218,30 +185,65 @@ fun SongListPage(
                                 val coverUrl = song.albumArtUri
                                 if (!coverUrl.isNullOrBlank()) {
                                     val painter = rememberAsyncImagePainter(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(coverUrl).memoryCacheKey(coverUrl).crossfade(150).build()
+                                        model = ImageRequest.Builder(context)
+                                            .data(coverUrl)
+                                            .memoryCacheKey(coverUrl)
+                                            .crossfade(150)
+                                            .build()
                                     )
-                                    Image(painter, null, Modifier.size(48.dp).clip(LxRadius.sm), contentScale = ContentScale.Crop)
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(LxRadius.sm),
+                                        contentScale = ContentScale.Crop
+                                    )
                                 } else {
-                                    Box(Modifier.size(48.dp).clip(LxRadius.sm).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                        Icon(LxIcons.MusicNote, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Box(
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(LxRadius.sm)
+                                            .background(LxTheme.colors.surfaceMuted),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            LxIcons.MusicNote,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(LxSpacing.m))
                                 Column {
-                                    Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        song.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        song.artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-
-                            SongContextMenuActions(song = song, onDismiss = { showSheet = false }, onAddToQueueNext = { onAddToQueueNext(song) })
+                            SongContextMenuActions(
+                                song = song,
+                                onDismiss = { showSheet = false },
+                                onAddToQueueNext = { onAddToQueueNext(song) }
+                            )
                         }
                     }
                 }
             }
         }
+        CollectionScrollToTopButton(listState = listState)
     }
-
 }

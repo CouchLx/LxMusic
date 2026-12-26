@@ -46,6 +46,10 @@ class SettingsRepository(context: Context) {
         const val DYNAMIC_COLOR = "dynamic_color"
         const val THEME_COLOR = "theme_color"
         const val FLOATING_BOTTOM_BAR = "floating_bottom_bar"
+        // 纸面 / 纯平材质底栏的滑动指示器开关（玻璃材质自带折射指示器，不读这项）
+        const val BOTTOM_BAR_INDICATOR = "bottom_bar_indicator"
+        // 纸面 / 纯平指示器是否保留点击/长按放大形变（关闭后只滑动）
+        const val BOTTOM_BAR_INDICATOR_SCALE = "bottom_bar_indicator_scale"
         const val BLUR_NAV_BAR = "blur_nav_bar"
         const val NAV_BAR_OPACITY = "nav_bar_opacity"
         const val PLAYER_BAR_OPACITY = "player_bar_opacity"
@@ -87,7 +91,6 @@ class SettingsRepository(context: Context) {
         const val PLAYER_LYRIC_BLUR = "player_lyric_blur"
         const val PLAYER_LYRIC_BLUR_AMOUNT = "player_lyric_blur_amount"
         const val PLAYER_TAP_COVER_TO_LYRICS = "player_tap_cover_to_lyrics"
-        const val PLAYER_COMPACT_CONTROLS = "player_compact_controls"
         const val PLAYER_SHOW_TOP_FAVORITE = "player_show_top_favorite"
         const val PLAYER_MINIMALIST_CONTROLS = "player_minimalist_controls"
         // 歌词显示（播放器菜单-歌词设置：字号/粗细/排版，持久化）
@@ -106,13 +109,14 @@ class SettingsRepository(context: Context) {
         const val PLAYBACK_FADE_IN_MS = "playback_fade_in_ms"
         const val PLAYBACK_CROSSFADE_NEXT = "playback_crossfade_next"
         const val PLAYBACK_CROSSFADE_IN_MS = "playback_crossfade_in_ms"
-        const val PLAYBACK_CROSSFADE_OUT_MS = "playback_crossfade_out_ms"
         const val PLAYBACK_VOLUME_NORMALIZATION = "playback_volume_normalization"
         const val PLAYBACK_VOLUME_BALANCE = "playback_volume_balance"
         const val PLAYBACK_HIGH_RES = "playback_high_res"
         const val PLAYBACK_PREEMPT_FOCUS = "playback_preempt_focus"
         // 其它应用播放媒体时自动暂停（默认开启：持有音频焦点并响应焦点丢失）
         const val PLAYBACK_PAUSE_ON_OTHER_APP = "playback_pause_on_other_app"
+        // 通知栏显示「退出」按钮（默认关闭；开启后在播放通知最右侧显示，点击彻底退出应用）
+        const val NOTIFICATION_EXIT_BUTTON = "notification_exit_button"
         const val BG_IMAGE_PATH = "bg_image_path"
         const val BG_OPACITY = "bg_opacity"
         const val LIQUID_GLASS = "liquid_glass"
@@ -132,6 +136,10 @@ class SettingsRepository(context: Context) {
         const val PREFER_HIGH_REFRESH_RATE = "prefer_high_refresh_rate"
         // 收藏：开启后「喜欢/收藏」写入酷狗官方歌单，关闭恢复本地收藏
         const val FAVORITE_TO_KUGOU = "favorite_to_kugou"
+        // 收藏：网易云歌曲默认写入官方「我喜欢」（默认开启）
+        const val FAVORITE_TO_NETEASE = "favorite_to_netease"
+        // 收藏：QQ 音乐歌曲默认写入官方「我喜欢」（默认开启）
+        const val FAVORITE_TO_QQ = "favorite_to_qq"
         // 收藏歌曲同步到本地：官方收藏开启后，喜欢/收藏的歌曲同时加入本地“我的收藏”
         const val FAVORITE_SYNC_LOCAL = "favorite_sync_local"
         const val UI_DENSITY_SCALE = "ui_density_scale"
@@ -268,19 +276,6 @@ class SettingsRepository(context: Context) {
 
     // ==================== 导航栏 ====================
 
-    /**
-     * 我的页卡片底（只对现代化皮肤、只作用于「我的」页生效）：
-     *   "follow"      跟随主题包材质（默认；旧值 glass/paper/flat/solid 也按跟随处理）
-     *   "transparent" 全透明（无底色、无描边、无投影，内容直接浮在壁纸上）
-     */
-    var cardStyle: String
-        get() = _cardStyle
-        set(value) {
-            _cardStyle = value
-            prefs.edit().putString("card_style", value).apply()
-        }
-    private var _cardStyle: String by mutableStateOf(prefs.getString("card_style", "follow") ?: "follow")
-
     var blurNavBar: Boolean
         get() = _blurNavBar
         set(value) {
@@ -298,6 +293,28 @@ class SettingsRepository(context: Context) {
     private var _floatingBottomBar: Boolean by mutableStateOf(
         // 2026-11-19 起默认开启（与「现代化主题」配套，否则底栏仍是原生 M3 全宽样式）
         prefs.getBoolean(Keys.FLOATING_BOTTOM_BAR, true)
+    )
+
+    var bottomBarIndicator: Boolean
+        get() = _bottomBarIndicator
+        set(value) {
+            _bottomBarIndicator = value
+            prefs.edit().putBoolean(Keys.BOTTOM_BAR_INDICATOR, value).apply()
+        }
+    private var _bottomBarIndicator: Boolean by mutableStateOf(
+        // 默认关闭：保持纸面/纯平原有的「只变图标颜色」观感，由用户按需打开
+        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR, false)
+    )
+
+    var bottomBarIndicatorScale: Boolean
+        get() = _bottomBarIndicatorScale
+        set(value) {
+            _bottomBarIndicatorScale = value
+            prefs.edit().putBoolean(Keys.BOTTOM_BAR_INDICATOR_SCALE, value).apply()
+        }
+    private var _bottomBarIndicatorScale: Boolean by mutableStateOf(
+        // 默认开启：与玻璃水滴同款的点击/长按放大回弹，可按需关闭只留滑动
+        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR_SCALE, true)
     )
 
     var navBarOpacity: Float
@@ -369,6 +386,21 @@ class SettingsRepository(context: Context) {
         }
     private var _playerDynamicBg: Boolean by mutableStateOf(
         prefs.getBoolean(Keys.PLAYER_DYNAMIC_BG, false)
+    )
+
+    /**
+     * 我的页面顶部信息卡样式（只作用于「我的」页）：
+     *   "centered" 居中头像卡片（默认）
+     *   "compact"  横向长方形卡片（正方形大圆角头像在左上，平台切换在右上并向左展开）
+     */
+    var minePageStyle: String
+        get() = _minePageStyle
+        set(value) {
+            _minePageStyle = value
+            prefs.edit().putString("mine_page_style", value).apply()
+        }
+    private var _minePageStyle: String by mutableStateOf(
+        prefs.getString("mine_page_style", "centered") ?: "centered"
     )
 
     var playerRoundAlbum: Boolean
@@ -669,16 +701,6 @@ class SettingsRepository(context: Context) {
         prefs.getBoolean(Keys.PLAYER_TAP_COVER_TO_LYRICS, true)
     )
 
-    var playerCompactControls: Boolean
-        get() = _playerCompactControls
-        set(value) {
-            _playerCompactControls = value
-            prefs.edit().putBoolean(Keys.PLAYER_COMPACT_CONTROLS, value).apply()
-        }
-    private var _playerCompactControls: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PLAYER_COMPACT_CONTROLS, true)
-    )
-
     var playerShowTopFavorite: Boolean
         get() = _playerShowTopFavorite
         set(value) {
@@ -843,16 +865,6 @@ class SettingsRepository(context: Context) {
         prefs.getInt(Keys.PLAYBACK_CROSSFADE_IN_MS, 500)
     )
 
-    var playbackCrossfadeOutMs: Int
-        get() = _playbackCrossfadeOutMs
-        set(value) {
-            _playbackCrossfadeOutMs = value
-            prefs.edit().putInt(Keys.PLAYBACK_CROSSFADE_OUT_MS, value).apply()
-        }
-    private var _playbackCrossfadeOutMs: Int by mutableIntStateOf(
-        prefs.getInt(Keys.PLAYBACK_CROSSFADE_OUT_MS, 500)
-    )
-
     var playbackVolumeNormalization: Boolean
         get() = _playbackVolumeNormalization
         set(value) {
@@ -980,6 +992,11 @@ class SettingsRepository(context: Context) {
             followThemeColor = true
             playerRoundAlbum = false
             playerVinylStyle = false
+            // 默认主题：直接启用内置「晨雾玻璃」主题包（统一成一套默认，不再和「自定义默认种子色」重复）。
+            // 跟随封面默认关闭，需要时可在主题色里开启（会保留主题包的材质 / 组件）。
+            themePackId = "default"
+            dynamicColor = false
+            themeSeedColor = "4A7BA6"
             // 悬浮底栏与现代化主题配套：只改主题不改底栏会出现「顶栏是现代、底栏还是原生」的错位
             floatingBottomBar = true
             // liquidGlass 的后备属性声明在本 init 之后，这里直接写 prefs（同 V4 的底栏高度处理），
@@ -1007,6 +1024,15 @@ class SettingsRepository(context: Context) {
         }
     private var _bgOpacity: Float by mutableFloatStateOf(prefs.getFloat(Keys.BG_OPACITY, 0.5f))
 
+    /** 壁纸模糊度（0f..1f，映射到 0..24dp 模糊半径；0 = 不模糊） */
+    var bgBlur: Float
+        get() = _bgBlur
+        set(value) {
+            _bgBlur = value
+            prefs.edit().putFloat("bg_blur", value).apply()
+        }
+    private var _bgBlur: Float by mutableFloatStateOf(prefs.getFloat("bg_blur", 0f))
+
     var bgImagePath: String?
         get() = _bgImagePath
         set(value) {
@@ -1014,6 +1040,89 @@ class SettingsRepository(context: Context) {
             prefs.edit().putString(Keys.BG_IMAGE_PATH, value).apply()
         }
     private var _bgImagePath: String? by mutableStateOf(prefs.getString(Keys.BG_IMAGE_PATH, null))
+
+    // ==================== 壁纸增强（对齐 dsh-go） ====================
+
+    /** 壁纸位置偏移 X（-1..1，0 为居中） */
+    var bgOffsetX: Float
+        get() = _bgOffsetX
+        set(value) {
+            _bgOffsetX = value.coerceIn(-1f, 1f)
+            prefs.edit().putFloat("bg_offset_x", _bgOffsetX).apply()
+        }
+    private var _bgOffsetX: Float by mutableFloatStateOf(prefs.getFloat("bg_offset_x", 0f))
+
+    /** 壁纸位置偏移 Y（-1..1，0 为居中） */
+    var bgOffsetY: Float
+        get() = _bgOffsetY
+        set(value) {
+            _bgOffsetY = value.coerceIn(-1f, 1f)
+            prefs.edit().putFloat("bg_offset_y", _bgOffsetY).apply()
+        }
+    private var _bgOffsetY: Float by mutableFloatStateOf(prefs.getFloat("bg_offset_y", 0f))
+
+    /** 壁纸缩放（1..5，1 = 刚好铺满屏幕；与 dsh-go 的 maxZoom 一致） */
+    var bgZoom: Float
+        get() = _bgZoom
+        set(value) {
+            _bgZoom = value.coerceIn(1f, 5f)
+            prefs.edit().putFloat("bg_zoom", _bgZoom).apply()
+        }
+    private var _bgZoom: Float by mutableFloatStateOf(prefs.getFloat("bg_zoom", 1f).coerceIn(1f, 5f))
+
+    /** 浅色模式下的壁纸提亮强度（0..1，0 = 不提亮） */
+    var bgToneLight: Float
+        get() = _bgToneLight
+        set(value) {
+            _bgToneLight = value.coerceIn(0f, 1f)
+            prefs.edit().putFloat("bg_tone_light", _bgToneLight).apply()
+        }
+    private var _bgToneLight: Float by mutableFloatStateOf(prefs.getFloat("bg_tone_light", 0.15f))
+
+    /** 深色模式下的壁纸压暗强度（0..1，0 = 不压暗） */
+    var bgToneDark: Float
+        get() = _bgToneDark
+        set(value) {
+            _bgToneDark = value.coerceIn(0f, 1f)
+            prefs.edit().putFloat("bg_tone_dark", _bgToneDark).apply()
+        }
+    private var _bgToneDark: Float by mutableFloatStateOf(prefs.getFloat("bg_tone_dark", 0.15f))
+
+    /** 自动保证文字清晰：按壁纸明暗与当前明暗模式自动叠一层可读性遮罩 */
+    var bgAutoClarity: Boolean
+        get() = _bgAutoClarity
+        set(value) {
+            _bgAutoClarity = value
+            prefs.edit().putBoolean("bg_auto_clarity", value).apply()
+        }
+    private var _bgAutoClarity: Boolean by mutableStateOf(prefs.getBoolean("bg_auto_clarity", true))
+
+    /** 动图 / 视频壁纸是否播放（关闭时只显示首帧） */
+    var bgPlayMotion: Boolean
+        get() = _bgPlayMotion
+        set(value) {
+            _bgPlayMotion = value
+            prefs.edit().putBoolean("bg_play_motion", value).apply()
+        }
+    private var _bgPlayMotion: Boolean by mutableStateOf(prefs.getBoolean("bg_play_motion", true))
+
+    /** 视频壁纸音量（0..1，默认静音循环） */
+    var bgVideoVolume: Float
+        get() = _bgVideoVolume
+        set(value) {
+            _bgVideoVolume = value.coerceIn(0f, 1f)
+            prefs.edit().putFloat("bg_video_volume", _bgVideoVolume).apply()
+        }
+    private var _bgVideoVolume: Float by mutableFloatStateOf(prefs.getFloat("bg_video_volume", 0f))
+
+    /** 当前壁纸的平均亮度（0..1，应用壁纸时分析得到，供自动文字清晰使用） */
+    var bgLuminance: Float
+        get() = _bgLuminance
+        set(value) {
+            _bgLuminance = value.coerceIn(0f, 1f)
+            prefs.edit().putFloat("bg_luminance", _bgLuminance).apply()
+        }
+    private var _bgLuminance: Float by mutableFloatStateOf(prefs.getFloat("bg_luminance", 0.5f))
 
     var liquidGlass: Boolean
         get() = _liquidGlass
@@ -1100,7 +1209,29 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.FAVORITE_TO_KUGOU, value).apply()
         }
     private var _favoriteToKugou: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.FAVORITE_TO_KUGOU, false)
+        prefs.getBoolean(Keys.FAVORITE_TO_KUGOU, true)
+    )
+
+    // 网易云歌曲默认收藏到官方「我喜欢」：点击立即显示、后台同步官方；关闭则只保存在本机
+    var favoriteToNetease: Boolean
+        get() = _favoriteToNetease
+        set(value) {
+            _favoriteToNetease = value
+            prefs.edit().putBoolean(Keys.FAVORITE_TO_NETEASE, value).apply()
+        }
+    private var _favoriteToNetease: Boolean by mutableStateOf(
+        prefs.getBoolean(Keys.FAVORITE_TO_NETEASE, true)
+    )
+
+    // QQ 音乐歌曲默认收藏到官方「我喜欢」：点击立即显示、后台同步官方；关闭则只保存在本机
+    var favoriteToQq: Boolean
+        get() = _favoriteToQq
+        set(value) {
+            _favoriteToQq = value
+            prefs.edit().putBoolean(Keys.FAVORITE_TO_QQ, value).apply()
+        }
+    private var _favoriteToQq: Boolean by mutableStateOf(
+        prefs.getBoolean(Keys.FAVORITE_TO_QQ, true)
     )
 
     // 收藏歌曲同步到本地：开启官方收藏后，喜欢/收藏的歌曲同时加入本地“我的收藏”（默认关闭）

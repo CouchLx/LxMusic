@@ -46,7 +46,7 @@ jobs:
       - name: Build Release APK
         run: ./gradlew assembleRelease --no-daemon
 
-      # 生成 version.json：GitHub 直链 + 国内加速镜像
+      # 生成 version.json：GitHub 直链 + 国内实测可用的加速镜像 + 文件大小/sha256
       - name: Generate version.json
         id: version
         run: |
@@ -60,7 +60,38 @@ jobs:
           echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
 
           GH_DIRECT="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$APK_NAME"
-          echo "{\"versionCode\": $VERSION_CODE, \"versionName\": \"$VERSION_NAME\", \"desc\": \"${{ github.event.head_commit.message }}\", \"apkUrl\": \"$GH_DIRECT\", \"apkMirrors\": [\"https://ghfast.top/$GH_DIRECT\", \"https://gh-proxy.com/$GH_DIRECT\", \"https://gh.llkk.cc/$GH_DIRECT\"]}" > publish/version.json
+          APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          APK_SIZE=$(stat -c%s "$APK")
+          RELEASE_DESC=$(git log -1 --pretty=%s)
+          export VERSION_CODE VERSION_NAME GH_DIRECT APK_SHA256 APK_SIZE RELEASE_DESC
+          python3 - <<'PY'
+          import json, os
+          direct = os.environ["GH_DIRECT"]
+          prefixes = [
+              "https://g.blfrp.cn/",
+              "https://ghproxy.monkeyray.net/",
+              "https://cfgh.ikgy.top/",
+              "https://ghgo.de5.net/",
+              "https://down.mxw.xx.kg/",
+              "https://jiashu.1win.eu.org/",
+              "https://ghproxy.icu/",
+              "https://gh-proxy.org/",
+              "https://ghproxy.net/",
+              "https://gh-proxy.com/",
+          ]
+          data = {
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "desc": os.environ.get("RELEASE_DESC", ""),
+              "apkUrl": direct,
+              "apkMirrors": [p + direct for p in prefixes],
+              "size": int(os.environ["APK_SIZE"]),
+              "sha256": os.environ["APK_SHA256"],
+          }
+          with open("publish/version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
           echo "--- version.json ---"
           cat publish/version.json
 

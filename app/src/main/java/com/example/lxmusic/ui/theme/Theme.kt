@@ -157,11 +157,21 @@ fun LxMusicTheme(
         ) {
             // 把 Lx 的设计令牌接到整棵树：这样任何页面都能用 LxTheme.colors / type / shapes，
             // 而不是只有设置页那一个子树的组件能读。
+            // 默认关闭 Material 灰色水波：可点元素改用按压缩放反馈（见 LxPressFeedback.kt），
+            // 设置页选项列表由 LxDefaultRippleProvider 单独恢复原生水波。
             CompositionLocalProvider(
                 LocalLxColors provides lxColors(colorScheme, darkTheme),
                 LocalLxType provides LxDefaultType,
                 LocalLxShapes provides lxShapes,
                 LocalLxComponents provides components,
+                androidx.compose.foundation.LocalIndication provides com.example.lxmusic.ui.design.LxNoIndication,
+                androidx.compose.material3.LocalRippleConfiguration provides androidx.compose.material3.RippleConfiguration(
+                    color = Color.Transparent,
+                    rippleAlpha = androidx.compose.material.ripple.RippleAlpha(0f, 0f, 0f, 0f),
+                ),
+                // 全局关闭 Android 12+ 系统级 overscroll 拉伸形变（EdgeEffect stretch）：
+                // 列表/滚动容器滑到顶或底继续拖动时不再把整页内容视觉拉长回弹。
+                androidx.compose.foundation.LocalOverscrollFactory provides null,
                 content = content,
             )
         }
@@ -206,15 +216,12 @@ private fun adaptSchemeToCardMaterial(
         }
 
         com.example.lxmusic.ui.design.PackMaterial.Glass -> if (modern) {
-            val base = if (dark) Color(0xFF17181A) else Color.White
-            scheme.copy(
-                surface = base.copy(alpha = if (dark) 0.94f else 0.95f),
-                surfaceContainerLow = base.copy(alpha = if (dark) 0.90f else 0.92f),
-                surfaceContainer = base.copy(alpha = if (dark) 0.87f else 0.90f),
-                surfaceContainerHigh = base.copy(alpha = if (dark) 0.84f else 0.87f),
-                surfaceContainerHighest = base.copy(alpha = if (dark) 0.80f else 0.83f),
-                surfaceVariant = base.copy(alpha = if (dark) 0.80f else 0.84f),
-            )
+            // 现代化玻璃材质下，colorScheme 的表面一律保持不透明中性底：
+            // 之前把 surfaceContainer* 设成 0.80~0.95 半透明，导致全应用里所有走 M3 表面色的
+            // 卡片 / 下拉菜单 / 弹窗都变成半透明白块（底下的内容透上来、看起来发白）。
+            // 真正的玻璃质感只由 LxGlassCard（设置/我的/工坊卡片）和悬浮外壳（底栏/播放条/顶栏）
+            // 各自按需要画，不再污染全局 surface。
+            scheme
         } else {
             scheme.copy(
                 surface = scheme.surface.copy(alpha = if (dark) 0.94f else 0.95f),

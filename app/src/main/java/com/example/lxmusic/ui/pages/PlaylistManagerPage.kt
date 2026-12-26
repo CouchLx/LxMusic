@@ -1,4 +1,7 @@
 package com.example.lxmusic.ui.pages
+import com.example.lxmusic.ui.design.LxIconButton
+import com.example.lxmusic.ui.design.LxTextButton
+import com.example.lxmusic.ui.design.LxButton
 
 import com.example.lxmusic.ui.icons.LxIcons
 
@@ -12,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -165,132 +170,111 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 顶部操作与状态栏
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 全选复选框 + 文案
-                    Surface(
-                        onClick = {
-                            selectedIds = if (allSelected) emptySet()
-                            else userPlaylists.map { it.id }.toSet()
-                        },
-                        shape = LxRadius.sm,
-                        color = Color.Transparent
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(com.example.lxmusic.ui.design.LxTheme.shapes.rounded(6.dp))
-                                    .background(
-                                        if (allSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceVariant
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (allSelected) {
-                                    Icon(
-                                        imageVector = LxIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (selectedIds.isEmpty()) "全选" else "已选 ${selectedIds.size} 项",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    // 新建歌单快捷按钮
-                    TextButton(
-                        onClick = {
-                            createInputText = ""
-                            showCreateDialog = true
-                        }
-                    ) {
-                        Icon(LxIcons.Add, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("新建歌单")
-                    }
-
-                    Spacer(Modifier.width(4.dp))
-
-                    TextButton(onClick = onBack) {
-                        Text("完成", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-
-            // 提示副标题
+            // 顶部操作栏：透明无卡片底，不再是一条白块
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "共 ${userPlaylists.size} 个自建歌单 · 长按右侧把手拖拽排序",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(LxRadius.pill)
+                        .clickable {
+                            selectedIds = if (allSelected) emptySet()
+                            else userPlaylists.map { it.id }.toSet()
+                        }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (allSelected) MaterialTheme.colorScheme.primary
+                                else Color.Transparent
+                            )
+                            .border(
+                                1.5.dp,
+                                if (allSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (allSelected) {
+                            Icon(
+                                imageVector = LxIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (selectedIds.isEmpty()) "全选" else "已选 ${selectedIds.size} 项",
+                        style = com.example.lxmusic.ui.design.LxTheme.type.meta,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                LxTextButton(onClick = {
+                    createInputText = ""
+                    showCreateDialog = true
+                }) {
+                    Icon(LxIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(2.dp))
+                    Text("新建歌单", fontWeight = FontWeight.SemiBold)
+                }
+                LxTextButton(onClick = onBack) {
+                    Text("完成", fontWeight = FontWeight.SemiBold)
+                }
             }
+
+            Text(
+                text = "共 ${userPlaylists.size} 个自建歌单 · 长按拖动排序",
+                style = com.example.lxmusic.ui.design.LxTheme.type.meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
 
             if (userPlaylists.isEmpty()) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
                             imageVector = LxIcons.LibraryMusic,
                             contentDescription = null,
-                            modifier = Modifier.size(56.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            modifier = Modifier.size(52.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             "暂无自建歌单",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = com.example.lxmusic.ui.design.LxTheme.type.headline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "点击右上角「新建歌单」快速创建",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            "点击右上角「新建歌单」创建",
+                            style = com.example.lxmusic.ui.design.LxTheme.type.meta,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         )
                     }
                 }
             } else {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(LxSpacing.s)
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     items(userPlaylists.size, key = { userPlaylists[it].id }) { idx ->
                         val pl = userPlaylists[idx]
@@ -298,137 +282,133 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                         val songCount = playlistSongCounts[pl.id] ?: 0
                         val coverUrl = playlistCovers[pl.id]
 
-                        ReorderableItem(
-                            state = reorderableState,
-                            key = pl.id
-                        ) { isDragging ->
+                        ReorderableItem(state = reorderableState, key = pl.id) { isDragging ->
                             val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 8.dp else 0.dp,
-                                label = "cardElevation"
+                                targetValue = if (isDragging) 6.dp else 0.dp,
+                                label = "cardElevation",
                             )
                             val scale by animateFloatAsState(
                                 targetValue = if (isDragging) 1.02f else 1.0f,
-                                label = "cardScale"
+                                label = "cardScale",
                             )
-
-                            Surface(
+                            val rowShape = LxRadius.md
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .scale(scale)
-                                    .shadow(elevation, LxRadius.lg)
-                                    .longPressDraggableHandle(onDragStarted = {}, onDragStopped = {}),
-                                shape = LxRadius.lg,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                onClick = {
-                                    selectedIds = if (isSelected) selectedIds - pl.id
-                                    else selectedIds + pl.id
-                                }
+                                    .then(
+                                        if (isDragging) Modifier.shadow(elevation, rowShape, clip = false)
+                                        else Modifier
+                                    )
+                                    .clip(rowShape)
+                                    .background(
+                                        if (isSelected) com.example.lxmusic.ui.design.LxTheme.colors.accentSoft
+                                        else Color.Transparent
+                                    )
+                                    .longPressDraggableHandle(onDragStarted = {}, onDragStopped = {})
+                                    .clickable {
+                                        selectedIds = if (isSelected) selectedIds - pl.id
+                                        else selectedIds + pl.id
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            else Color.Transparent
+                                        )
+                                        .border(
+                                            1.5.dp,
+                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    // 勾选框
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.surfaceVariant
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = LxIcons.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp),
-                                                tint = MaterialTheme.colorScheme.onPrimary
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.width(12.dp))
-
-                                    // 封面图或图标
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(LxRadius.md)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (!coverUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = coverUrl,
-                                                contentDescription = null,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            Icon(
-                                                LxIcons.LibraryMusic,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(24.dp),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.width(12.dp))
-
-                                    // 歌单名与统计
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = pl.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "$songCount 首歌曲",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    // 重命名按钮
-                                    IconButton(
-                                        onClick = {
-                                            renameTargetPlaylist = pl
-                                            renameInputText = pl.name
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
+                                    if (isSelected) {
                                         Icon(
-                                            imageVector = LxIcons.DriveFileRenameOutline,
-                                            contentDescription = "重命名歌单",
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            imageVector = LxIcons.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.onPrimary,
                                         )
                                     }
+                                }
 
-                                    // 拖动排序把手指示
-                                    Box(
-                                        modifier = Modifier.padding(6.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                Spacer(Modifier.width(10.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(com.example.lxmusic.ui.design.LxTheme.colors.surfaceMuted),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (!coverUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = coverUrl,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    } else {
                                         Icon(
-                                            imageVector = LxIcons.DragHandle,
-                                            contentDescription = "拖动排序",
-                                            modifier = Modifier.size(22.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            LxIcons.LibraryMusic,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
+                                }
+
+                                Spacer(Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = pl.name,
+                                        style = com.example.lxmusic.ui.design.LxTheme.type.headline,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "$songCount 首歌曲",
+                                        style = com.example.lxmusic.ui.design.LxTheme.type.meta,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                LxIconButton(
+                                    onClick = {
+                                        renameTargetPlaylist = pl
+                                        renameInputText = pl.name
+                                    },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = LxIcons.DriveFileRenameOutline,
+                                        contentDescription = "重命名歌单",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier.padding(6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = LxIcons.DragHandle,
+                                        contentDescription = "拖动排序",
+                                        modifier = Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
@@ -437,7 +417,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
             }
         }
 
-        // 底部悬浮批量删除操作栏（选中时弹出）
+        // 底部悬浮批量删除栏（单块玻璃卡，不再是大白块）
         AnimatedVisibility(
             visible = selectedIds.isNotEmpty(),
             enter = slideInVertically { it } + fadeIn(),
@@ -445,42 +425,36 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(LxSpacing.l)
+                .padding(LxSpacing.l),
         ) {
-            Surface(
+            com.example.lxmusic.ui.theme.LxGlassCard(
                 shape = LxRadius.xxl,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                material = com.example.lxmusic.ui.effect.LiquidGlassTokens.cardMaterial,
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "已选中 ${selectedIds.size} 个歌单",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
+                        text = "已选 ${selectedIds.size} 项",
+                        style = com.example.lxmusic.ui.design.LxTheme.type.meta,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
-
-                    TextButton(onClick = { selectedIds = emptySet() }) {
-                        Text("取消选择")
-                    }
-
+                    LxTextButton(onClick = { selectedIds = emptySet() }) { Text("取消") }
                     Spacer(Modifier.width(8.dp))
-
-                    Button(
+                    LxButton(
                         onClick = { showDeleteConfirm = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        shape = LxRadius.lg
+                        shape = LxRadius.lg,
                     ) {
-                        Icon(LxIcons.Delete, contentDescription = null, Modifier.size(18.dp))
+                        Icon(LxIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("删除 (${selectedIds.size})")
+                        Text("删除")
                     }
                 }
             }
@@ -504,7 +478,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                LxTextButton(
                     onClick = {
                         val newName = renameInputText.trim()
                         if (newName.isNotBlank()) {
@@ -525,7 +499,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 ) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { renameTargetPlaylist = null }) { Text("取消") }
+                LxTextButton(onClick = { renameTargetPlaylist = null }) { Text("取消") }
             }
         )
     }
@@ -546,7 +520,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                LxTextButton(
                     onClick = {
                         val name = createInputText.trim()
                         if (name.isNotBlank()) {
@@ -570,7 +544,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 ) { Text("创建") }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("取消") }
+                LxTextButton(onClick = { showCreateDialog = false }) { Text("取消") }
             }
         )
     }
@@ -583,7 +557,7 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
             title = { Text("确认删除") },
             text = { Text("确定删除选中的 ${selectedIds.size} 个歌单？删除后歌单内的歌曲关联将一并移除，此操作不可恢复。") },
             confirmButton = {
-                TextButton(onClick = {
+                LxTextButton(onClick = {
                     val toDelete = selectedIds.toList()
                     scope.launch(Dispatchers.IO) {
                         toDelete.forEach { id ->
@@ -603,9 +577,8 @@ fun PlaylistManagerPage(onBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
+                LxTextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
             }
         )
     }
 }
-
