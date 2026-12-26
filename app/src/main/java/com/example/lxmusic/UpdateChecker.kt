@@ -419,7 +419,8 @@ object UpdateChecker {
         urls: List<String>,
         onProgress: (downloaded: Long, total: Long) -> Unit,
         expectedSize: Long = 0L,
-        expectedSha256: String = ""
+        expectedSha256: String = "",
+        apkVersionName: String = ""
     ): Uri? = withContext(Dispatchers.IO) {
         val candidates = urls.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (candidates.isEmpty()) return@withContext null
@@ -453,7 +454,7 @@ object UpdateChecker {
                 if (!ok) continue
                 rememberBestSource(context, url)
                 Log.i(TAG, "下载完成并校验通过: $url (${cacheFile.length()} bytes)")
-                val saved = saveToPublicDownload(context, cacheFile)
+                val saved = saveToPublicDownload(context, cacheFile, apkVersionName)
                 return@withContext saved ?: FileProvider.getUriForFile(
                     context, "${context.packageName}.fileprovider", cacheFile
                 )
@@ -797,9 +798,11 @@ object UpdateChecker {
      * - Android 9- (API 28-)：直接写入公共目录（需 WRITE_EXTERNAL_STORAGE 权限，
      *   无权限时降级为缓存文件 + FileProvider）
      */
-    private fun saveToPublicDownload(context: Context, source: File): Uri? {
+    private fun saveToPublicDownload(context: Context, source: File, apkVersionName: String = ""): Uri? {
         return try {
-            val fileName = "LxMusic_v${BuildConfig.VERSION_NAME}.apk"
+            val vName = apkVersionName.trim().removePrefix("v").removePrefix("V")
+                .ifBlank { BuildConfig.VERSION_NAME }
+            val fileName = "LxMusic_v${vName}.apk"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 // Android 10+：MediaStore（分区存储，公共目录必须走 MediaStore）
                 val values = android.content.ContentValues().apply {

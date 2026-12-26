@@ -278,18 +278,24 @@ fun AppUpdateDialog(
                             onIgnoreVersion()
                             onDismiss()
                         },
-                        enabled = !isDownloading
+                        enabled = !isDownloading,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 8.dp,
+                            vertical = 8.dp
+                        )
                     ) {
                         Text(
                             text = "不再提示",
-                            color = colors.textSecondary
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
                     // 右侧动作按钮组
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(LxSpacing.s)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         LxTextButton(
                             onClick = {
@@ -300,9 +306,17 @@ fun AppUpdateDialog(
                                     isDownloading = false
                                 }
                                 onDismiss()
-                            }
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = 8.dp,
+                                vertical = 8.dp
+                            )
                         ) {
-                            Text(if (isDownloading) "取消" else "稍后")
+                            Text(
+                                if (isDownloading) "取消" else "稍后",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
 
                         LxButton(
@@ -323,6 +337,7 @@ fun AppUpdateDialog(
                                             urls = urls,
                                             expectedSize = updateInfo.assetSize,
                                             expectedSha256 = updateInfo.sha256,
+                                            apkVersionName = updateInfo.versionName,
                                             onProgress = { downloaded, total ->
                                                 downloadedBytes = downloaded
                                                 if (total > 0) {
@@ -370,15 +385,23 @@ fun AppUpdateDialog(
                                     }
                                 }
                             },
-                            enabled = !isDownloading
+                            enabled = !isDownloading,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = 14.dp,
+                                vertical = 10.dp
+                            )
                         ) {
                             Icon(
                                 imageVector = LxIcons.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("立即更新")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "立即更新",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }

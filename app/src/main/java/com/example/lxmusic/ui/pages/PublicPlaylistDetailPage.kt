@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -110,9 +111,16 @@ fun PublicPlaylistDetailPage(
     isPlaying: Boolean = false,
     onLocateReady: (() -> Unit) -> Unit = {},
     onAddToQueueNext: ((SongInfo) -> Unit)? = null,
+    onSelectionModeChange: (Boolean) -> Unit = {},
     backdrop: com.kyant.backdrop.Backdrop? = null,
     liquidGlass: Boolean = false,
     hasCustomWallpaper: Boolean = false,
+    // 作为「我的」页二级 tab 打开时：顶栏交给 MainActivity 的 Scaffold 统一渲染（和酷狗歌单详情一致），
+    // 页面自身不再画 CollectionTopBar，避免整个顶栏跟着页面内容一起滑动。
+    showInternalTopBar: Boolean = true,
+    onHeaderCollapsedChange: (Boolean) -> Unit = {},
+    onMenuReady: ((() -> Unit)?) -> Unit = {},
+    onTitleChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -184,10 +192,24 @@ fun PublicPlaylistDetailPage(
         derivedStateOf { selectMode || (headerShown && listState.firstVisibleItemIndex > 0) }
     }
 
+    LaunchedEffect(headerCollapsed) { onHeaderCollapsedChange(headerCollapsed) }
+    LaunchedEffect(displayName) { onTitleChange(displayName) }
+    LaunchedEffect(showInternalTopBar) {
+        onMenuReady(if (showInternalTopBar) null else ({ showPlaylistMenuSheet = true }))
+    }
+
     // 多选模式下拦截返回键退出多选（其它时候仍交给 MainActivity 全局 BackHandler）
     BackHandler(enabled = selectMode) {
         selectMode = false
         selectedFiles = emptySet()
+    }
+
+    // 多选（批量管理）期间通知外部隐藏播放条/底栏，与酷狗官方歌单详情页行为一致
+    LaunchedEffect(selectMode) {
+        onSelectionModeChange(selectMode)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onSelectionModeChange(false) }
     }
 
     // 判断当前歌单是否属于登录账号（自建歌单 / 我喜欢），用于决定是否展示管理入口
@@ -485,62 +507,48 @@ fun PublicPlaylistDetailPage(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            // 顶栏与榜单详情统一：圆形材质按键 + 分类标题；头部滚出后标题换成歌单名
-            CollectionTopBar(
-                label = "歌单",
-                title = displayName,
-                collapsed = headerCollapsed,
-                onBack = onBack,
-                backdrop = backdrop,
-                liquidGlass = liquidGlass,
-                hasCustomWallpaper = hasCustomWallpaper,
-            ) {
-                CollectionCircleButton(
-                    icon = LxIcons.MyLocation,
-                    contentDescription = "定位当前播放",
-                    onClick = { locateToCurrentSong() },
+            // 顶栏与榜单详情统一：圆形材质按键 + 分类标题；头部滚出后标题换成歌单名。
+            // 二级 tab 模式下由 MainActivity Scaffold 顶栏接管（和酷狗歌单详情同结构）。
+            if (showInternalTopBar) {
+                CollectionTopBar(
+                    label = "歌单",
+                    title = displayName,
+                    collapsed = headerCollapsed,
+                    onBack = onBack,
                     backdrop = backdrop,
                     liquidGlass = liquidGlass,
                     hasCustomWallpaper = hasCustomWallpaper,
-                )
-                Spacer(Modifier.width(8.dp))
-                CollectionCircleButton(
-                    icon = LxIcons.MoreVert,
-                    contentDescription = "更多",
-                    onClick = { showPlaylistMenuSheet = true },
-                    backdrop = backdrop,
-                    liquidGlass = liquidGlass,
-                    hasCustomWallpaper = hasCustomWallpaper,
-                )
+                ) {
+                    CollectionCircleButton(
+                        icon = LxIcons.MyLocation,
+                        contentDescription = "定位当前播放",
+                        onClick = { locateToCurrentSong() },
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = hasCustomWallpaper,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    CollectionCircleButton(
+                        icon = LxIcons.MoreVert,
+                        contentDescription = "更多",
+                        onClick = { showPlaylistMenuSheet = true },
+                        backdrop = backdrop,
+                        liquidGlass = liquidGlass,
+                        hasCustomWallpaper = hasCustomWallpaper,
+                    )
+                }
             }
 
             // 必须 fillMaxWidth：Column 里 weight(1f) 只占高度，宽度包裹内容会让
             // 加载圈与空态提示贴在左边而不是居中
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                when {
-                    isLoading -> CircularWavyProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    loadError || songs.isEmpty() -> Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (loadError) "该歌单暂时无法读取（可能受隐私/版权限制）" else "歌单中暂无歌曲",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        LxButton(onClick = onBack, shape = LxRadius.xl) {
-                            Text(if (loadError) "返回换一个歌单" else "返回")
-                        }
-                    }
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = listState,
-                        contentPadding = PaddingValues(bottom = 140.dp)
-                    ) {
+                // 头部先渲染（封面/标题/数量直接用入口传入的数据），歌曲加载/失败只占列表区，
+                // 打开页面时不会先出现一整屏空白再突然长出头部（避免切页闪烁）。
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 140.dp)
+                ) {
                         item(key = "header") {
                             if (selectMode) {
                                 // 多选头部：全选 + 完成（与酷狗官方歌单详情页同款）
@@ -636,6 +644,36 @@ fun PublicPlaylistDetailPage(
                                 )
                             }
                         }
+                        if (isLoading && songs.isEmpty()) {
+                            item(key = "loading") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 72.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularWavyProgressIndicator(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                        } else if (loadError || songs.isEmpty()) {
+                            item(key = "empty") {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (loadError) "该歌单暂时无法读取（可能受隐私/版权限制）" else "歌单中暂无歌曲",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    LxButton(onClick = onBack, shape = LxRadius.xl) {
+                                        Text(if (loadError) "返回换一个歌单" else "返回")
+                                    }
+                                }
+                            }
+                        } else {
                         itemsIndexed(songs, key = { _, song -> song.filePath }) { index, song ->
                             val isSelected = song.filePath in selectedFiles
                             var showSheet by remember(song.filePath) { mutableStateOf(false) }
@@ -777,8 +815,8 @@ fun PublicPlaylistDetailPage(
                                 }
                             }
                         }
+                        }
                     }
-                }
                 CollectionScrollToTopButton(listState = listState, visible = !selectMode)
             }
         }

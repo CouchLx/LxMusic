@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.lxmusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
-        versionName = "3.7.66"
+        versionCode = 14
+        versionName = "3.7.67"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

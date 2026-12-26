@@ -1,20 +1,20 @@
 {
-  "versionCode": 13,
-  "versionName": "3.7.66",
-  "desc": "外观与默认设置优化，播放器细节修复",
-  "apkUrl": "https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
+  "versionCode": 14,
+  "versionName": "3.7.67",
+  "desc": "优化歌单详情页切换与弹窗显示，修复界面闪动问题",
+  "apkUrl": "https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
   "apkMirrors": [
-    "https://g.blfrp.cn/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://ghproxy.monkeyray.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://cfgh.ikgy.top/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://ghgo.de5.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://down.mxw.xx.kg/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://jiashu.1win.eu.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://ghproxy.icu/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://gh-proxy.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://ghproxy.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk",
-    "https://gh-proxy.com/https://github.com/CouchLx/LxMusic/releases/download/v3.7.66/app-release.apk"
+    "https://g.blfrp.cn/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://ghproxy.monkeyray.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://cfgh.ikgy.top/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://ghgo.de5.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://down.mxw.xx.kg/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://jiashu.1win.eu.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://ghproxy.icu/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://gh-proxy.org/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://ghproxy.net/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk",
+    "https://gh-proxy.com/https://github.com/CouchLx/LxMusic/releases/download/v3.7.67/app-release.apk"
   ],
-  "size": 28708016,
-  "sha256": "86df911ccfa975d599ec494e9976ade632680d36d5cd72605de4de1bb3976f31"
+  "size": 28724400,
+  "sha256": "42016af15b239f4686306872647544c50e27e02bc7e3f17950b4eb581486e85a"
 }

@@ -1152,6 +1152,10 @@ fun AppScaffold(
     }
     var showRankDetail by remember { mutableStateOf<RankItem?>(null) }
     var showPublicPlaylist by remember { mutableStateOf<PublicPlaylistProviders.PublicPlaylist?>(null) }
+    // 「我的」页网易云 / QQ 我的歌单：走二级 tab（和酷狗平台我的歌单同一套切页动画），不再用覆盖层
+    var selectedPublicPlaylist by remember { mutableStateOf<PublicPlaylistProviders.PublicPlaylist?>(null) }
+    var tabPublicPlaylistTitle by remember { mutableStateOf("") }
+    var tabPublicPlaylistMenuAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showPublicAlbum by remember { mutableStateOf<SearchAlbumItem?>(null) }
     var showLoginPage by rememberSaveable { mutableStateOf(false) }
     var loginVersion by rememberSaveable { mutableIntStateOf(0) }
@@ -1679,7 +1683,7 @@ fun AppScaffold(
         (selectedTab == 11 && !isGuest) ||
         selectedTab == 12 || selectedTab == 13 || selectedTab == 14 ||
         selectedTab == 15 || selectedTab == 16 || selectedTab == 17 || selectedTab == 18 ||
-        selectedTab == 19 || selectedTab == 20
+        selectedTab == 19 || selectedTab == 20 || selectedTab == 21
     // 展开/收起只切状态：动画由 morph 自己跑（spring / 250ms）
     suspend fun expandPlayer(@Suppress("UNUSED_PARAMETER") fromY: Float? = null) {
         playerMorph.keepOpen = true
@@ -1731,6 +1735,10 @@ fun AppScaffold(
             selectedTab == 16 -> selectedTab = 11
             selectedTab == 17 -> selectedTab = previousTab
             selectedTab == 20 -> selectedTab = 2
+            selectedTab == 21 -> {
+                tabPublicPlaylistMenuAction = null
+                selectedTab = 2
+            }
         }
     }
 
@@ -1823,6 +1831,15 @@ fun AppScaffold(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         )
+        val overlayActive = showRankDetail != null || showPublicPlaylist != null ||
+            showPublicAlbum != null || showLoginPage || showNeteaseLoginPage || showQqLoginPage
+        // 覆盖层打开时，底层顶栏跟着淡出（即使当前 tab 的顶栏会被覆盖页顶栏取代，也先淡出而不是瞬间消失），
+        // 避免“外层页面/顶栏闪一下”再进入覆盖层。
+        val overlayTopBarAlpha by animateFloatAsState(
+            targetValue = if (overlayActive) 0f else 1f,
+            animationSpec = tween(if (overlayActive) 160 else 220),
+            label = "overlayTopBarAlpha"
+        )
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             containerColor = Color.Transparent,
@@ -1830,6 +1847,7 @@ fun AppScaffold(
             topBar = {
                 AnimatedContent(
                     targetState = selectedTab,
+                    modifier = Modifier.graphicsLayer { alpha = overlayTopBarAlpha },
                     transitionSpec = {
                         // 顶层 tab（首页/发现/我的）统一用同向横移 + 交叉淡化，
                         // 并且三段顶栏高度一致（现代 = 状态栏 + 54dp，原生 = 状态栏 + 64dp），
@@ -1861,13 +1879,14 @@ fun AppScaffold(
                 ) { currentTab ->
                     if (showLoginPage || showNeteaseLoginPage || showQqLoginPage) {
                         // 登录页面不显示标题栏
-                    } else if (currentTab == 1 || showRankDetail != null || showPublicPlaylist != null || showPublicAlbum != null) {
+                    } else if (currentTab == 1) {
                         // 发现页 / 榜单详情 / 公开歌单详情 / 专辑详情：页面自带顶栏，不再显示额外标题栏。
                         // "发现"顶层 tab 补一个等高的透明占位：三个顶层页面的顶栏槽位高度恒定，
                         // 切换时 AnimatedContent 不会压缩/拉伸顶栏区域。
-                        if (currentTab == 1 && showRankDetail == null &&
-                            showPublicPlaylist == null && showPublicAlbum == null
-                        ) {
+                        // 只要当前是发现页就始终保留等高透明占位（覆盖层打开时也保留）：
+                        // 占位本身不可见，但能避免 overlay 打开瞬间 Scaffold innerPadding 从
+                        // 顶栏高度骤降到 0，导致底层发现页/内容区重新布局闪一下。
+                        if (currentTab == 1) {
                             val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars
                                 .asPaddingValues()
                                 .calculateTopPadding()
@@ -2152,6 +2171,44 @@ fun AppScaffold(
                                 icon = LxIcons.MoreVert,
                                 contentDescription = "更多",
                                 onClick = { collectionShareTitle = searchPlaylistName.ifBlank { "歌单详情" } },
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                        }
+                    } else if (currentTab == 21) {
+                        // 「我的」页网易云/QQ 歌单详情：与酷狗歌单详情（8..10）同一套顶栏结构，
+                        // 顶栏固定在 Scaffold、随页面切换只做淡入淡出，不再跟着内容一起滑动。
+                        val playlistTitle = tabPublicPlaylistTitle.ifBlank {
+                            selectedPublicPlaylist?.name ?: stringResource(R.string.title_playlist_detail)
+                        }
+                        CollectionTopBar(
+                            label = "歌单",
+                            title = playlistTitle,
+                            collapsed = playlistHeaderCollapsed,
+                            onBack = {
+                                tabPublicPlaylistMenuAction = null
+                                selectedTab = 2
+                            },
+                            backdrop = glassBackdrop,
+                            liquidGlass = liquidGlass,
+                            hasCustomWallpaper = backgroundImageUri != null,
+                        ) {
+                            CollectionCircleButton(
+                                icon = LxIcons.MyLocation,
+                                contentDescription = stringResource(R.string.action_locate),
+                                onClick = { playlistLocateAction?.invoke() },
+                                enabled = playlistLocateAction != null,
+                                backdrop = glassBackdrop,
+                                liquidGlass = liquidGlass,
+                                hasCustomWallpaper = backgroundImageUri != null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            CollectionCircleButton(
+                                icon = LxIcons.MoreVert,
+                                contentDescription = "更多",
+                                onClick = { tabPublicPlaylistMenuAction?.invoke() },
+                                enabled = tabPublicPlaylistMenuAction != null,
                                 backdrop = glassBackdrop,
                                 liquidGlass = liquidGlass,
                                 hasCustomWallpaper = backgroundImageUri != null,
@@ -2496,8 +2553,6 @@ fun AppScaffold(
                 WallpaperBackdrop(path = backgroundImageUri, alpha = bgOpacity, blurFraction = bgBlur)
             }
 
-            val overlayActive = showRankDetail != null || showPublicPlaylist != null ||
-                showPublicAlbum != null || showLoginPage || showNeteaseLoginPage || showQqLoginPage
             // 覆盖页右侧滑入/滑出时，底层页面同步向左轻移并淡出（与二级 tab 页切换一致），
             // 避免透明覆盖页滑出时与底层内容重叠发脏
             val underlyingAlpha by animateFloatAsState(
@@ -2590,10 +2645,17 @@ fun AppScaffold(
                     // 榜单详情打开时顶栏是 Scaffold 里的真实 TopAppBar，仍需按 innerPadding 让位。
                     val isDiscoverList = tab == 1 &&
                         showPublicPlaylist == null && showPublicAlbum == null
+                    // 覆盖层打开时 Scaffold 顶栏会被隐藏，innerPadding 顶部会立刻变成 0；
+                    // 底层页面（尤其搜索页）如果跟着改 padding 就会在淡出时整体往上跳一下。
+                    // 这里在覆盖层期间冻结顶栏高度，等覆盖层关闭后再恢复正常计算。
+                    val rawTopPadding = innerPadding.calculateTopPadding()
+                    var frozenTopPadding by remember { mutableStateOf(rawTopPadding) }
+                    if (!overlayActive) frozenTopPadding = rawTopPadding
+                    val effectiveTopPadding = if (overlayActive) frozenTopPadding else rawTopPadding
                     val tabTopPadding = if (isThisModernHome || isModernMine || isDiscoverList) 0.dp
-                        else innerPadding.calculateTopPadding()
+                        else effectiveTopPadding
                     // 悬浮顶栏时首屏内容的下移量（滚动后内容从顶栏下方穿过）——胶囊顶栏两主题通用
-                    val floatingTopContentPadding = innerPadding.calculateTopPadding()
+                    val floatingTopContentPadding = effectiveTopPadding
                     // 内容层顶部（首页/我的）与底部（显示底栏时）做歌词同款渐隐。
                     // **不再区分有没有壁纸**：无壁纸时渐隐到背景色，有壁纸时露出壁纸，
                     // 保证两种状态下顶栏/底栏的渐变观感一致。
@@ -2775,8 +2837,8 @@ fun AppScaffold(
                             },
                             onNeteaseAuthChanged = { neteaseVersion++ },
                             onNeteasePlaylistClick = { id, name, cover, count, creator ->
-                                // 复用公开歌单详情覆盖层：平台 wy + 登录态下走官方接口（私密歌单也能读）
-                                showPublicPlaylist = PublicPlaylistProviders.PublicPlaylist(
+                                // 与酷狗「我的歌单」一致：走二级 tab 切入（整页滑入 + 顶栏同步过渡）
+                                selectedPublicPlaylist = PublicPlaylistProviders.PublicPlaylist(
                                     platform = "wy",
                                     id = id.toString(),
                                     name = name,
@@ -2784,15 +2846,23 @@ fun AppScaffold(
                                     trackCount = count,
                                     creator = creator
                                 )
+                                tabPublicPlaylistTitle = name
+                                tabPublicPlaylistMenuAction = null
+                                playlistHeaderCollapsed = false
+                                selectedTab = 21
                             },
                             onQqPlaylistClick = { id, name, cover, count ->
-                                showPublicPlaylist = PublicPlaylistProviders.PublicPlaylist(
+                                selectedPublicPlaylist = PublicPlaylistProviders.PublicPlaylist(
                                     platform = "tx",
                                     id = id,
                                     name = name,
                                     coverUrl = cover,
                                     trackCount = count
                                 )
+                                tabPublicPlaylistTitle = name
+                                tabPublicPlaylistMenuAction = null
+                                playlistHeaderCollapsed = false
+                                selectedTab = 21
                             },
                             onManagePlaylists = { selectedTab = 15 },
                             onManagePlatformPlaylists = { platform ->
@@ -3097,6 +3167,31 @@ fun AppScaffold(
                             onAddToQueueNext = { song -> addToQueueNext(song) },
                             onSelectionModeChange = { isSelectionModeActive = it }
                         )
+                        21 -> {
+                            val playlist = selectedPublicPlaylist
+                            if (playlist != null) {
+                                PublicPlaylistDetailPage(
+                                    playlist = playlist,
+                                    onBack = {
+                                        tabPublicPlaylistMenuAction = null
+                                        selectedTab = 2
+                                    },
+                                    onPlaySong = { songs, index -> playOnlineSong(songs, index) },
+                                    currentPlayingPath = currentSong?.filePath,
+                                    isPlaying = isPlaying,
+                                    onLocateReady = { playlistLocateAction = it },
+                                    onAddToQueueNext = { song -> addToQueueNext(song) },
+                                    onSelectionModeChange = { isSelectionModeActive = it },
+                                    backdrop = wallpaperBackdrop,
+                                    liquidGlass = liquidGlass,
+                                    hasCustomWallpaper = backgroundImageUri != null,
+                                    showInternalTopBar = false,
+                                    onHeaderCollapsedChange = { playlistHeaderCollapsed = it },
+                                    onMenuReady = { tabPublicPlaylistMenuAction = it },
+                                    onTitleChange = { tabPublicPlaylistTitle = it },
+                                )
+                            }
+                        }
                         17 -> PlaylistManagePage(
                             onBack = { selectedTab = previousTab },
                             platform = when (managePlaylistPlatform) {
@@ -3522,6 +3617,7 @@ fun AppScaffold(
                         isPlaying = isPlaying,
                         onLocateReady = { playlistLocateAction = it },
                         onAddToQueueNext = { song -> addToQueueNext(song) },
+                        onSelectionModeChange = { isSelectionModeActive = it },
                         backdrop = wallpaperBackdrop,
                         liquidGlass = liquidGlass,
                         hasCustomWallpaper = backgroundImageUri != null

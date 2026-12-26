@@ -939,7 +939,11 @@ fun SearchPage(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onPublicPlaylistClick(playlist) }
+                                    .clickable {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        onPublicPlaylistClick(playlist)
+                                    }
                                     .padding(horizontal = 16.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
