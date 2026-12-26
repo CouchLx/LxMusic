@@ -26,8 +26,6 @@ data class ThemePack(
     val material: PackMaterial = PackMaterial.Glass,
     /** 外壳材质（底栏/播放条）；null = 跟随 [material] */
     val chromeMaterial: PackMaterial? = null,
-    /** 播放页封面形状；Default = 跟随用户自己的开关 */
-    val coverStyle: LxCoverStyle = LxCoverStyle.Default,
     /** 推荐标签样式；Default = 现有样式 */
     val tagStyle: LxTagStyle = LxTagStyle.Default,
     /**
@@ -105,7 +103,7 @@ object LxThemePacks {
 
     /**
      * 五套默认主题包：色相拉开（蓝 / 粉 / 青绿 / 石墨 / 暖棕），
-     * 材质、圆角、封面与标签形态也各自错开，切换时能一眼看出区别。
+     * 材质、圆角与标签形态也各自错开，切换时能一眼看出区别。
      */
     val builtIns: List<ThemePack> = listOf(
         ThemePack(
@@ -123,17 +121,15 @@ object LxThemePacks {
             seedHex = "C97B93",
             cornerScale = 1.25f,
             material = PackMaterial.Paper,
-            coverStyle = LxCoverStyle.Rounded,
             tagStyle = LxTagStyle.Text,
         ),
         ThemePack(
             id = "celadon",
             name = "竹韵青瓷",
-            description = "低饱和青绿、柔和圆角、圆形封面与胶囊标签",
+            description = "低饱和青绿、柔和圆角与胶囊标签",
             seedHex = "4E8A78",
             cornerScale = 1.1f,
             material = PackMaterial.Glass,
-            coverStyle = LxCoverStyle.Circle,
             tagStyle = LxTagStyle.Pill,
         ),
         ThemePack(
@@ -143,17 +139,15 @@ object LxThemePacks {
             seedHex = "2E3440",
             cornerScale = 0.7f,
             material = PackMaterial.Flat,
-            coverStyle = LxCoverStyle.Rounded,
             tagStyle = LxTagStyle.Badge,
         ),
         ThemePack(
             id = "amber-cafe",
             name = "琥珀咖啡馆",
-            description = "暖棕、纸面质感、黑胶封面与胶囊标签",
+            description = "暖棕、纸面质感与胶囊标签",
             seedHex = "B07A45",
             cornerScale = 1.0f,
             material = PackMaterial.Paper,
-            coverStyle = LxCoverStyle.Vinyl,
             tagStyle = LxTagStyle.Pill,
         ),
     )

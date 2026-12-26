@@ -611,9 +611,9 @@ fun SettingsPage(
     onSettingsSubPageChange: (String?) -> Unit = {},
     themeDarkMode: String = "auto",
     onThemeDarkModeChange: (String) -> Unit = {},
-    themeSeedColor: String = "0061A4",
+    themeSeedColor: String = "FF0087",
     onThemeSeedColorChange: (String) -> Unit = {},
-    themePaletteStyle: String = "TonalSpot",
+    themePaletteStyle: String = "Vibrant",
     onThemePaletteStyleChange: (String) -> Unit = {},
     themeColorAnimation: Boolean = true,
     onThemeColorAnimationChange: (Boolean) -> Unit = {},
@@ -1470,7 +1470,7 @@ internal fun SettingsGeneralContent(
         mutableStateOf(
             settingsPrefs.getBoolean(
                 com.example.lxmusic.data.SettingsRepository.Keys.NOTIFICATION_EXIT_BUTTON,
-                false
+                true
             )
         )
     }

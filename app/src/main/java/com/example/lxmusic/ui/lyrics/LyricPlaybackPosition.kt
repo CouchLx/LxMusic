@@ -71,7 +71,7 @@ internal fun rememberInterpolatedPlaybackPositionState(
 
     LaunchedEffect(isPlaying, playbackSpeed, lifecycleOwner, frameIntervalNanos) {
         if (!isPlaying) {
-            state.renderedPositionMs = currentTimeMs
+            // 暂停后不再用轮询到的外部进度硬覆盖帧插值位置（由上面的锚点逻辑按阈值平滑对齐）
             return@LaunchedEffect
         }
 
@@ -164,7 +164,9 @@ internal fun shouldSnapInterpolatedPlaybackPosition(
     snapThresholdMs: Long = InterpolatedPlaybackResyncThresholdMs
 ): Boolean {
     if (!isPlaying) {
-        return true
+        // 暂停时进度源是 500ms 轮询值：只在小偏差内保留帧插值位置，避免歌词
+        // 在暂停瞬间向后跳一下再弹回来（淡入淡出延迟暂停时更明显）
+        return abs(externalPositionMs - renderedPositionMs) >= snapThresholdMs
     }
     return abs(externalPositionMs - renderedPositionMs) >= snapThresholdMs
 }

@@ -34,7 +34,7 @@ object PluginSourceProvider {
      */
     fun isResolveFirst(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_RESOLVE_FIRST, false)
+            .getBoolean(KEY_RESOLVE_FIRST, true)
 
     fun setResolveFirst(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

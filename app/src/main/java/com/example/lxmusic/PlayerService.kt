@@ -104,6 +104,9 @@ class PlayerService : MediaSessionService() {
     private var fadeGeneration = 0L
     // 当前是否处于淡入阶段（用于避免新曲出声回调重复触发淡入）
     private var fadeInActive = false
+    // 暂停淡出进行中：期间再次 play() 表示取消暂停（恢复音量并保持播放），
+    // 重复 pause() 也不重启淡出，避免按钮状态来回跳/淡出被反复拉长。
+    private var pauseFadePending = false
     // 交叉淡化后等待下一次真正出声时淡入
     private var pendingCrossfadeIn = false
     private var noisyConfirmAttempts = 0
@@ -129,6 +132,8 @@ class PlayerService : MediaSessionService() {
         const val NOTIFICATION_ID = 1001
         /** 通知栏「退出」按钮触发的会话自定义命令 */
         const val ACTION_EXIT_APP = "com.example.lxmusic.action.EXIT_APP"
+        /** 通知栏占位命令（Android 16+ / HyperOS 语义槽位排布用，无操作） */
+        const val ACTION_NOTIFICATION_SPACER = "com.example.lxmusic.action.NOTIFICATION_SPACER"
 
         /**
          * 服务侧正在做淡入淡出时，UI 不要用中间音量覆盖用户音量状态，
@@ -578,13 +583,29 @@ class PlayerService : MediaSessionService() {
             private fun previousItemNow() =
                 if (hasPreviousMediaItem()) super.seekToPreviousMediaItem() else super.seekTo(0, 0)
 
+            override fun play() {
+                // 暂停淡出还没落定就再次播放：取消暂停，音量淡回并保持播放。
+                // 此时底层播放器仍在出声（playWhenReady 还没置 false），不能走 super.play()。
+                if (pauseFadePending) {
+                    pauseFadePending = false
+                    cancelVolumeFade()
+                    pendingCrossfadeIn = false
+                    startFadeIn(fadeDurationMs().coerceAtLeast(120))
+                    return
+                }
+                super.play()
+            }
+
             override fun pause() {
                 pendingCrossfadeIn = false
                 // 未在播放 / 服务重建等内部暂停不做淡出
                 if (!isPlaying) {
+                    cancelVolumeFade()
                     super.pause()
                     return
                 }
+                // 淡出已在进行：忽略重复暂停，避免每次点击都把淡出重置拉长
+                if (pauseFadePending) return
                 val duration = fadeDurationMs()
                 if (!playbackFadeEnabled() || duration <= 0) {
                     // 暂停时中断进行中的淡入，避免暂停后音量还在自己往上涨
@@ -653,6 +674,7 @@ class PlayerService : MediaSessionService() {
                         .buildUpon()
                         .add(SessionCommand(ACTION_SET_SKIP_SILENCE, android.os.Bundle.EMPTY))
                         .add(SessionCommand(ACTION_EXIT_APP, android.os.Bundle.EMPTY))
+                        .add(SessionCommand(ACTION_NOTIFICATION_SPACER, android.os.Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -676,6 +698,11 @@ class PlayerService : MediaSessionService() {
                     }
                     if (customCommand.customAction == ACTION_EXIT_APP) {
                         exitPlaybackAndApp()
+                        return com.google.common.util.concurrent.Futures.immediateFuture(
+                            SessionResult(SessionResult.RESULT_SUCCESS)
+                        )
+                    }
+                    if (customCommand.customAction == ACTION_NOTIFICATION_SPACER) {
                         return com.google.common.util.concurrent.Futures.immediateFuture(
                             SessionResult(SessionResult.RESULT_SUCCESS)
                         )
@@ -960,6 +987,7 @@ class PlayerService : MediaSessionService() {
         volumeFadeJob?.cancel()
         volumeFadeJob = null
         fadeInActive = false
+        pauseFadePending = false
         isFadingVolume = false
     }
 
@@ -975,6 +1003,7 @@ class PlayerService : MediaSessionService() {
         cancelVolumeFade()
         val gen = fadeGeneration
         isFadingVolume = true
+        pauseFadePending = true
         volumeFadeJob = serviceScope.launch {
             try {
                 val steps = (durationMs / 40).coerceIn(4, 50)
@@ -986,10 +1015,12 @@ class PlayerService : MediaSessionService() {
                 }
                 if (mediaSession?.player !== player || gen != fadeGeneration) return@launch
                 player.volume = 0f
+                pauseFadePending = false
                 action()
             } finally {
                 if (gen == fadeGeneration) {
                     fadeInActive = false
+                    pauseFadePending = false
                     isFadingVolume = false
                 }
             }
@@ -1254,18 +1285,33 @@ class PlayerService : MediaSessionService() {
         val session = mediaSession ?: return
         val enabled = settingsPrefsForPlayback().getBoolean(
             com.example.lxmusic.data.SettingsRepository.Keys.NOTIFICATION_EXIT_BUTTON,
-            false
+            true
         )
         if (notificationExitEnabled == enabled) return
         notificationExitEnabled = enabled
+        val exitButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+            .setIconResId(R.drawable.ic_notification_exit)
+            .setSessionCommand(SessionCommand(ACTION_EXIT_APP, android.os.Bundle.EMPTY))
+            .setDisplayName("退出播放")
+            .build()
         val buttons = if (enabled) {
-            listOf(
-                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                    .setIconResId(R.drawable.ic_notification_exit)
-                    .setSessionCommand(SessionCommand(ACTION_EXIT_APP, android.os.Bundle.EMPTY))
-                    .setDisplayName("退出播放")
-                    .build()
-            )
+            // Android 16+（含 HyperOS 4）的系统媒体卡片按语义槽位排布：
+            // [自定义0][上一首][播放/暂停][下一首][自定义1]，自定义按钮从两侧开始填。
+            // 放一个透明占位把「退出」挤到最右侧自定义1槽位；老系统仍按通知按钮顺序追加在最后。
+            if (Build.VERSION.SDK_INT >= 36) {
+                listOf(
+                    CommandButton.Builder(CommandButton.ICON_UNDEFINED)
+                        .setIconResId(R.drawable.ic_notification_spacer)
+                        .setSessionCommand(
+                            SessionCommand(ACTION_NOTIFICATION_SPACER, android.os.Bundle.EMPTY)
+                        )
+                        .setDisplayName(" ")
+                        .build(),
+                    exitButton
+                )
+            } else {
+                listOf(exitButton)
+            }
         } else {
             emptyList()
         }

@@ -385,15 +385,11 @@ private fun Color.luminance(): Float {
 // 组件形态（主题包可覆盖的"结构性"选项）
 // ---------------------------------------------------------------------------
 
-/** 播放页/封面形状。Default = 跟随用户自己的开关 */
-enum class LxCoverStyle { Default, Rounded, Circle, Vinyl }
-
 /** 歌曲行里的推荐标签样式。Default = 现有样式（小圆角色块） */
 enum class LxTagStyle { Default, Text, Pill, Badge }
 
 @Immutable
 data class LxComponents(
-    val coverStyle: LxCoverStyle = LxCoverStyle.Default,
     val tagStyle: LxTagStyle = LxTagStyle.Default,
 )
 

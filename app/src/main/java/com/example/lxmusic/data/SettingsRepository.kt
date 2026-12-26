@@ -164,6 +164,8 @@ class SettingsRepository(context: Context) {
         const val SETTINGS_DEFAULT_V6 = "settings_default_v6"
         // 2026-11-19 默认换代标记（主题 → 现代化 / 液态玻璃+随主题取色 → 开 / 封面 → 矩形）
         const val SETTINGS_DEFAULT_V7 = "settings_default_v7"
+        // 新版本默认设置标记：只强制本版本「新增的功能选项」与收藏开关（见 applyReleaseDefaultsV8）
+        const val SETTINGS_DEFAULT_V8 = "settings_default_v8"
     }
 
     // ==================== 主题 ====================
@@ -189,7 +191,7 @@ class SettingsRepository(context: Context) {
             _themePackId = value
             prefs.edit().putString(Keys.THEME_PACK_ID, value).apply()
         }
-    private var _themePackId: String? by mutableStateOf(prefs.getString(Keys.THEME_PACK_ID, null))
+    private var _themePackId: String? by mutableStateOf(prefs.getString(Keys.THEME_PACK_ID, "graphite"))
 
     /**
      * 全局材质档位：glass / paper / flat。
@@ -222,7 +224,7 @@ class SettingsRepository(context: Context) {
             _dynamicColor = value
             prefs.edit().putBoolean(Keys.DYNAMIC_COLOR, value).apply()
         }
-    private var _dynamicColor: Boolean by mutableStateOf(prefs.getBoolean(Keys.DYNAMIC_COLOR, true))
+    private var _dynamicColor: Boolean by mutableStateOf(prefs.getBoolean(Keys.DYNAMIC_COLOR, false))
 
     var themeColorHex: String
         get() = _themeColorHex
@@ -241,7 +243,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putString(Keys.THEME_SEED_COLOR, value).apply()
         }
     private var _themeSeedColor: String by mutableStateOf(
-        prefs.getString(Keys.THEME_SEED_COLOR, "0061A4") ?: "0061A4"
+        prefs.getString(Keys.THEME_SEED_COLOR, "FF0087") ?: "FF0087"
     )
 
     var themePaletteStyle: String
@@ -251,7 +253,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putString(Keys.THEME_PALETTE_STYLE, value).apply()
         }
     private var _themePaletteStyle: String by mutableStateOf(
-        prefs.getString(Keys.THEME_PALETTE_STYLE, "TonalSpot") ?: "TonalSpot"
+        prefs.getString(Keys.THEME_PALETTE_STYLE, "Vibrant") ?: "Vibrant"
     )
 
     var themeDarkMode: String
@@ -303,7 +305,7 @@ class SettingsRepository(context: Context) {
         }
     private var _bottomBarIndicator: Boolean by mutableStateOf(
         // 默认关闭：保持纸面/纯平原有的「只变图标颜色」观感，由用户按需打开
-        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR, false)
+        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR, true)
     )
 
     var bottomBarIndicatorScale: Boolean
@@ -314,7 +316,7 @@ class SettingsRepository(context: Context) {
         }
     private var _bottomBarIndicatorScale: Boolean by mutableStateOf(
         // 默认开启：与玻璃水滴同款的点击/长按放大回弹，可按需关闭只留滑动
-        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR_SCALE, true)
+        prefs.getBoolean(Keys.BOTTOM_BAR_INDICATOR_SCALE, false)
     )
 
     var navBarOpacity: Float
@@ -350,7 +352,7 @@ class SettingsRepository(context: Context) {
             _playerBarWhiteBlend = value
             prefs.edit().putFloat(Keys.PLAYER_BAR_WHITE_BLEND, value).apply()
         }
-    private var _playerBarWhiteBlend: Float by mutableFloatStateOf(prefs.getFloat(Keys.PLAYER_BAR_WHITE_BLEND, 0.8f))
+    private var _playerBarWhiteBlend: Float by mutableFloatStateOf(prefs.getFloat(Keys.PLAYER_BAR_WHITE_BLEND, 1.0f))
 
     var floatingBarOpacity: Float
         get() = _floatingBarOpacity
@@ -411,7 +413,7 @@ class SettingsRepository(context: Context) {
         }
     private var _playerRoundAlbum: Boolean by mutableStateOf(
         // 2026-11-19 起默认「矩形封面」（圆形/黑胶都关）
-        prefs.getBoolean(Keys.PLAYER_ROUND_ALBUM, false)
+        prefs.getBoolean(Keys.PLAYER_ROUND_ALBUM, true)
     )
 
     var playerRotate: Boolean
@@ -430,7 +432,7 @@ class SettingsRepository(context: Context) {
         }
     private var _playerVinylStyle: Boolean by mutableStateOf(
         // 2026-11 起默认关闭（老用户由 SETTINGS_DEFAULT_V5 迁移覆盖一次）
-        prefs.getBoolean(Keys.PLAYER_VINYL_STYLE, false)
+        prefs.getBoolean(Keys.PLAYER_VINYL_STYLE, true)
     )
 
     var playerVinylPointer: Boolean
@@ -461,7 +463,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.RECORD_SHELF_FULL_PREVIEW, value).apply()
         }
     private var _recordShelfFullPreview: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.RECORD_SHELF_FULL_PREVIEW, false)
+        prefs.getBoolean(Keys.RECORD_SHELF_FULL_PREVIEW, true)
     )
 
     /** CD 唱片架：once / loop / next / random */
@@ -513,7 +515,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.PLAYER_MESH_BG, value).apply()
         }
     private var _playerMeshBg: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PLAYER_MESH_BG, false)
+        prefs.getBoolean(Keys.PLAYER_MESH_BG, true)
     )
 
     // ==================== 频谱律动（Mesh）高级参数 ====================
@@ -527,7 +529,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putFloat(Keys.PLAYER_MESH_FLOW_SPEED, value).apply()
         }
     private var _meshFlowSpeed: Float by mutableFloatStateOf(
-        prefs.getFloat(Keys.PLAYER_MESH_FLOW_SPEED, 0.25f)
+        prefs.getFloat(Keys.PLAYER_MESH_FLOW_SPEED, 0.2f)
     )
 
     /** 渲染精度（Surface 缓冲缩放），默认 0.75；越低越省电 */
@@ -538,7 +540,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putFloat(Keys.PLAYER_MESH_RENDER_SCALE, value).apply()
         }
     private var _meshRenderScale: Float by mutableFloatStateOf(
-        prefs.getFloat(Keys.PLAYER_MESH_RENDER_SCALE, 0.75f)
+        prefs.getFloat(Keys.PLAYER_MESH_RENDER_SCALE, 0.25f)
     )
 
     /** 节拍灵敏度，默认 0.1（送进渲染器时 ×2） */
@@ -549,7 +551,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putFloat(Keys.PLAYER_MESH_SENSITIVITY, value).apply()
         }
     private var _meshSensitivity: Float by mutableFloatStateOf(
-        prefs.getFloat(Keys.PLAYER_MESH_SENSITIVITY, 0.1f)
+        prefs.getFloat(Keys.PLAYER_MESH_SENSITIVITY, 0.0f)
     )
 
     /** 网格细分，默认 50（MeiloX 有效范围 10..50，再大内部会 clamp） */
@@ -560,7 +562,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putInt(Keys.PLAYER_MESH_SUBDIVISION, value).apply()
         }
     private var _meshSubdivision: Int by mutableIntStateOf(
-        prefs.getInt(Keys.PLAYER_MESH_SUBDIVISION, 50)
+        prefs.getInt(Keys.PLAYER_MESH_SUBDIVISION, 10)
     )
 
     /** 静态模式：过渡完成后停止动画以省电 */
@@ -713,7 +715,7 @@ class SettingsRepository(context: Context) {
 
     /** 歌词页「隐藏歌词界面控制面板」：开启后歌词页底部隐藏进度条/控制栏，只留「显示控制面板」入口 */
     var lyricsHideControls: Boolean
-        get() = prefs.getBoolean("lyrics_hide_controls", false)
+        get() = prefs.getBoolean("lyrics_hide_controls", true)
         set(value) {
             prefs.edit().putBoolean("lyrics_hide_controls", value).apply()
         }
@@ -770,7 +772,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putFloat(Keys.PLAYER_COVER_LYRIC_FONT_SIZE, value).apply()
         }
     private var _playerCoverLyricFontSize: Float by mutableFloatStateOf(
-        prefs.getFloat(Keys.PLAYER_COVER_LYRIC_FONT_SIZE, 16f)
+        prefs.getFloat(Keys.PLAYER_COVER_LYRIC_FONT_SIZE, 17f)
     )
 
     var playerCoverLyricFontWeight: Float
@@ -852,7 +854,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.PLAYBACK_CROSSFADE_NEXT, value).apply()
         }
     private var _playbackCrossfadeNext: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PLAYBACK_CROSSFADE_NEXT, false)
+        prefs.getBoolean(Keys.PLAYBACK_CROSSFADE_NEXT, true)
     )
 
     var playbackCrossfadeInMs: Int
@@ -872,7 +874,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.PLAYBACK_VOLUME_NORMALIZATION, value).apply()
         }
     private var _playbackVolumeNormalization: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PLAYBACK_VOLUME_NORMALIZATION, false)
+        prefs.getBoolean(Keys.PLAYBACK_VOLUME_NORMALIZATION, true)
     )
 
     var playbackVolumeBalance: Float
@@ -902,7 +904,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.PLAYBACK_PREEMPT_FOCUS, value).apply()
         }
     private var _playbackPreemptFocus: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.PLAYBACK_PREEMPT_FOCUS, false)
+        prefs.getBoolean(Keys.PLAYBACK_PREEMPT_FOCUS, true)
     )
 
     // 其它应用播放媒体时自动暂停：播放中持有音频焦点，焦点被抢占时暂停
@@ -917,6 +919,23 @@ class SettingsRepository(context: Context) {
     )
 
     init {
+        // 全新安装：直接使用本版的字面默认值，不再执行历史默认换代（V4–V7）；
+        // 先把标记写掉，下面的历史迁移块就会全部跳过。
+        // 老用户（已有设置）则照常按各版本迁移走，本版本只由 V8 覆盖「新增选项」。
+        val freshInstall = !prefs.contains(Keys.THEME_MODE) &&
+            !prefs.contains(Keys.SETTINGS_DEFAULT_V4) &&
+            !prefs.contains(Keys.SETTINGS_DEFAULT_V5) &&
+            !prefs.contains(Keys.SETTINGS_DEFAULT_V6) &&
+            !prefs.contains(Keys.SETTINGS_DEFAULT_V7)
+        if (freshInstall) {
+            prefs.edit()
+                .putBoolean(Keys.SETTINGS_DEFAULT_V4, true)
+                .putBoolean(Keys.SETTINGS_DEFAULT_V5, true)
+                .putBoolean(Keys.SETTINGS_DEFAULT_V6, true)
+                .putBoolean(Keys.SETTINGS_DEFAULT_V7, true)
+                .putBoolean(Keys.SETTINGS_DEFAULT_V8, true)
+                .apply()
+        }
         // 迁移旧的 player_settings 值（旧版播放器菜单设置）
         val oldPrefs = context.getSharedPreferences("player_settings", Context.MODE_PRIVATE)
         if (oldPrefs.contains("round_album") && !prefs.contains(Keys.PLAYER_ROUND_ALBUM)) {
@@ -931,11 +950,10 @@ class SettingsRepository(context: Context) {
         // 新版默认配置迁移：圆形封面 / 旋转 / 黑胶唱片 / 指针默认开启。
         // 只补写用户从未动过的项（无 key 才写 true），用户明确关过的保持不动；
         // 新装用户 key 本来就不存在，读默认值即 true，老用户升级同样生效。
-        // 2026-11-19 起默认矩形封面：无 key 的补写 false（V7 还会再统一一次）
-        if (!prefs.contains(Keys.PLAYER_ROUND_ALBUM)) playerRoundAlbum = false
+        // 本版新默认：圆形封面开 / 旋转开 / 黑胶唱机开 / 指针开
+        if (!prefs.contains(Keys.PLAYER_ROUND_ALBUM)) playerRoundAlbum = true
         if (!prefs.contains(Keys.PLAYER_ROTATE)) playerRotate = true
-        // 黑胶唱机 2026-11 起默认关闭
-        if (!prefs.contains(Keys.PLAYER_VINYL_STYLE)) playerVinylStyle = false
+        if (!prefs.contains(Keys.PLAYER_VINYL_STYLE)) playerVinylStyle = true
         if (!prefs.contains(Keys.PLAYER_VINYL_POINTER)) playerVinylPointer = true
         // 2026-10-09 发布换代迁移（SETTINGS_DEFAULT_V4 一次性，强制作废 v3 的"只动没动过的"版本）：
         // 播放页背景默认「流体动态」→「MeiloX 网格渐变」，歌词动效默认「逐字点亮」→「MeiloX 液态歌词」，
@@ -960,7 +978,7 @@ class SettingsRepository(context: Context) {
             // 注意：在这里走属性 setter 会编译报 "Variable cannot be initialized before declaration"
             // —— _bottomBarHeightScale 的声明物理位置在本 init 之后；直接写 prefs，
             // 之后执行到该属性声明时 getFloat 即读到刚写入的 0.85。
-            prefs.edit().putFloat(Keys.BOTTOM_BAR_HEIGHT_SCALE, 0.85f).apply()
+            prefs.edit().putFloat(Keys.BOTTOM_BAR_HEIGHT_SCALE, 0.8f).apply()
             prefs.edit().putBoolean(Keys.PENDING_HOME_REFRESH, false).apply()
             prefs.edit().putBoolean(Keys.SETTINGS_DEFAULT_V4, true).apply()
         }
@@ -969,7 +987,7 @@ class SettingsRepository(context: Context) {
         // 歌词页排版默认「居中」→「居左」；黑胶唱机模式默认「开」→「关」。
         if (!prefs.getBoolean(Keys.SETTINGS_DEFAULT_V5, false)) {
             playerLyricAlignment = "left"
-            playerVinylStyle = false
+            playerVinylStyle = true
             prefs.edit().putBoolean(Keys.SETTINGS_DEFAULT_V5, true).apply()
         }
 
@@ -990,20 +1008,18 @@ class SettingsRepository(context: Context) {
         if (!prefs.getBoolean(Keys.SETTINGS_DEFAULT_V7, false)) {
             themeMode = "modern"
             followThemeColor = true
-            playerRoundAlbum = false
-            playerVinylStyle = false
-            // 默认主题：直接启用内置「晨雾玻璃」主题包（统一成一套默认，不再和「自定义默认种子色」重复）。
-            // 跟随封面默认关闭，需要时可在主题色里开启（会保留主题包的材质 / 组件）。
-            themePackId = "default"
+            playerRoundAlbum = true
+            playerVinylStyle = true
+            // 默认主题包：极夜石墨；主色 FF0087 / Vibrant 取色
+            themePackId = "graphite"
             dynamicColor = false
-            themeSeedColor = "4A7BA6"
-            // 悬浮底栏与现代化主题配套：只改主题不改底栏会出现「顶栏是现代、底栏还是原生」的错位
+            themeSeedColor = "FF0087"
+            themePaletteStyle = "Vibrant"
+            // 悬浮底栏与现代化主题配套
             floatingBottomBar = true
-            // liquidGlass 的后备属性声明在本 init 之后，这里直接写 prefs（同 V4 的底栏高度处理），
-            // 之后执行到该属性声明时 getBoolean 就能读到 true。
-            // 运行时状态读的是液态玻璃自己的 prefs 文件，两处都必须写，否则开关显示"开"但不生效。
-            prefs.edit().putBoolean(Keys.LIQUID_GLASS, true).apply()
-            liquidGlassPrefs.edit().putBoolean(LiquidGlassSettings.KEY_ENABLED, true).apply()
+            // 液态玻璃本版默认关闭（写法同前：直接写两处 prefs，属性声明在 init 之后）
+            prefs.edit().putBoolean(Keys.LIQUID_GLASS, false).apply()
+            liquidGlassPrefs.edit().putBoolean(LiquidGlassSettings.KEY_ENABLED, false).apply()
             prefs.edit().putBoolean(Keys.SETTINGS_DEFAULT_V7, true).apply()
         }
     }
@@ -1022,7 +1038,7 @@ class SettingsRepository(context: Context) {
             _bgOpacity = value
             prefs.edit().putFloat(Keys.BG_OPACITY, value).apply()
         }
-    private var _bgOpacity: Float by mutableFloatStateOf(prefs.getFloat(Keys.BG_OPACITY, 0.5f))
+    private var _bgOpacity: Float by mutableFloatStateOf(prefs.getFloat(Keys.BG_OPACITY, 0.9f))
 
     /** 壁纸模糊度（0f..1f，映射到 0..24dp 模糊半径；0 = 不模糊） */
     var bgBlur: Float
@@ -1077,7 +1093,7 @@ class SettingsRepository(context: Context) {
             _bgToneLight = value.coerceIn(0f, 1f)
             prefs.edit().putFloat("bg_tone_light", _bgToneLight).apply()
         }
-    private var _bgToneLight: Float by mutableFloatStateOf(prefs.getFloat("bg_tone_light", 0.15f))
+    private var _bgToneLight: Float by mutableFloatStateOf(prefs.getFloat("bg_tone_light", 0.5f))
 
     /** 深色模式下的壁纸压暗强度（0..1，0 = 不压暗） */
     var bgToneDark: Float
@@ -1132,7 +1148,7 @@ class SettingsRepository(context: Context) {
         }
     private var _liquidGlass: Boolean by mutableStateOf(
         // 2026-11-19 起默认开启
-        prefs.getBoolean(Keys.LIQUID_GLASS, true)
+        prefs.getBoolean(Keys.LIQUID_GLASS, false)
     )
 
     var homePlayMode: Int
@@ -1141,7 +1157,7 @@ class SettingsRepository(context: Context) {
             _homePlayMode = value
             prefs.edit().putInt(Keys.HOME_PLAY_MODE, value).apply()
         }
-    private var _homePlayMode: Int by mutableIntStateOf(prefs.getInt(Keys.HOME_PLAY_MODE, 0))
+    private var _homePlayMode: Int by mutableIntStateOf(prefs.getInt(Keys.HOME_PLAY_MODE, 2))
 
     /** 发现页排行榜每行列数：1 / 2 / 3（默认 1） */
     var discoverRankColumns: Int
@@ -1261,7 +1277,7 @@ class SettingsRepository(context: Context) {
         }
     private var _bottomBarHeightScale: Float by mutableFloatStateOf(
         // 2026-10 起默认 85%；用户动过这个设置（prefs 已有 key）则保持其自己的值
-        prefs.getFloat(Keys.BOTTOM_BAR_HEIGHT_SCALE, 0.85f)
+        prefs.getFloat(Keys.BOTTOM_BAR_HEIGHT_SCALE, 0.8f)
     )
 
     var playbackServiceIdleShutdownMinutes: Int
@@ -1293,7 +1309,7 @@ class SettingsRepository(context: Context) {
             prefs.edit().putBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, value).apply()
         }
     private var _usbExclusivePlayback: Boolean by mutableStateOf(
-        prefs.getBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, false)
+        prefs.getBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, true)
     )
 
     var usbExclusiveSampleRate: Int
@@ -1358,5 +1374,52 @@ class SettingsRepository(context: Context) {
 
     fun remove(key: String) {
         prefs.edit().remove(key).apply()
+    }
+
+    // ==================== 新版本默认设置（V8） ====================
+
+    init {
+        applyReleaseDefaultsV8()
+    }
+
+    /**
+     * 本版本只强制「新增的功能选项」到默认值，其余用户已有设置一律不动：
+     * - 收藏到酷狗 / 网易云 / QQ：强制默认开启；
+     * - 本版本新增的外观选项：底栏指示器、页面样式、通知栏退出按钮；
+     * - 本版本新增的壁纸增强选项（仅当用户已设置壁纸时）：浅色提亮 0.5 / 深色压暗 0.15 /
+     *   自动保证文字清晰开 / 动效播放开 / 视频声音 0；不动用户自己调的图片位置、缩放，
+     *   不动壁纸图片与壁纸库、不透明度、模糊度等旧设置；没设置壁纸的用户完全不动；
+     * - 桌面图标选择、播放音量/速度、账号卡平台等一律不动。
+     * 放在类末尾：此时所有属性都已声明初始化，可以直接用 setter 同步更新内存状态 + prefs。
+     */
+    private fun applyReleaseDefaultsV8() {
+        if (prefs.getBoolean(Keys.SETTINGS_DEFAULT_V8, false)) return
+        // 收藏开关：强制默认开启
+        favoriteToKugou = true
+        favoriteToNetease = true
+        favoriteToQq = true
+        // 本版本新增的外观/通用选项
+        bottomBarIndicator = true
+        bottomBarIndicatorScale = false
+        minePageStyle = "centered"
+        prefs.edit().putBoolean(Keys.NOTIFICATION_EXIT_BUTTON, true).apply()
+        // 本版本新增的壁纸增强选项：只对已设置壁纸的用户生效，且只重置「文字清晰/色调/动效/声音」
+        // 这些新功能设置；用户自己调的图片位置、缩放（bg_offset_x/y、bg_zoom）以及
+        // 旧设置（壁纸图片、不透明度、模糊度）一律不动；没设置壁纸的用户完全不动。
+        val hasWallpaper = !prefs.getString(Keys.BG_IMAGE_PATH, null).isNullOrBlank() ||
+            prefs.getString("applied_wallpaper_id", null)?.isNotBlank() == true
+        if (hasWallpaper) {
+            bgToneLight = 0.5f
+            bgToneDark = 0.15f
+            bgAutoClarity = true
+            bgPlayMotion = true
+            bgVideoVolume = 0f
+        }
+        // 自动备份：强制默认开启，周期 3 天一次
+        prefs.edit()
+            .putBoolean("auto_backup_enabled", true)
+            .putInt("auto_backup_interval_days", 3)
+            .apply()
+        prefs.edit().putBoolean(Keys.SETTINGS_DEFAULT_V8, true).apply()
     }
 }

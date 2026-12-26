@@ -25,7 +25,7 @@ class LiquidGlassSettings(context: Context) {
 
     var _enabled: Boolean = getEnabled()
 
-    fun getEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, true)
+    fun getEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
 
     fun saveEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_ENABLED, enabled) }

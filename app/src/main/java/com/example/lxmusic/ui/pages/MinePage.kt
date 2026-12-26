@@ -221,7 +221,7 @@ fun MinePage(
     var likedMirrorIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var playlistLoading by remember { mutableStateOf(false) }
     var playlistError by remember { mutableStateOf<String?>(null) }
-    var playlistExpanded by remember { mutableStateOf(minePrefs.getBoolean("playlist_expanded", false)) }
+    var playlistExpanded by remember { mutableStateOf(minePrefs.getBoolean("playlist_expanded", true)) }
 
     // ===== 网易云歌单（跟随顶栏平台切换，和账号卡同一套原理）=====
     fun loadCachedNeteasePlaylists(): List<UserPlaylistItem> {
@@ -379,7 +379,7 @@ fun MinePage(
     }
 
     // 收藏功能状态
-    var collectionExpanded by remember { mutableStateOf(minePrefs.getBoolean("collection_expanded", false)) }
+    var collectionExpanded by remember { mutableStateOf(minePrefs.getBoolean("collection_expanded", true)) }
     var userPlaylists by remember { mutableStateOf<List<UserPlaylistEntity>>(emptyList()) }
     var userPlaylistSongCounts by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
     var userPlaylistCovers by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }

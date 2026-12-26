@@ -17,6 +17,8 @@ object AutoBackupScheduler {
     const val KEY_LAST_TIME = "auto_backup_last_time"
     const val KEY_LAST_SUCCESS = "auto_backup_last_success"
     const val KEY_LAST_MESSAGE = "auto_backup_last_message"
+    // 记录当前 WorkManager 任务实际使用的周期（天），用于周期变更时更新任务
+    const val KEY_SCHEDULED_DAYS = "auto_backup_scheduled_days"
 
     /** 可选周期（天 → 文案） */
     val INTERVAL_OPTIONS = listOf(
@@ -32,10 +34,10 @@ object AutoBackupScheduler {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
 
     fun intervalDays(context: Context): Int =
-        prefs(context).getInt(KEY_INTERVAL_DAYS, 1).coerceIn(1, 365)
+        prefs(context).getInt(KEY_INTERVAL_DAYS, 3).coerceIn(1, 365)
 
     fun intervalLabel(days: Int): String =
         INTERVAL_OPTIONS.firstOrNull { it.first == days }?.second ?: "每 $days 天"
@@ -53,6 +55,7 @@ object AutoBackupScheduler {
         prefs(context).edit()
             .putBoolean(KEY_ENABLED, true)
             .putInt(KEY_INTERVAL_DAYS, safeDays)
+            .putInt(KEY_SCHEDULED_DAYS, safeDays)
             .apply()
         val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(safeDays.toLong(), TimeUnit.DAYS).build()
         WorkManager.getInstance(context)
@@ -71,11 +74,18 @@ object AutoBackupScheduler {
      */
     fun ensureScheduled(context: Context) {
         if (!isEnabled(context)) return
+        val p = prefs(context)
+        val days = intervalDays(context)
+        val scheduledDays = p.getInt(KEY_SCHEDULED_DAYS, 0)
         val request = PeriodicWorkRequestBuilder<AutoBackupWorker>(
-            intervalDays(context).toLong(), TimeUnit.DAYS
+            days.toLong(), TimeUnit.DAYS
         ).build()
+        // 周期没变：KEEP 避免每次启动重置计时；周期被改了（如版本换代默认 3 天）：UPDATE 立即生效且不重置原计时
+        val policy = if (scheduledDays != days) ExistingPeriodicWorkPolicy.UPDATE
+        else ExistingPeriodicWorkPolicy.KEEP
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            .enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+        if (scheduledDays != days) p.edit().putInt(KEY_SCHEDULED_DAYS, days).apply()
     }
 
     fun recordResult(context: Context, success: Boolean, message: String) {

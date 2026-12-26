@@ -33,7 +33,7 @@ import java.util.Locale
 /**
  * 默认种子色（Neri 风格）：蓝色
  */
-internal const val DEFAULT_SEED_COLOR_HEX = "0061A4"
+internal const val DEFAULT_SEED_COLOR_HEX = "FF0087"
 
 /**
  * 可用的取色风格（对齐 Neri 的 ThemeDefaults.PALETTE_STYLES）
@@ -65,7 +65,7 @@ fun LxMusicTheme(
     dynamicColor: Boolean = true,
     albumSeedColorHex: String? = null,
     seedColorHex: String = DEFAULT_SEED_COLOR_HEX,
-    paletteStyle: String = "TonalSpot",
+    paletteStyle: String = "Vibrant",
     /**
      * 现代化主题：用 OKLCH 自行推导整套配色（一个色相 = 一整套），
      * 不走 materialkolor 的 tonalSpot，避免"选黑却发紫 / 只改一个主色"。

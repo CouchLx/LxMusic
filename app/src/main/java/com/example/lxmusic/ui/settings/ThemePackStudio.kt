@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.lxmusic.ui.design.LxCoverStyle
 import com.example.lxmusic.ui.design.LxTagStyle
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.ui.design.Oklch
@@ -141,7 +140,6 @@ internal fun ThemePackStudio(
     val cornerScale = remember { initial?.cornerScale ?: 1f }
     var material by remember { mutableStateOf(initial?.material ?: PackMaterial.Glass) }
     var chromeMaterial by remember { mutableStateOf(initial?.chromeMaterial) }
-    var coverStyle by remember { mutableStateOf(initial?.coverStyle ?: LxCoverStyle.Rounded) }
     var tagStyle by remember { mutableStateOf(initial?.tagStyle ?: LxTagStyle.Pill) }
     var packSkin by remember { mutableStateOf(initial?.skin ?: com.example.lxmusic.ui.design.PackSkin.Follow) }
     var previewDark by remember { mutableStateOf(false) }
@@ -173,7 +171,6 @@ internal fun ThemePackStudio(
         cornerScale = cornerScale,
         material = material,
         chromeMaterial = chromeMaterial,
-        coverStyle = coverStyle,
         tagStyle = tagStyle,
         // 皮肤由用户在外观页手动切；主题包不再携带/切换皮肤
         skin = com.example.lxmusic.ui.design.PackSkin.Follow,
@@ -390,19 +387,6 @@ internal fun ThemePackStudio(
                 SectionGroup("组件") {
                     Column {
 
-                        Text("播放页封面", style = LxTheme.type.meta, color = colors.textTertiary)
-                        Spacer(Modifier.height(6.dp))
-                        SegmentedRow(
-                            options = listOf(
-                                "默认" to LxCoverStyle.Default,
-                                "圆角" to LxCoverStyle.Rounded,
-                                "圆形" to LxCoverStyle.Circle,
-                                "黑胶" to LxCoverStyle.Vinyl,
-                            ),
-                            selected = coverStyle,
-                            accent = accent,
-                        ) { coverStyle = it }
-                        Spacer(Modifier.height(14.dp))
                         Text("推荐标签", style = LxTheme.type.meta, color = colors.textTertiary)
                         Spacer(Modifier.height(6.dp))
                         SegmentedRow(
@@ -614,11 +598,6 @@ private fun NativeTuningGroup(
     context: android.content.Context,
 ) {
     val colors = LxTheme.colors
-    // 现代化皮肤下，播放页封面形状由主题包的「组件 → 播放页封面」决定（包优先），
-    // 这里的旧开关会被静默覆盖，所以只在原生皮肤下显示，避免两个控件抢同一个值。
-    val modernSkinNow =
-        com.example.lxmusic.ui.theme.LocalLxChrome.current.skin ==
-            com.example.lxmusic.ui.theme.LxSkin.Modern
     CollapsibleSectionGroup(
         title = "设备观感",
         summary = "全局设置，不进主题包、不随导出。点开可调底栏形态 / 模糊 / 明暗。",
@@ -740,20 +719,13 @@ private fun NativeTuningGroup(
                 accent = accent,
             ) { repo.themeDarkMode = it }
             Spacer(Modifier.height(10.dp))
-            if (modernSkinNow) {
-                Text(
-                    "播放页封面形状由主题包的「组件 → 播放页封面」决定（包优先，切到原生皮肤才由这个开关管）。",
-                    style = LxTheme.type.meta,
-                    color = colors.textTertiary,
-                )
-            } else {
-                TuningSwitch(
-                    label = "播放页圆角封面",
-                    checked = repo.playerRoundAlbum,
-                    accent = accent,
-                    onChange = { repo.playerRoundAlbum = it },
-                )
-            }
+            // 播放页封面形态统一归「播放界面与动效」管理；这里只做快捷开关，不再受主题包覆盖。
+            TuningSwitch(
+                label = "播放页圆形封面（黑胶唱机）",
+                checked = repo.playerRoundAlbum,
+                accent = accent,
+                onChange = { repo.playerRoundAlbum = it },
+            )
         }
     }
 }
@@ -1295,10 +1267,16 @@ private fun PreviewMiniScreen(
     )
     val cardShape = RoundedCornerShape((10f * draft.cornerScale).coerceIn(4f, 18f).dp)
     val itemShape = RoundedCornerShape((8f * draft.cornerScale).coerceIn(3f, 14f).dp)
-    val coverShape = when (draft.coverStyle) {
-        LxCoverStyle.Circle, LxCoverStyle.Vinyl -> CircleShape
-        LxCoverStyle.Rounded -> RoundedCornerShape((9f * draft.cornerScale).coerceIn(4f, 16f).dp)
-        LxCoverStyle.Default -> RoundedCornerShape((6f * draft.cornerScale).coerceIn(3f, 12f).dp)
+    // 播放页封面形态属于「播放界面与动效」的用户设置，预览也按当前实际设置展示
+    val coverRepo = com.example.lxmusic.data.SettingsRepository.get(
+        androidx.compose.ui.platform.LocalContext.current
+    )
+    val roundCover = coverRepo.playerRoundAlbum
+    val showVinylCover = roundCover && coverRepo.playerVinylStyle
+    val coverShape = if (roundCover) {
+        CircleShape
+    } else {
+        RoundedCornerShape((9f * draft.cornerScale).coerceIn(4f, 16f).dp)
     }
     val coverBrush = Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.42f)))
 
@@ -1342,6 +1320,7 @@ private fun PreviewMiniScreen(
                     theme = theme,
                     coverShape = coverShape,
                     coverBrush = coverBrush,
+                    showVinyl = showVinylCover,
                 )
                 else -> PreviewMinePage(
                     draft = draft,
@@ -1446,6 +1425,7 @@ private fun PreviewPlayerPage(
     theme: PreviewTheme,
     coverShape: Shape,
     coverBrush: Brush,
+    showVinyl: Boolean,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -1475,13 +1455,13 @@ private fun PreviewPlayerPage(
             }
         }
         Spacer(Modifier.height(7.dp))
-        // 封面（按主题包封面形态：矩形 / 圆角 / 圆形 / 黑胶）
+        // 封面（按用户当前的播放页封面设置：圆角 / 圆形 / 黑胶）
         Box(
             modifier = Modifier
                 .size(56.dp)
                 .clip(coverShape)
                 .then(
-                    if (draft.coverStyle == LxCoverStyle.Vinyl) {
+                    if (showVinyl) {
                         Modifier.background(Color(0xFF111216))
                     } else {
                         Modifier.background(coverBrush)
@@ -1489,7 +1469,7 @@ private fun PreviewPlayerPage(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (draft.coverStyle == LxCoverStyle.Vinyl) {
+            if (showVinyl) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(coverBrush))
                 Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0xFF111216)))
                 Box(Modifier.size(5.dp).clip(CircleShape).background(accent.copy(alpha = 0.7f)))

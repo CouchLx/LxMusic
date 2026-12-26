@@ -427,11 +427,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playPause() {
         val c = controller ?: return
-        if (c.isPlaying) {
+        // 先乐观更新 UI：开启「播放淡入淡出」后服务侧暂停淡出要几百毫秒才真正 pause，
+        // 若按钮状态等 onIsPlayingChanged，点暂停后图标会延迟跳变、连点又会被当成重复暂停，
+        // 表现就是按钮/封面来回抽搐。这里立即按用户意图切换，服务侧负责音频淡入淡出。
+        val targetPlaying = !_uiState.value.isPlaying
+        _uiState.update { it.copy(isPlaying = targetPlaying) }
+        if (targetPlaying) {
+            c.play()
+        } else {
             c.pause()
             saveFullState()
-        } else {
-            c.play()
         }
     }
 

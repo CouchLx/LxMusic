@@ -424,9 +424,7 @@ private fun DiscoverTopTabBar(
                 LxPressSurface(
                     onClick = {
                         context.performHapticFeedback(HapticFeedbackEffect.Tick)
-                        val next = if (rankColumns >= 3) 1 else rankColumns + 1
                         onCycleRankColumns()
-                        Toast.makeText(context, "排行榜已切换为 $next 列", Toast.LENGTH_SHORT).show()
                     },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer,

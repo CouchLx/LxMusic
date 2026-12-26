@@ -94,13 +94,8 @@ object ThemePackJson {
         components.keys().forEach { key ->
             if (key !in componentKeys) throw ThemePackException("components 里不认识的字段：$key")
         }
-        val coverStyle = when (components.optString("coverStyle", "auto")) {
-            "auto" -> LxCoverStyle.Default
-            "rounded" -> LxCoverStyle.Rounded
-            "circle" -> LxCoverStyle.Circle
-            "vinyl" -> LxCoverStyle.Vinyl
-            else -> throw ThemePackException("components.coverStyle 只能是 rounded / circle / vinyl")
-        }
+        // components.coverStyle 已废弃：播放页封面由「播放界面与动效」统一管理。
+        // 旧主题包仍可能带这个字段，上面 componentKeys 保留 "coverStyle" 以兼容读取，但不再生效。
         val tagStyle = when (components.optString("tagStyle", "auto")) {
             "auto" -> LxTagStyle.Default
             "text" -> LxTagStyle.Text
@@ -124,7 +119,6 @@ object ThemePackJson {
             cornerScale = cornerScale,
             material = material,
             chromeMaterial = chromeMaterial,
-            coverStyle = coverStyle,
             tagStyle = tagStyle,
             skin = skin,
         )
@@ -163,21 +157,10 @@ object ThemePackJson {
                 },
             )
         }
-        if (pack.coverStyle != LxCoverStyle.Default || pack.tagStyle != LxTagStyle.Default) {
-            val components = JSONObject()
-            if (pack.coverStyle != LxCoverStyle.Default) {
-                components.put(
-                    "coverStyle",
-                    when (pack.coverStyle) {
-                        LxCoverStyle.Rounded -> "rounded"
-                        LxCoverStyle.Circle -> "circle"
-                        LxCoverStyle.Vinyl -> "vinyl"
-                        LxCoverStyle.Default -> "auto"
-                    },
-                )
-            }
-            if (pack.tagStyle != LxTagStyle.Default) {
-                components.put(
+        if (pack.tagStyle != LxTagStyle.Default) {
+            root.put(
+                "components",
+                JSONObject().put(
                     "tagStyle",
                     when (pack.tagStyle) {
                         LxTagStyle.Text -> "text"
@@ -185,9 +168,8 @@ object ThemePackJson {
                         LxTagStyle.Badge -> "badge"
                         LxTagStyle.Default -> "auto"
                     },
-                )
-            }
-            root.put("components", components)
+                ),
+            )
         }
         return if (pretty) root.toString(2) else root.toString()
     }

@@ -52,7 +52,7 @@ class UsbExclusiveSettingsStore(context: Context) {
         const val PLAYER_VOLUME = "usb_exclusive_player_volume"
     }
 
-    fun isEnabled(): Boolean = prefs.getBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, false)
+    fun isEnabled(): Boolean = prefs.getBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, true)
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(Keys.USB_EXCLUSIVE_PLAYBACK, enabled).apply()

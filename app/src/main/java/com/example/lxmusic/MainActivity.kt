@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                     // 主题包的圆角与组件形态现在两套皮肤都生效（旧设计在原生下也保留）
                     cornerScale = activeThemePack?.cornerScale ?: 1f,
                     components = com.example.lxmusic.ui.design.LxComponents(
-                        coverStyle = activeThemePack?.coverStyle ?: com.example.lxmusic.ui.design.LxCoverStyle.Default,
+                        // 播放页封面形态不再由主题包覆盖，统一由「播放界面与动效」控制
                         tagStyle = activeThemePack?.tagStyle ?: com.example.lxmusic.ui.design.LxTagStyle.Default,
                     ),
                     colorAnimation = themeColorAnimation,
@@ -726,21 +726,14 @@ private fun <T : Any> PageOverlay(
     AnimatedContent(
         targetState = target,
         transitionSpec = {
+            // 与「酷狗歌单详情」等二级 tab 页同一套动效：整页从右侧滑入 + 淡入，返回时向右滑出 + 淡出
             (
-                (
-                    fadeIn(tween(220)) +
-                        scaleIn(
-                            initialScale = 0.96f,
-                            animationSpec = tween(260, easing = FastOutSlowInEasing)
-                        )
-                    ) togetherWith (
-                    fadeOut(tween(180)) +
-                        scaleOut(
-                            targetScale = 0.96f,
-                            animationSpec = tween(220, easing = FastOutSlowInEasing)
-                        )
-                    )
-                ).using(SizeTransform(clip = false))
+                slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
+                    fadeIn(tween(300))
+                ) togetherWith (
+                slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
+                    fadeOut(tween(220))
+                )
         },
         label = label,
         modifier = Modifier.fillMaxSize(),
@@ -772,9 +765,9 @@ private fun <T : Any> PageOverlay(
 fun AppScaffold(
     onDynamicColorChange: (Boolean) -> Unit = {},
     onThemeColorChange: (String) -> Unit = {},
-    themeSeedColor: String = "0061A4",
+    themeSeedColor: String = "FF0087",
     onThemeSeedColorChange: (String) -> Unit = {},
-    themePaletteStyle: String = "TonalSpot",
+    themePaletteStyle: String = "Vibrant",
     onThemePaletteStyleChange: (String) -> Unit = {},
     themeDarkMode: String = "auto",
     onThemeDarkModeChange: (String) -> Unit = {},
@@ -2505,16 +2498,17 @@ fun AppScaffold(
 
             val overlayActive = showRankDetail != null || showPublicPlaylist != null ||
                 showPublicAlbum != null || showLoginPage || showNeteaseLoginPage || showQqLoginPage
-            // 覆盖页淡入/缩放进出时，底层页面同步反向淡出/淡入，避免透明覆盖页滑出时与底层内容重叠发脏
+            // 覆盖页右侧滑入/滑出时，底层页面同步向左轻移并淡出（与二级 tab 页切换一致），
+            // 避免透明覆盖页滑出时与底层内容重叠发脏
             val underlyingAlpha by animateFloatAsState(
                 targetValue = if (overlayActive) 0f else 1f,
-                animationSpec = tween(220),
+                animationSpec = tween(280),
                 label = "overlayUnderlyingAlpha"
             )
-            val underlyingScale by animateFloatAsState(
-                targetValue = if (overlayActive) 0.96f else 1f,
-                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                label = "overlayUnderlyingScale"
+            val underlyingShift by animateFloatAsState(
+                targetValue = if (overlayActive) -0.18f else 0f,
+                animationSpec = tween(300, easing = FastOutSlowInEasing),
+                label = "overlayUnderlyingShift"
             )
 
             val layoutDirection = LocalLayoutDirection.current
@@ -2529,8 +2523,7 @@ fun AppScaffold(
                     .fillMaxSize()
                     .graphicsLayer {
                         alpha = underlyingAlpha
-                        scaleX = underlyingScale
-                        scaleY = underlyingScale
+                        translationX = underlyingShift * size.width
                     }
                     .padding(
                         start = innerPadding.calculateStartPadding(layoutDirection),
@@ -3832,11 +3825,19 @@ fun AppScaffold(
         val song = playerSong
         // 背景旋转相位：舞台层统一驱动（原在 PlayerPage 内，翻页后连续不跳变）
         val rotationAngle = remember { Animatable(0f) }
+        // 只有切歌才把角度归零；暂停/继续保持当前角度接着转，
+        // 避免暂停瞬间封面突然跳回 0°（淡入淡出开启时延迟暂停会更明显，像抽搐）。
+        var rotationSongPath by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(isPlaying, playerRotate, playerRoundAlbum, playerVinylStyle, playerVinylPointer, playerVinylBase, song.filePath) {
-            rotationAngle.snapTo(0f)
+            val songChanged = rotationSongPath != song.filePath
+            if (songChanged) {
+                rotationSongPath = song.filePath
+                rotationAngle.snapTo(0f)
+            }
             if (isPlaying && playerRoundAlbum && (playerRotate || playerVinylStyle || playerVinylPointer || playerVinylBase)) {
-                // 等待切歌进场放大（scaleIn 520ms + delay 180ms = 700ms）动效完全就绪后，再从 0 开始平滑转动
-                kotlinx.coroutines.delay(700)
+                // 切歌时等待进场放大（scaleIn 520ms + delay 180ms = 700ms）动效完全就绪后再从 0 开始；
+                // 暂停后继续播放则从当前角度直接接上，不等待也不归零。
+                if (songChanged) kotlinx.coroutines.delay(700)
                 while (true) {
                     rotationAngle.animateTo(
                         targetValue = rotationAngle.value + 360f,
@@ -3855,20 +3856,9 @@ fun AppScaffold(
         // zIndex 把播放页抬到悬浮底栏之上（对应参考项目里 dock 在 overlay 下面）：
         // 否则底栏的液态玻璃会去采样“正在长大的卡片”，拖动时底部糊成一条，很难看。
         Box(Modifier.fillMaxSize().zIndex(2f)) {
-        // 与 PlayerStage 相同的封面形态解析：主题包可覆盖用户开关
-        val morphCoverStyle = com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle
-        val morphRoundAlbum = when (morphCoverStyle) {
-            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
-            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
-            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
-            else -> playerRoundAlbum
-        }
-        val morphVinylStyle = when (morphCoverStyle) {
-            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
-            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
-            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
-            else -> playerVinylStyle && playerRoundAlbum
-        }
+        // 封面形态统一以「播放界面与动效」的用户设置为准（不再被主题包覆盖）
+        val morphRoundAlbum = playerRoundAlbum
+        val morphVinylStyle = playerVinylStyle && playerRoundAlbum
         NowPlayingContainerMorph(
             morph = playerMorph,
             flight = morphFlight,
@@ -4193,19 +4183,9 @@ fun AppScaffold(
                         // 传读取提供器：PlayerStage 内只在 graphicsLayer 里调用，
                         // 旋转动画不再以 60fps 重组整页
                         rotationAngle = { rotationAngle.value },
-                        isRoundAlbum = when (com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle) {
-                            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
-                            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
-                            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
-                            else -> playerRoundAlbum
-                        },
+                        isRoundAlbum = playerRoundAlbum,
                         isRotating = playerRotate,
-                        isVinylStyle = when (com.example.lxmusic.ui.design.LocalLxComponents.current.coverStyle) {
-                            com.example.lxmusic.ui.design.LxCoverStyle.Vinyl -> true
-                            com.example.lxmusic.ui.design.LxCoverStyle.Circle,
-                            com.example.lxmusic.ui.design.LxCoverStyle.Rounded -> false
-                            else -> playerVinylStyle && playerRoundAlbum
-                        },
+                        isVinylStyle = playerVinylStyle && playerRoundAlbum,
                         isVinylPointer = playerVinylPointer && playerRoundAlbum,
                         isVinylBase = playerVinylBase && playerRoundAlbum,
                         songIndex = currentSongIndex,

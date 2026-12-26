@@ -65,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lxmusic.data.SettingsRepository
-import com.example.lxmusic.ui.design.LxCoverStyle
 import com.example.lxmusic.ui.design.LxTagStyle
 import com.example.lxmusic.ui.design.LxTheme
 import com.example.lxmusic.ui.design.LxThemePacks
@@ -418,7 +417,7 @@ private fun ThemePackRow(
     }
 }
 
-/** 主题包行里的参数小标签：来源 / 材质（非默认时补外壳、封面、标签）。圆角已不在工坊里编辑，不再展示。 */
+/** 主题包行里的参数小标签：来源 / 材质（非默认时补外壳、标签）。圆角与封面形态不在主题包里编辑，不再展示。 */
 private fun packMetaChips(pack: ThemePack, isBuiltIn: Boolean): List<String> {
     val chips = mutableListOf<String>()
     if (!isBuiltIn) chips += "自定义"
@@ -431,12 +430,6 @@ private fun packMetaChips(pack: ThemePack, isBuiltIn: Boolean): List<String> {
     chips += pack.material.label
     pack.chromeMaterial?.let { chrome ->
         if (chrome != pack.material) chips += "外壳 ${chrome.label}"
-    }
-    when (pack.coverStyle) {
-        LxCoverStyle.Circle -> chips += "圆形封面"
-        LxCoverStyle.Vinyl -> chips += "黑胶封面"
-        LxCoverStyle.Rounded -> chips += "圆角封面"
-        LxCoverStyle.Default -> Unit
     }
     when (pack.tagStyle) {
         LxTagStyle.Pill -> chips += "胶囊标签"
@@ -561,14 +554,8 @@ private fun PackActionsSheet(
     }
 }
 
-/** 参数摘要：自定义 · 卡片 纸面 · 圆形封面 · 胶囊标签 */
+/** 参数摘要：自定义 · 卡片 纸面 · 胶囊标签 */
 private fun packMetaLine(pack: ThemePack): String {
-    val cover = when (pack.coverStyle) {
-        LxCoverStyle.Default -> "默认封面"
-        LxCoverStyle.Rounded -> "圆角封面"
-        LxCoverStyle.Circle -> "圆形封面"
-        LxCoverStyle.Vinyl -> "黑胶封面"
-    }
     val tag = when (pack.tagStyle) {
         LxTagStyle.Default -> "默认标签"
         LxTagStyle.Text -> "文字标签"
@@ -582,7 +569,6 @@ private fun packMetaLine(pack: ThemePack): String {
     pack.chromeMaterial?.let { chrome ->
         if (chrome != pack.material) parts += "外壳 ${chrome.label}"
     }
-    parts += cover
     parts += tag
     when (pack.skin) {
         com.example.lxmusic.ui.design.PackSkin.Modern -> parts += "现代化皮肤"
@@ -599,10 +585,7 @@ private fun ThemePackThumb(pack: ThemePack, selected: Boolean) {
     val accent = LxThemePacks.accentOf(pack)
     // 缩略图也体现圆角系数，圆润/方正一眼可辨
     val shape = RoundedCornerShape((10f * pack.cornerScale).coerceIn(4f, 14f).dp)
-    val dotShape = when (pack.coverStyle) {
-        LxCoverStyle.Circle, LxCoverStyle.Vinyl -> CircleShape
-        else -> LxRadius.xs
-    }
+    val dotShape = LxRadius.xs
 
     Box(
         modifier = Modifier
